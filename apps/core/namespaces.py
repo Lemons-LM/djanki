@@ -47,3 +47,37 @@ FIRST_LETTER_CASE_NAMESPACES = {MAIN, PROJECT, TEMPLATE, HELP, CATEGORY}
 def namespace_name(namespace: int) -> str:
     """Return the display name for a namespace, or an empty string for main."""
     return NAMESPACE_NAMES.get(namespace, "")
+
+
+def namespace_case(namespace: int) -> str:
+    """Return the case rule for a namespace: ``first-letter`` or ``case-sensitive``."""
+    if namespace in FIRST_LETTER_CASE_NAMESPACES:
+        return "first-letter"
+    return "case-sensitive"
+
+
+def is_known_namespace(namespace: int) -> bool:
+    """Return whether ``namespace`` exists in the registry (main always does)."""
+    return namespace == MAIN or namespace in NAMESPACE_NAMES
+
+
+def namespaces_info() -> list[dict]:
+    """Return the registry as data for the API.
+
+    Each entry carries the id, display name (empty for main), the case rule and the
+    paired talk namespace id (``None`` when there is none). The registry is a Python
+    mapping today (ADR: promote to a model later without changing title keys); this
+    function is the single projection point for UI/API consumers.
+    """
+    entries: list[dict] = []
+    for namespace in sorted({*NAMESPACE_NAMES, MAIN}):
+        talk = namespace + 1 if namespace % 2 == 0 and (namespace + 1) in NAMESPACE_NAMES else None
+        entries.append(
+            {
+                "id": namespace,
+                "name": NAMESPACE_NAMES.get(namespace, ""),
+                "case": namespace_case(namespace),
+                "talk_namespace_id": talk,
+            }
+        )
+    return entries

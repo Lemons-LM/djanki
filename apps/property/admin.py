@@ -2,11 +2,12 @@
 
 from django.contrib import admin
 
+from common.admin import ReadOnlyAdmin
 from apps.property.models import CategoryBinding
 
 
 @admin.register(CategoryBinding)
-class CategoryBindingAdmin(admin.ModelAdmin):
+class CategoryBindingAdmin(ReadOnlyAdmin):
     """Read-only category binding history."""
 
     list_display = (
@@ -39,15 +40,3 @@ class CategoryBindingAdmin(admin.ModelAdmin):
     def is_active(self, obj):
         """Return whether the binding is active."""
         return obj.is_active
-
-    def has_add_permission(self, request):
-        """Bindings are maintained by services."""
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        """Bindings are maintained by services."""
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        """Binding history is never deleted."""
-        return False

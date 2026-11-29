@@ -2,6 +2,7 @@
 
 from django.contrib import admin
 
+from common.admin import ReadOnlyAdmin, ReadOnlyInlineAdmin
 from apps.core.models import (
     Content,
     Page,
@@ -14,21 +15,15 @@ from apps.core.models import (
 )
 
 
-class RevisionSlotInline(admin.TabularInline):
+class RevisionSlotInline(ReadOnlyInlineAdmin):
     """Read-only inline showing a revision's slots."""
 
     model = RevisionSlot
-    extra = 0
-    can_delete = False
     readonly_fields = ("role", "content")
-
-    def has_add_permission(self, request, obj=None):
-        """Slots are created by services, not the admin."""
-        return False
 
 
 @admin.register(Content)
-class ContentAdmin(admin.ModelAdmin):
+class ContentAdmin(ReadOnlyAdmin):
     """Read-only view of immutable content rows."""
 
     list_display = ("id", "content_model", "sha1", "size", "created_at")
@@ -41,21 +36,9 @@ class ContentAdmin(admin.ModelAdmin):
         "created_at",
     )
 
-    def has_add_permission(self, request):
-        """Content is always created by services."""
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        """Content is immutable."""
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        """Content is garbage-collected deliberately, not from admin."""
-        return False
-
 
 @admin.register(Revision)
-class RevisionAdmin(admin.ModelAdmin):
+class RevisionAdmin(ReadOnlyAdmin):
     """Read-only revision history."""
 
     list_display = (
@@ -86,25 +69,11 @@ class RevisionAdmin(admin.ModelAdmin):
         "suppressed",
     )
 
-    def has_add_permission(self, request):
-        """Revisions are always created by services."""
-        return False
 
-    def has_change_permission(self, request, obj=None):
-        """Revisions are immutable."""
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        """Revisions are never hard-deleted."""
-        return False
-
-
-class PageProtectionInline(admin.TabularInline):
+class PageProtectionInline(ReadOnlyInlineAdmin):
     """Read-only inline of current protection rows."""
 
     model = PageProtection
-    extra = 0
-    can_delete = False
     readonly_fields = (
         "action",
         "level",
@@ -115,17 +84,11 @@ class PageProtectionInline(admin.TabularInline):
         "reason",
     )
 
-    def has_add_permission(self, request, obj=None):
-        """Protection is changed through services."""
-        return False
 
-
-class ProtectionLogInline(admin.TabularInline):
+class ProtectionLogInline(ReadOnlyInlineAdmin):
     """Read-only inline of protection change history."""
 
     model = ProtectionLog
-    extra = 0
-    can_delete = False
     readonly_fields = (
         "action",
         "old_level",
@@ -138,13 +101,9 @@ class ProtectionLogInline(admin.TabularInline):
         "revision",
     )
 
-    def has_add_permission(self, request, obj=None):
-        """Protection logs are append-only."""
-        return False
-
 
 @admin.register(Page)
-class PageAdmin(admin.ModelAdmin):
+class PageAdmin(ReadOnlyAdmin):
     """Page state overview; writes go through services."""
 
     inlines = [PageProtectionInline, ProtectionLogInline]
@@ -176,21 +135,9 @@ class PageAdmin(admin.ModelAdmin):
         """Return the active primary title."""
         return obj.primary_title
 
-    def has_add_permission(self, request):
-        """Pages are created by services."""
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        """Page writes go through services."""
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        """Pages are soft-deleted, never hard-deleted."""
-        return False
-
 
 @admin.register(PageProtection)
-class PageProtectionAdmin(admin.ModelAdmin):
+class PageProtectionAdmin(ReadOnlyAdmin):
     """Read-only current protection rows."""
 
     list_display = ("id", "page", "action", "level", "expires_at", "set_by_name", "set_at")
@@ -206,21 +153,9 @@ class PageProtectionAdmin(admin.ModelAdmin):
         "reason",
     )
 
-    def has_add_permission(self, request):
-        """Protection is changed through services."""
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        """Protection is changed through services."""
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        """Protection rows are removed by services."""
-        return False
-
 
 @admin.register(ProtectionLog)
-class ProtectionLogAdmin(admin.ModelAdmin):
+class ProtectionLogAdmin(ReadOnlyAdmin):
     """Read-only protection change history."""
 
     list_display = (
@@ -246,21 +181,9 @@ class ProtectionLogAdmin(admin.ModelAdmin):
         "revision",
     )
 
-    def has_add_permission(self, request):
-        """Protection logs are append-only."""
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        """Protection logs are immutable."""
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        """Protection logs are never hard-deleted."""
-        return False
-
 
 @admin.register(TitleBinding)
-class TitleBindingAdmin(admin.ModelAdmin):
+class TitleBindingAdmin(ReadOnlyAdmin):
     """Read-only title binding history."""
 
     list_display = (
@@ -292,29 +215,9 @@ class TitleBindingAdmin(admin.ModelAdmin):
         """Return whether the binding is active."""
         return obj.is_active
 
-    def has_add_permission(self, request):
-        """Bindings are projections maintained by services."""
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        """Bindings are projections maintained by services."""
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        """Binding history is never deleted."""
-        return False
-
 
 @admin.register(SiteConfig)
-class SiteConfigAdmin(admin.ModelAdmin):
+class SiteConfigAdmin(ReadOnlyAdmin):
     """Singleton site configuration."""
 
     list_display = ("id", "site_name", "anonymous_read", "updated_at")
-
-    def has_add_permission(self, request):
-        """The singleton is seeded by migration."""
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        """The singleton must remain."""
-        return False

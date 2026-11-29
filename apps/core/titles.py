@@ -47,7 +47,9 @@ class NormalizedTitle:
 def _split_namespace(raw: str, default_namespace: int) -> tuple[int, str]:
     if raw.startswith(":"):
         return MAIN, raw[1:]
-    folded = raw.casefold()
+    # Underscores and spaces are interchangeable in namespace prefixes
+    # ("User_talk:Foo" == "User talk:Foo"), so match on the folded form.
+    folded = raw.casefold().replace("_", " ")
     for prefix, number in _NAMESPACE_PREFIXES:
         if folded.startswith(prefix):
             return number, raw[len(prefix) :]

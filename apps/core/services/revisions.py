@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from django.db import transaction
 
+from common.utils import actor_name
 from apps.core.constants import ContentModel, SlotRole
 from apps.core.exceptions import (
     ContentValidationError,
@@ -16,7 +17,26 @@ from apps.core.models.content import Content
 from apps.core.models.page import Page
 from apps.core.models.revision import Revision
 from apps.core.models.slot import RevisionSlot
+from apps.core.projections import sync_projections
 from apps.core.services.titles import sync_title_bindings
+
+REQUIRED_SLOT_ROLES = frozenset({SlotRole.MAIN, SlotRole.PROPERTIES})
+
+
+def edit_conflict(*, base_revid: int | None, page: Page) -> EditConflict:
+    """Build the standard conflict error for a stale ``base_revid`` on ``page``.
+
+    Every write service raises this through one constructor so API payloads carry
+    the same detail keys everywhere.
+    """
+    current = page.current_revision
+    return EditConflict(
+        details={
+            "base_revid": base_revid,
+            "current_revid": page.current_revision_id,
+            "current_slug": current.slug if current else None,
+        }
+    )
 
 
 def get_revision_state(revision: Revision) -> dict[str, Content]:
@@ -26,8 +46,7 @@ def get_revision_state(revision: Revision) -> dict[str, Content]:
         RevisionStateError: If the revision does not have exactly the required roles.
     """
     slots = {slot.role: slot.content for slot in revision.slots.select_related("content")}
-    required = {"main", "properties"}
-    if set(slots) != required:
+    if set(slots) != REQUIRED_SLOT_ROLES:
         raise RevisionStateError(details={"revision_id": revision.pk, "roles": sorted(slots)})
     return slots
 
@@ -60,14 +79,7 @@ def create_revision(
         page = Page.objects.select_for_update().get(pk=page.pk)
 
         if base_revid is not None and page.current_revision_id != base_revid:
-            current = page.current_revision
-            raise EditConflict(
-                details={
-                    "base_revid": base_revid,
-                    "current_revid": page.current_revision_id,
-                    "current_slug": current.slug if current else None,
-                }
-            )
+            raise edit_conflict(base_revid=base_revid, page=page)
 
         next_number = page.revision_count + 1
         parent = page.current_revision
@@ -76,7 +88,7 @@ def create_revision(
             page_rev_number=next_number,
             parent_revision=parent,
             author=author,
-            author_name=getattr(author, "username", "") or "",
+            author_name=actor_name(author),
             author_ip=ip,
             comment=comment,
             minor=minor,
@@ -103,9 +115,7 @@ def create_revision(
             revision=revision,
             properties=properties,
         )
-        from apps.property.services.categories import sync_category_bindings
-
-        sync_category_bindings(
+        sync_projections(
             page=page,
             revision=revision,
             properties=properties,

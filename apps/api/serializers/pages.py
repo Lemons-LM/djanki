@@ -74,10 +74,12 @@ class PageSerializer(serializers.ModelSerializer):
         return list(ProtectionSerializer(active, many=True).data)
 
     def get_categories(self, obj) -> list:
-        """Return the page's active category titles."""
-        return [
-            binding.full_title for binding in obj.category_bindings.filter(released_at__isnull=True)
-        ]
+        """Return the page's active category titles.
+
+        Uses ``.all()`` so a prefetched relation serves the request from cache;
+        ``.filter()`` would bypass the prefetch and query per page.
+        """
+        return [binding.full_title for binding in obj.category_bindings.all() if binding.is_active]
 
 
 class CreatePageSerializer(serializers.Serializer):

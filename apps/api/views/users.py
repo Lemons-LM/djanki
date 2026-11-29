@@ -1,7 +1,7 @@
-"""User block API views."""
+"""User and IP block API views."""
 
 from django.contrib.auth import get_user_model
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -9,11 +9,18 @@ from rest_framework.views import APIView
 from apps.api.serializers.users import (
     BlockSerializer,
     BlockUserSerializer,
+    LiftBlockSerializer,
+    PlaceBlockSerializer,
     UnblockUserSerializer,
 )
 from apps.user.exceptions import UserNotFound
 from apps.user.models import Block
-from apps.user.services.blocks import block_user, unblock_user
+from apps.user.services.blocks import (
+    block_ip,
+    block_user,
+    unblock_ip,
+    unblock_user,
+)
 
 User = get_user_model()
 
@@ -76,3 +83,76 @@ class UserBlocksView(APIView):
         paginator = PageNumberPagination()
         blocks: list[Block] = paginator.paginate_queryset(queryset, request, view=self) or []
         return paginator.get_paginated_response(BlockSerializer(blocks, many=True).data)
+
+
+class PlaceBlockView(APIView):
+    """Block any target kind: a user, an IP address or a CIDR range."""
+
+    serializer_class = PlaceBlockSerializer
+
+    def post(self, request):
+        """Create a block after permission checks in the service."""
+        serializer = PlaceBlockSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        kwargs = {
+            "blocked_by": request.user,
+            "reason": data.get("reason", ""),
+            "expires_at": data.get("expires_at"),
+            "autoblock": data.get("autoblock", False),
+            "no_create": data.get("no_create", False),
+        }
+        if data["target_kind"] == "user":
+            block = block_user(target=get_user_or_404(data["target_user_id"]), **kwargs)
+        elif data["target_kind"] == "ip":
+            block = block_ip(ip=data["target_ip"], **kwargs)
+        else:
+            block = block_ip(range=data["target_range"], **kwargs)
+        return Response(BlockSerializer(block).data, status=status.HTTP_201_CREATED)
+
+
+class LiftBlockView(APIView):
+    """Lift every active block for a user, an IP address or an exact range."""
+
+    serializer_class = LiftBlockSerializer
+
+    def post(self, request):
+        """Lift blocks and return the number of rows affected."""
+        serializer = LiftBlockSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        if data["target_kind"] == "user":
+            count = unblock_user(
+                target=get_user_or_404(data["target_user_id"]),
+                unblocked_by=request.user,
+                reason=data.get("reason", ""),
+            )
+        elif data["target_kind"] == "ip":
+            count = unblock_ip(
+                unblocked_by=request.user,
+                reason=data.get("reason", ""),
+                ip=data["target_ip"],
+            )
+        else:
+            count = unblock_ip(
+                unblocked_by=request.user,
+                reason=data.get("reason", ""),
+                range=data["target_range"],
+            )
+        return Response({"unblocked": count})
+
+
+class IpBlocksView(APIView):
+    """Return the active blocks covering an IP address or range."""
+
+    serializer_class = BlockSerializer
+
+    def get(self, request):
+        """Return paginated active blocks matching the ``ip`` query parameter."""
+        ip = request.query_params.get("ip")
+        if not ip:
+            raise serializers.ValidationError({"ip": "This query parameter is required"})
+        matches = Block.active_blocks_for_ip(ip)
+        paginator = PageNumberPagination()
+        page = paginator.paginate_queryset(matches, request, view=self) or []
+        return paginator.get_paginated_response(BlockSerializer(page, many=True).data)

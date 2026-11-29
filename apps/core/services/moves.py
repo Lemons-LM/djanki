@@ -23,7 +23,7 @@ from apps.core.services.content import (
     get_or_create_content,
 )
 from apps.core.services.pages import create_page, edit_page
-from apps.core.services.revisions import create_revision, get_revision_state
+from apps.core.services.revisions import create_revision, edit_conflict, get_revision_state
 from apps.core.titles import normalize_title
 from apps.core.constants import ContentModel
 
@@ -178,13 +178,7 @@ def move_page(
         if current_revision is None:
             raise EditConflict("The page has no current revision")
         if page.current_revision_id != base_revid:
-            raise EditConflict(
-                details={
-                    "base_revid": base_revid,
-                    "current_revid": page.current_revision_id,
-                    "current_slug": current_revision.slug,
-                }
-            )
+            raise edit_conflict(base_revid=base_revid, page=page)
 
         new_norm = normalize_title(new_title, page.namespace)
         if new_norm.namespace != page.namespace:

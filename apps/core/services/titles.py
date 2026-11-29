@@ -227,7 +227,7 @@ def rebuild_title_bindings(*, check_only: bool = False) -> RebuildReport:
         if count:
             report.released += count
             if not check_only:
-                active.update(released_at=now)
+                active.update(released_at=now, released_revision=page.current_revision)
 
     live_pages = (
         Page.objects.filter(is_deleted=False)

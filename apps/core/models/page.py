@@ -61,7 +61,15 @@ class Page(models.Model):
 
     @property
     def primary_binding(self):
-        """Return the active primary title binding, if any."""
+        """Return the active primary title binding, if any.
+
+        Uses ``active_primary_bindings`` when the page was fetched with that
+        prefetch (see ``selectors.active_primary_bindings_prefetch``), so listings
+        avoid one query per page.
+        """
+        prefetched = getattr(self, "active_primary_bindings", None)
+        if prefetched is not None:
+            return prefetched[0] if prefetched else None
         return self.title_bindings.filter(
             is_primary=True,
             released_at__isnull=True,

@@ -20,16 +20,16 @@ from apps.api.serializers import (
     RevisionSerializer,
 )
 from apps.core.exceptions import PermissionDenied
-from apps.core.models.page import Page
-from apps.core.selectors import get_page_for_read
+from apps.core.permissions import can_view_deleted
+from apps.core.selectors import get_page_for_read, page_history, visible_pages
 from apps.core.services.moves import move_page
 from apps.core.services.pages import (
     create_page,
     delete_page,
     edit_page,
-    protect_page,
     restore_page,
 )
+from apps.core.services.protection import protect_page
 
 
 class PageListCreateView(APIView):
@@ -40,7 +40,15 @@ class PageListCreateView(APIView):
     @extend_schema(operation_id="api_pages_list", responses=PageSerializer(many=True))
     def get(self, request):
         """Return a paginated page list."""
-        queryset = Page.objects.order_by("-updated_at")
+        deleted = request.query_params.get("is_deleted")
+        if deleted is None:
+            include_deleted = False
+        else:
+            include_deleted = deleted.lower() in {"1", "true", "yes"}
+            if include_deleted and not can_view_deleted(request.user):
+                raise PermissionDenied("You may not list deleted pages")
+
+        queryset = visible_pages(request.user, include_deleted=include_deleted)
         namespace = request.query_params.get("namespace")
         if namespace is not None:
             try:
@@ -48,21 +56,9 @@ class PageListCreateView(APIView):
             except (TypeError, ValueError) as exc:
                 raise ValidationError({"namespace": "This must be an integer"}) from exc
 
-        privileged = (
-            getattr(request.user, "is_superuser", False)
-            or request.user.has_perm("core.delete_page")
-            or request.user.has_perm("core.suppress_page")
-        )
-        deleted = request.query_params.get("is_deleted")
-        if deleted is None:
-            queryset = queryset.filter(is_deleted=False)
-        else:
-            requested_deleted = deleted.lower() in {"1", "true", "yes"}
-            if requested_deleted and not privileged:
-                raise PermissionDenied("You may not list deleted pages")
-            queryset = queryset.filter(is_deleted=requested_deleted)
-        if not privileged:
-            queryset = queryset.filter(is_suppressed=False)
+        # PageSerializer reads protections and category bindings per page; prefetch
+        # once so listing stays O(1) queries instead of 2N + N.
+        queryset = queryset.prefetch_related("protections", "category_bindings")
 
         paginator = PageNumberPagination()
         page = paginator.paginate_queryset(queryset, request, view=self)
@@ -145,13 +141,8 @@ class PageRevisionsView(APIView):
         """Return paginated revisions."""
         page = get_page_for_read(page_id)
         self.check_object_permissions(request, page)
-        queryset = (
-            page.revisions.select_related("author")
-            .prefetch_related("slots__content")
-            .order_by("-page_rev_number")
-        )
         paginator = PageNumberPagination()
-        revisions = paginator.paginate_queryset(queryset, request, view=self)
+        revisions = paginator.paginate_queryset(page_history(page), request, view=self)
         return paginator.get_paginated_response(RevisionBriefSerializer(revisions, many=True).data)
 
 

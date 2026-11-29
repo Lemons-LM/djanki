@@ -1,37 +1,42 @@
-"""Page lifecycle services: create, edit, delete, restore, protect."""
+"""Page lifecycle services: create, edit, delete, restore, suppress.
+
+Protection lives in :mod:`apps.core.services.protection`; this module re-exports it
+for backwards compatibility.
+"""
 
 from __future__ import annotations
 
 from django.db import transaction
 from django.utils import timezone
 
-from apps.core.constants import (
-    ContentModel,
-    ProtectionAction,
-    ProtectionLevel,
-)
+from apps.core.constants import ContentModel
 from apps.core.exceptions import (
     ContentValidationError,
-    EditConflict,
     InvalidTitle,
     PageNotFound,
     PermissionDenied,
+    RevisionNotFound,
     RevisionStateError,
     TitleConflict,
 )
 from apps.core.models.page import Page
-from apps.core.models.protection import PageProtection, ProtectionLog
 from apps.core.models.title_binding import TitleBinding
 from apps.core.permissions import require
+from apps.core.projections import sync_projections
 from apps.core.services.content import (
     copy_properties,
     default_properties,
     get_or_create_content,
     validate_properties,
 )
-from apps.core.services.revisions import create_revision, get_revision_state
+from apps.core.services.protection import protect_page  # noqa: F401  (re-export)
+from apps.core.services.revisions import create_revision, edit_conflict, get_revision_state
 from apps.core.services.titles import sync_title_bindings
 from apps.core.titles import normalize_title
+
+# Content models the main slot may be edited as. Anything else (JSON, CSS, JS main
+# slots) must come from a future content-model change service, not from an edit.
+TEXTUAL_MAIN_MODELS = (ContentModel.WIKITEXT, ContentModel.TEXT)
 
 
 def _validate_title_set(properties: dict, namespace: int) -> str:
@@ -165,14 +170,7 @@ def edit_page(
         if page.current_revision_id is None:
             raise RevisionStateError("The page has no current revision")
         if page.current_revision_id != base_revid:
-            current = page.current_revision
-            raise EditConflict(
-                details={
-                    "base_revid": base_revid,
-                    "current_revid": page.current_revision_id,
-                    "current_slug": current.slug if current else None,
-                }
-            )
+            raise edit_conflict(base_revid=base_revid, page=page)
 
         current_revision = page.current_revision
         if current_revision is None:
@@ -184,12 +182,13 @@ def edit_page(
         if main is None:
             main_object = current_main
         else:
-            main_model = (
-                current_main.content_model
-                if current_main.content_model in (ContentModel.WIKITEXT, ContentModel.TEXT)
-                else ContentModel.WIKITEXT
-            )
-            main_object, _ = get_or_create_content(main_model, main)
+            if current_main.content_model not in TEXTUAL_MAIN_MODELS:
+                raise ContentValidationError(
+                    "The main slot uses the non-text content model "
+                    f"'{current_main.content_model}'; changing main content requires a "
+                    "content model change, which is not supported yet"
+                )
+            main_object, _ = get_or_create_content(current_main.content_model, main)
 
         if properties is None:
             properties_object = current_properties
@@ -235,14 +234,7 @@ def delete_page(*, page_id: int, author, base_revid: int, reason: str = "") -> N
             raise PageNotFound(details={"page_id": page_id}) from exc
         require(author, "delete", page)
         if page.current_revision_id != base_revid:
-            current = page.current_revision
-            raise EditConflict(
-                details={
-                    "base_revid": base_revid,
-                    "current_revid": page.current_revision_id,
-                    "current_slug": current.slug if current else None,
-                }
-            )
+            raise edit_conflict(base_revid=base_revid, page=page)
         if not page.is_deleted:
             _release_active_projections(page, page.current_revision)
             page.is_deleted = True
@@ -250,7 +242,7 @@ def delete_page(*, page_id: int, author, base_revid: int, reason: str = "") -> N
 
 
 def restore_page(*, page_id: int, author, base_revid: int, reason: str = "") -> Page:
-    """Restore a soft-deleted page and rebuild its title bindings."""
+    """Restore a soft-deleted page and rebuild its projections."""
     if base_revid is None:
         raise ContentValidationError("base_revid is required")
     with transaction.atomic():
@@ -260,14 +252,7 @@ def restore_page(*, page_id: int, author, base_revid: int, reason: str = "") -> 
             raise PageNotFound(details={"page_id": page_id}) from exc
         require(author, "restore", page)
         if page.current_revision_id != base_revid:
-            current = page.current_revision
-            raise EditConflict(
-                details={
-                    "base_revid": base_revid,
-                    "current_revid": page.current_revision_id,
-                    "current_slug": current.slug if current else None,
-                }
-            )
+            raise edit_conflict(base_revid=base_revid, page=page)
         current_revision = page.current_revision
         if current_revision is None:
             raise RevisionStateError("The page has no current revision")
@@ -278,117 +263,13 @@ def restore_page(*, page_id: int, author, base_revid: int, reason: str = "") -> 
             revision=current_revision,
             properties=properties,
         )
-        from apps.property.services.categories import sync_category_bindings
-
-        sync_category_bindings(
+        sync_projections(
             page=page,
             revision=current_revision,
             properties=properties,
         )
         page.is_deleted = False
         page.save(update_fields=["is_deleted", "updated_at"])
-        return page
-
-
-def protect_page(
-    *,
-    page_id: int,
-    author,
-    protection: dict[str, str],
-    base_revid: int | None = None,
-    reason: str = "",
-    expires_at=None,
-) -> Page:
-    """Update structured page protection rows and append a change log.
-
-    ``protection`` maps an action (``edit``/``move``/``delete``/``create``) to a level
-    (``open``/``autoconfirmed``/``sysop``). ``expires_at`` applies to every action in
-    the request; ``None`` means indefinite.
-    """
-    if not isinstance(protection, dict):
-        raise ContentValidationError("protection must be an object")
-    allowed_actions = {action.value for action in ProtectionAction}
-    allowed_levels = {level.value for level in ProtectionLevel}
-    for action, level in protection.items():
-        if action not in allowed_actions:
-            raise ContentValidationError(f"Unknown protection action: {action}")
-        if level not in allowed_levels:
-            raise ContentValidationError(f"Unknown protection level: {level}")
-    if expires_at is not None and expires_at <= timezone.now():
-        raise ContentValidationError("expires_at must be in the future")
-
-    with transaction.atomic():
-        try:
-            page = Page.objects.select_for_update().get(pk=page_id)
-        except Page.DoesNotExist as exc:
-            raise PageNotFound(details={"page_id": page_id}) from exc
-        require(author, "protect", page)
-        if base_revid is not None and page.current_revision_id != base_revid:
-            current = page.current_revision
-            raise EditConflict(
-                details={
-                    "base_revid": base_revid,
-                    "current_revid": page.current_revision_id,
-                    "current_slug": current.slug if current else None,
-                }
-            )
-
-        for action, level in protection.items():
-            existing = (
-                PageProtection.objects.select_for_update().filter(page=page, action=action).first()
-            )
-            if existing is not None and existing.is_active:
-                old_level = existing.level
-                old_expires = existing.expires_at
-            else:
-                old_level = ProtectionLevel.OPEN
-                old_expires = None
-
-            if level == ProtectionLevel.OPEN:
-                if existing is not None:
-                    existing.delete()
-            elif existing is None:
-                PageProtection.objects.create(
-                    page=page,
-                    action=action,
-                    level=level,
-                    expires_at=expires_at,
-                    set_by=author,
-                    set_by_name=getattr(author, "username", "") or "",
-                    reason=reason,
-                )
-            else:
-                existing.level = level
-                existing.expires_at = expires_at
-                existing.set_by = author
-                existing.set_by_name = getattr(author, "username", "") or ""
-                existing.set_at = timezone.now()
-                existing.reason = reason
-                existing.save(
-                    update_fields=[
-                        "level",
-                        "expires_at",
-                        "set_by",
-                        "set_by_name",
-                        "set_at",
-                        "reason",
-                    ]
-                )
-
-            if old_level != level or old_expires != expires_at:
-                ProtectionLog.objects.create(
-                    page=page,
-                    action=action,
-                    old_level=old_level,
-                    new_level=level,
-                    expires_at=expires_at,
-                    reason=reason,
-                    changed_by=author,
-                    changed_by_name=getattr(author, "username", "") or "",
-                    revision=page.current_revision,
-                )
-
-        page.save(update_fields=["updated_at"])
         return page
 
 
@@ -402,7 +283,7 @@ def suppress_revision(*, revision_id: int, author, suppressed: bool = True) -> N
                 Revision.objects.select_for_update().select_related("page").get(pk=revision_id)
             )
         except Revision.DoesNotExist as exc:
-            raise PageNotFound(details={"revision_id": revision_id}) from exc
+            raise RevisionNotFound(details={"revision_id": revision_id}) from exc
         require(author, "suppress", revision.page)
         revision.suppressed = suppressed
         revision.save(update_fields=["suppressed"])

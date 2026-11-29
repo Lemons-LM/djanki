@@ -1,29 +1,27 @@
 """Shared pytest fixtures."""
 
 import pytest
-from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 
-from apps.core.services.pages import create_page
-
-User = get_user_model()
+from tests.factories import make_page, make_user
 
 
 @pytest.fixture
 def user(db):
     """Return a superuser for service-level tests."""
-    return User.objects.create_user(
-        username="alice",
-        password="test-password",
-        is_staff=True,
-        is_superuser=True,
-    )
+    return make_user(username="alice", superuser=True, is_staff=True)
+
+
+@pytest.fixture
+def plain_user(db):
+    """Return a regular, non-privileged user."""
+    return make_user(username="bob")
 
 
 @pytest.fixture
 def page(user):
     """Create a page with a primary title and no aliases."""
-    return create_page(title="Main Page", main_content="Hello", author=user)
+    return make_page(title="Main Page", main="Hello", author=user)
 
 
 @pytest.fixture

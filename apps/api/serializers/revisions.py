@@ -6,6 +6,18 @@ from rest_framework import serializers
 from apps.core.models.revision import Revision
 
 
+def serialize_slots(revision) -> dict:
+    """Return a revision's slot map, JSON parsed for JSON models, raw text otherwise."""
+    slots: dict = {}
+    for slot in revision.slots.select_related("content"):
+        content = slot.content
+        slots[slot.role] = {
+            "content_model": content.content_model,
+            "content": content.as_json() if content.is_json else content.text,
+        }
+    return slots
+
+
 class RevisionBriefSerializer(serializers.ModelSerializer):
     """Summary of a revision without its content."""
 
@@ -45,11 +57,4 @@ class RevisionSerializer(RevisionBriefSerializer):
     @extend_schema_field(serializers.DictField(child=serializers.DictField()))
     def get_slots(self, obj):
         """Return each slot's content, parsed for JSON and raw for text."""
-        slots = {}
-        for slot in obj.slots.select_related("content"):
-            content = slot.content
-            slots[slot.role] = {
-                "content_model": content.content_model,
-                "content": content.as_json() if content.is_json else content.text,
-            }
-        return slots
+        return serialize_slots(obj)

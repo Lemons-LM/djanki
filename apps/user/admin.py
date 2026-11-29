@@ -3,6 +3,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
+from common.admin import ReadOnlyAdmin
 from apps.user.models import Block, WikiUser
 
 
@@ -38,7 +39,7 @@ class WikiUserAdmin(UserAdmin):
 
 
 @admin.register(Block)
-class BlockAdmin(admin.ModelAdmin):
+class BlockAdmin(ReadOnlyAdmin):
     """Read-only block history; block/unblock through services."""
 
     list_display = (
@@ -70,15 +71,3 @@ class BlockAdmin(admin.ModelAdmin):
         "is_deleted",
         "created_at",
     )
-
-    def has_add_permission(self, request):
-        """Blocks are created by services."""
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        """Block history is immutable."""
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        """Block history is never hard-deleted."""
-        return False

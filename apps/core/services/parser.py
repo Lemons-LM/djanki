@@ -1,0 +1,60 @@
+"""The parser boundary: ``core`` depends only on the interfaces in this module.
+
+The wikitext parser lives in ``apps.parser``. Core services (and future consumers
+such as the web UI, search and the MediaWiki adapter) must not import from that app
+directly — they call :func:`parse_wikitext`, which dispatches to the implementation
+that ``apps.parser`` registers at startup. This keeps the parsing engine swappable
+and lets core work in contexts where no parser is installed.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Protocol, runtime_checkable
+
+from apps.core.exceptions import ParserNotConfigured
+
+
+@dataclass
+class ParsedWikitext:
+    """The structured facts a parser extracts from one wikitext document."""
+
+    redirect_target: str | None = None
+    """Title inside the ``#REDIRECT`` link, or ``None`` for a normal page."""
+
+    link_targets: list[str] = field(default_factory=list)
+    """Raw targets of ``[[...]]`` links, without fragments or captions."""
+
+
+@runtime_checkable
+class WikitextParser(Protocol):
+    """The contract every parser implementation must satisfy."""
+
+    def parse(self, wikitext: str) -> ParsedWikitext:
+        """Parse one wikitext document into structured facts."""
+        ...
+
+
+_IMPLEMENTATION: WikitextParser | None = None
+
+
+def register_wikitext_parser(parser: WikitextParser) -> None:
+    """Install the parser implementation (called by ``apps.parser`` at startup)."""
+    global _IMPLEMENTATION
+    _IMPLEMENTATION = parser
+
+
+def parser_is_configured() -> bool:
+    """Return whether a parser implementation is registered."""
+    return _IMPLEMENTATION is not None
+
+
+def parse_wikitext(wikitext: str) -> ParsedWikitext:
+    """Parse wikitext through the registered implementation.
+
+    Raises:
+        ParserNotConfigured: If no parser app has registered an implementation.
+    """
+    if _IMPLEMENTATION is None:
+        raise ParserNotConfigured()
+    return _IMPLEMENTATION.parse(wikitext)

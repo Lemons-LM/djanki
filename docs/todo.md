@@ -1,6 +1,6 @@
 # Djanki TODO
 
-Status as of 2026-11-20. The original P0/P1 defect list has been resolved or superseded
+Status as of 2026-11-29 (updated after IP/range blocks). The original P0/P1 defect list has been resolved or superseded
 by the core refactor; this document tracks the remaining work. Development guides are
 in [development](development/index.md).
 
@@ -19,6 +19,27 @@ in [development](development/index.md).
 - DRF `/api/v1/`, OpenAPI, error envelope, anonymous-read policy.
 - SQLite test matrix, PostgreSQL CI job, pre-commit, mypy/django-stubs, LICENSE.
 - English architecture, app, API, route and development documentation.
+- Projection registry (`apps/core.projections`): `core` no longer imports
+  `apps.property`; projections register at startup (ADR 0011).
+- Parser boundary: `WikitextParser` protocol + `parse_wikitext()` in core,
+  `RegexWikitextParser` engine in `apps/parser` (ADR 0011).
+- `gc_content` management command deletes unreferenced `Content` rows and reports
+  reclaimed bytes.
+- Category member/history selectors and `/api/v1/categories/{members,bindings}/`
+  endpoints.
+- Protection service split into `services/protection.py`; `edit_conflict()` unifies
+  conflict payloads; shared `common/utils.actor_name` and `common/admin` read-only
+  base classes.
+- IP/range blocks (ADR 0012): `Block` targets users, IPs or CIDR ranges;
+  `BlockedIpMiddleware` rejects anonymous traffic from blocked addresses; polymorphic
+  `/api/v1/blocks/` endpoints.
+- Revision comparison: `GET /api/v1/revisions/{lookup}/diff/` with unified text
+  diffs and semantic property diffs; `GET /api/v1/namespaces/` exposes the registry.
+- Test factories (`tests/factories.py`), query-count regression tests for the hot
+  read paths, pytest-cov at 85% in CI.
+- Production hardening: DRF throttling (anon 60/min, user 240/min) and
+  `CSRF_TRUSTED_ORIGINS` from env in prod settings.
+- Scope docs for the `webui`, `search`, `special` and `extension` apps.
 
 ## Remaining backlog
 
@@ -26,10 +47,8 @@ in [development](development/index.md).
 
 | Item | Location | Acceptance |
 | --- | --- | --- |
-| IP/range blocks and autoblock triggers | `apps/user/models/block.py`, services | A block can target an IP/range without a `WikiUser`; active checks cover anonymous requests. |
+| Autoblock triggers | `apps/user/models/block.py`, services | Blocking a user with `autoblock=True` derives a block for their last-used IP; soft (edit-only) IP blocks. |
 | Uniform service result types | `apps/core/services/*` | Write services return an explicit result/command object instead of a mix of model, `None` and exceptions. |
-| Parser boundary | `apps/parser`, `apps/core/services/` | One parser entry point exists; `core` depends only on its interface. |
-| Content garbage collection | `apps/core` | A command deletes `Content` rows with no slots and reports reclaimed bytes. |
 
 ### P2 — MediaWiki compatibility and domain modelling
 
@@ -39,7 +58,7 @@ in [development](development/index.md).
 | MediaWiki action API adapter | `apps/api/mediawiki/` | `action=query/edit/move` translates to core services; no domain logic in the adapter. |
 | Revision metadata/diff | `apps/core/models/revision.py`, API | Parent/size/sha1/minor/bot plus slot-level diff and revision comparison endpoints. |
 | Content models/slots | `apps/core/constants.py`, services | Additional slot roles and content models can be created without changing `Revision`. |
-| Category pages/member listings | `apps/property` | Query active `CategoryBinding` rows for members; handle category rename/move. |
+| Category rename/move handling | `apps/property` | Renaming a category title re-points active bindings (members listing exists; rename handling does not). |
 | Cascading protection | `apps/core/protection.py` | Protect pages transcluded into a protected page; add tests for the cascade. |
 | Unified operation log/special page | `apps/special`, core/user/property | Move/delete/protect/block/upload events queryable by target and time. |
 | i18n | models/API/docs | `gettext_lazy`, message files and a documented language policy. |

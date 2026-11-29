@@ -1,27 +1,39 @@
-"""User blocks with history and expiry."""
+"""User and IP blocks with history and expiry."""
 
 from __future__ import annotations
+
+import ipaddress
 
 from django.conf import settings
 from django.db import models
 from django.db.models import Q, QuerySet
 from django.utils import timezone
 
+# Narrowest CIDR masks accepted for range blocks (MediaWiki-compatible bounds).
+MIN_IPV4_PREFIXLEN = 16
+MIN_IPV6_PREFIXLEN = 64
+
 
 class Block(models.Model):
-    """A block against a user.
+    """A block against a user account, an IP address or an IP range.
 
     Blocks are append-only history. An active block is one that has not been lifted,
-    has started, has not expired and has not been deleted. Re-blocking a user creates
-    another row; unblocking lifts every currently active row.
+    has started, has not expired and has not been deleted. Re-blocking a target
+    creates another row; unblocking lifts every currently active row for that target.
+    Exactly one of ``target`` (user), ``target_ip`` or ``target_range`` is set; the
+    constraint is enforced at the database level.
     """
 
     target = models.ForeignKey(
         settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
         on_delete=models.PROTECT,
         related_name="blocks",
         verbose_name="Blocked user",
     )
+    target_ip = models.GenericIPAddressField(null=True, blank=True, db_index=True)
+    target_range = models.CharField(max_length=50, blank=True, default="", db_index=True)
     blocked_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,
@@ -56,6 +68,17 @@ class Block(models.Model):
         verbose_name = "Block"
         verbose_name_plural = "Blocks"
         ordering = ["-start_at", "-id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(target__isnull=False, target_ip__isnull=True, target_range="")
+                    | models.Q(target__isnull=True, target_ip__isnull=False, target_range="")
+                    | models.Q(target__isnull=True, target_ip__isnull=True)
+                    & ~models.Q(target_range="")
+                ),
+                name="block_exactly_one_target",
+            ),
+        ]
         indexes = [
             models.Index(
                 fields=["target", "unblocked_at", "expires_at"],
@@ -65,7 +88,16 @@ class Block(models.Model):
 
     def __str__(self):
         state = "active" if self.is_active else "inactive"
-        return f"Block {self.pk} on {self.target_id} ({state})"
+        return f"Block {self.pk} on {self.target_label} ({state})"
+
+    @property
+    def target_label(self) -> str:
+        """Return a human-readable identifier for the blocked target."""
+        if self.target_id is not None:
+            return f"user:{self.target_id}"
+        if self.target_ip:
+            return f"ip:{self.target_ip}"
+        return f"range:{self.target_range}"
 
     @property
     def is_expired(self) -> bool:
@@ -85,7 +117,7 @@ class Block(models.Model):
 
     @classmethod
     def active_for(cls, user) -> QuerySet["Block"]:
-        """Return the queryset of blocks currently applying to ``user``."""
+        """Return the queryset of user-targeted blocks currently applying to ``user``."""
         if not getattr(user, "pk", None):
             return cls.objects.none()
         now = timezone.now()
@@ -95,3 +127,51 @@ class Block(models.Model):
             is_deleted=False,
             start_at__lte=now,
         ).filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
+
+    @classmethod
+    def active_blocks_for_ip(cls, ip: str) -> list["Block"]:
+        """Return the active single-IP and range blocks covering ``ip``.
+
+        CIDR containment cannot be expressed portably across SQLite and PostgreSQL,
+        so candidate rows are fetched with an indexed filter and matched in Python
+        with :mod:`ipaddress`.
+        """
+        try:
+            address = ipaddress.ip_address(str(ip))
+        except ValueError:
+            return []
+
+        now = timezone.now()
+        candidates = cls.objects.filter(
+            target__isnull=True,
+            unblocked_at__isnull=True,
+            is_deleted=False,
+            start_at__lte=now,
+        ).filter(
+            Q(expires_at__isnull=True) | Q(expires_at__gt=now),
+            Q(target_ip=str(address)) | ~Q(target_range=""),
+        )
+        matches: list[Block] = []
+        for block in candidates:
+            if block.target_ip:
+                matches.append(block)
+                continue
+            network = ipaddress.ip_network(block.target_range, strict=False)
+            if address.version == network.version and address in network:
+                matches.append(block)
+        return matches
+
+    @classmethod
+    def normalize_range(cls, value: str) -> str:
+        """Return the canonical CIDR text for a range, validating its width.
+
+        Raises:
+            ValueError: If ``value`` is not a CIDR string or is broader than the
+                allowed mask bounds.
+        """
+        network = ipaddress.ip_network(value, strict=False)
+        if network.version == 4 and network.prefixlen < MIN_IPV4_PREFIXLEN:
+            raise ValueError(f"IPv4 range blocks must be /{MIN_IPV4_PREFIXLEN} or narrower")
+        if network.version == 6 and network.prefixlen < MIN_IPV6_PREFIXLEN:
+            raise ValueError(f"IPv6 range blocks must be /{MIN_IPV6_PREFIXLEN} or narrower")
+        return str(network)

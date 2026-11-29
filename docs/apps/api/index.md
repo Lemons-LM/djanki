@@ -31,9 +31,16 @@ See [ADR 0006](../../arch/decisions/0006-drf-api-and-versioning.md).
 | GET | `/api/v1/revisions/{lookup}/slots/` | Slot map only |
 | GET | `/api/v1/titles/?title=...&namespace=0` | Resolve title/alias/redirect |
 | GET | `/api/v1/titles/bindings/?title=...` | Binding history |
-| POST | `/api/v1/users/{id}/block` | Create a block |
-| POST | `/api/v1/users/{id}/unblock` | Lift active blocks |
+| GET | `/api/v1/categories/members/?title=...&namespace=14` | Active members of a category |
+| GET | `/api/v1/categories/bindings/?title=...&namespace=14` | Membership interval history |
+| POST | `/api/v1/users/{id}/block` | Create a user block |
+| POST | `/api/v1/users/{id}/unblock` | Lift active user blocks |
 | GET | `/api/v1/users/{id}/blocks/` | Block history |
+| POST | `/api/v1/blocks/` | Block a user, IP or CIDR range (exactly one `target_*` field) |
+| POST | `/api/v1/blocks/lift` | Lift blocks for any target kind |
+| GET | `/api/v1/blocks/ip/?ip=...` | Active blocks covering an IP |
+| GET | `/api/v1/revisions/{lookup}/diff/?against=...` | Slot-level comparison (default: parent) |
+| GET | `/api/v1/namespaces/` | Namespace registry: ids, names, case rules |
 
 Page responses include:
 

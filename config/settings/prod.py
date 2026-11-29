@@ -9,13 +9,23 @@ SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 
 ALLOWED_HOSTS = []
 
-SECURE_BROWSER_XSS_FILTER = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"
 
 SECURE_SSL_REDIRECT = True
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
+SECURE_REFERRER_POLICY = "same-origin"
+
+# HSTS: one year, subdomains, preload-eligible. Only enable preload once the
+# deployment is confident every subdomain is HTTPS-only.
+SECURE_HSTS_SECONDS = 31536000
+SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+SECURE_HSTS_PRELOAD = True
+
+# Trust the proxy chain for the scheme; required behind a TLS-terminating reverse
+# proxy so request.is_secure() and SECURE_SSL_REDIRECT see the real scheme.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 DATABASES = {
     "default": {
@@ -28,6 +38,27 @@ DATABASES = {
     }
 }
 
+# Rate limiting: anonymous traffic is the abuse surface; authenticated clients get
+# a larger budget. Applies to DRF endpoints only (prod), keeping dev/test runs
+# unthrottled.
+REST_FRAMEWORK = {  # noqa: F405  (extends the base REST_FRAMEWORK)
+    **REST_FRAMEWORK,  # noqa: F405
+    "DEFAULT_THROTTLE_CLASSES": [
+        "rest_framework.throttling.AnonRateThrottle",
+        "rest_framework.throttling.UserRateThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": "60/min",
+        "user": "240/min",
+    },
+}
+
+# CSRF origins for the admin and session-authenticated API clients, e.g.
+# CSRF_TRUSTED_ORIGINS=https://wiki.example.com (scheme required by Django).
+CSRF_TRUSTED_ORIGINS = [
+    origin for origin in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",") if origin.strip()
+]
+
 STATIC_ROOT = os.path.join(BASE_DIR, "static")
 
 MEDIA_ROOT = os.path.join(BASE_DIR, "media")
@@ -35,4 +66,26 @@ MEDIA_ROOT = os.path.join(BASE_DIR, "media")
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
+    "formatters": {
+        "console": {
+            "format": "{levelname} {name} {asctime} {message}",
+            "style": "{",
+        },
+    },
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "console",
+        },
+    },
+    "root": {
+        "handlers": ["console"],
+        "level": "INFO",
+    },
+    "loggers": {
+        "django.request": {
+            "level": "WARNING",
+            "propagate": True,
+        },
+    },
 }

@@ -2,20 +2,30 @@
 
 from __future__ import annotations
 
-from django.core.paginator import Paginator
+from typing import Any
+
+from django.db.models import Prefetch, QuerySet
 
 from apps.core.exceptions import PageNotFound
 from apps.core.models.page import Page
 from apps.core.models.title_binding import TitleBinding
-from apps.core.services.revisions import resolve_revision
+from apps.core.permissions import can_view_deleted
 
 
-def get_page(page_id: int) -> Page:
-    """Return a page or raise ``PageNotFound``."""
-    try:
-        return Page.objects.get(pk=page_id)
-    except Page.DoesNotExist as exc:
-        raise PageNotFound(details={"page_id": page_id}) from exc
+def active_primary_bindings_prefetch(lookup: str = "title_bindings") -> Prefetch:
+    """Return a Prefetch that feeds ``Page.active_primary_bindings``.
+
+    ``lookup`` is the relation path from the model being prefetched —
+    ``"title_bindings"`` on Page querysets, ``"page__title_bindings"`` when the
+    queryset starts at another model. With this applied, ``Page.primary_title`` and
+    ``canonical_title_key`` resolve from the prefetch cache instead of issuing a
+    query per page.
+    """
+    return Prefetch(
+        lookup,
+        queryset=TitleBinding.objects.filter(is_primary=True, released_at__isnull=True),
+        to_attr="active_primary_bindings",
+    )
 
 
 def get_page_for_read(page_id: int) -> Page:
@@ -26,20 +36,27 @@ def get_page_for_read(page_id: int) -> Page:
         raise PageNotFound(details={"page_id": page_id}) from exc
 
 
-def get_revision(value):
-    """Resolve a revid or slug and prefetch its slots."""
-    revision = resolve_revision(value)
-    return RevisionWithSlots(revision)
+def visible_pages(user, *, include_deleted: bool = False) -> QuerySet[Page]:
+    """Return the page-list queryset filtered by ``user``'s visibility rights.
 
-
-def page_history(page: Page, *, page_number: int = 1, page_size: int = 50):
-    """Return a paginated revision history for a page."""
-    queryset = (
-        page.revisions.select_related("author")
-        .prefetch_related("slots__content")
-        .order_by("-page_rev_number")
+    Deleted pages are only listed when explicitly requested; suppressed pages are
+    hidden from callers lacking the delete/suppress review rights.
+    """
+    queryset = Page.objects.order_by("-updated_at").filter(is_deleted=include_deleted)
+    if not can_view_deleted(user):
+        queryset = queryset.filter(is_suppressed=False)
+    return queryset.select_related("current_revision").prefetch_related(
+        active_primary_bindings_prefetch()
     )
-    return Paginator(queryset, page_size).get_page(page_number)
+
+
+def page_history(page: Page) -> QuerySet[Any]:
+    """Return a page's revision history queryset, newest first (brief rows).
+
+    Callers paginate as they need; the queryset carries only the relations the
+    brief serializer renders.
+    """
+    return page.revisions.select_related("author").order_by("-page_rev_number")
 
 
 def get_active_binding(namespace: int, normalized_title: str) -> TitleBinding | None:
@@ -62,16 +79,3 @@ def title_binding_history(normalized_title: str, *, namespace: int = 0):
         .filter(namespace=namespace, normalized_title=normalized_title)
         .order_by("-created_at")
     )
-
-
-class RevisionWithSlots:
-    """Small wrapper that prefetches slots and content for a revision."""
-
-    def __init__(self, revision):
-        self.revision = revision
-        self.slots = {slot.role: slot.content for slot in revision.slots.select_related("content")}
-
-    @property
-    def state(self) -> dict:
-        """Return the ``role -> Content`` map."""
-        return self.slots

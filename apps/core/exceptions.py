@@ -110,3 +110,19 @@ class RedirectLoop(DomainError):
     code = "redirect_loop"
     http_status = 409
     default_message = "Redirect loop"
+
+
+class ParserNotConfigured(DomainError):
+    """No parser implementation is registered for wikitext."""
+
+    code = "parser_not_configured"
+    http_status = 500
+    default_message = "No wikitext parser is installed"
+
+
+class IpBlocked(DomainError):
+    """The request originates from an actively blocked IP or range."""
+
+    code = "ip_blocked"
+    http_status = 403
+    default_message = "Your IP address is blocked"

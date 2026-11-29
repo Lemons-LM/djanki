@@ -30,12 +30,19 @@ Rows are never physically deleted. Removing a category releases its binding; the
 former page association remains queryable. Multiple pages may belong to the same
 category, so uniqueness is per page/category, not global.
 
-## Services
+## Services and selectors
 
-- `sync_category_bindings(page, revision, properties)` — called by
-  `core.services.revisions.create_revision` inside the revision transaction.
+- `sync_category_bindings(page, revision, properties)` — registered into the core
+  projection registry (`apps.core.projections`) at startup, so every revision syncs
+  categories without `core` importing this app. See
+  [ADR 0011](../arch/decisions/0011-projection-registry-and-parser-boundary.md).
 - `rebuild_category_bindings(check_only=False)` — reconciles every live page from its
   current revision.
+- `selectors.category_members(normalized_title, namespace=14, include_deleted_pages=False)`
+  — active members of a category; member page titles resolve via prefetch (O(1)
+  queries per listing).
+- `selectors.category_binding_history(normalized_title, namespace=14)` — full
+  binding intervals, newest first.
 
 Management command:
 

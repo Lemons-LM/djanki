@@ -36,7 +36,7 @@ jobs:
       - name: Type check
         run: uv run mypy apps config
       - name: Tests
-        run: uv run pytest -q
+        run: uv run pytest -q --cov=apps --cov=common --cov-report=term-missing --cov-fail-under=85
 
   postgres:
     name: PostgreSQL

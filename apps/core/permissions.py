@@ -56,6 +56,39 @@ def _in_group(user, name: str) -> bool:
     return _is_authenticated(user) and user.groups.filter(name=name).exists()
 
 
+# What a user must hold for a protection level to apply to them. Extending levels
+# means adding an entry here (or replacing group checks with permission checks at a
+# migration point), not editing the enforcement branch below.
+LEVEL_REQUIREMENTS: dict[str, tuple[str, str]] = {
+    ProtectionLevel.SYSOP: ("group", "sysop"),
+    ProtectionLevel.AUTOCONFIRMED: ("group", "autoconfirmed"),
+}
+
+
+def _meets_level(user, level: str) -> bool:
+    """Return whether ``user`` satisfies the requirement of a protection level."""
+    requirement = LEVEL_REQUIREMENTS.get(level)
+    if requirement is None:
+        return True
+    kind, name = requirement
+    if kind == "group":
+        return _is_superuser(user) or _in_group(user, name)
+    return True
+
+
+def _is_superuser(user) -> bool:
+    return bool(getattr(user, "is_superuser", False))
+
+
+def can_view_deleted(user) -> bool:
+    """Return whether ``user`` may see deleted and suppressed pages in listings."""
+    return _is_authenticated(user) and (
+        _is_superuser(user)
+        or _has_perm(user, "core.delete_page")
+        or _has_perm(user, "core.suppress_page")
+    )
+
+
 def _can_read(user, page) -> bool:
     from apps.core.models.site import SiteConfig
 
@@ -114,16 +147,7 @@ def can(user, action: str, page=None) -> bool:
     if page.is_deleted and action not in ("delete", "restore"):
         return False
 
-    level = page.protection_level(action)
-    if level == ProtectionLevel.SYSOP and not (
-        getattr(user, "is_superuser", False) or _in_group(user, "sysop")
-    ):
-        return False
-    if level == ProtectionLevel.AUTOCONFIRMED and not (
-        getattr(user, "is_superuser", False) or _in_group(user, "autoconfirmed")
-    ):
-        return False
-    return True
+    return _meets_level(user, page.protection_level(action))
 
 
 def require(user, action: str, page=None) -> None:

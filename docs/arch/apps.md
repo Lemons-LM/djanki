@@ -14,7 +14,7 @@ The project has the apps following:
 - [core](../../apps/core) \([doc](../apps/core/index.md)\): Page storage, revisions, slots, titles, redirects, structured protection, permissions and routing services.
 - [extension](../../apps/extension) \([doc](../apps/extension/index.md)\): For Extension related functions. (Extension, Hooks)
 - [file](../../apps/file) \([doc](../apps/file/index.md)\): For File metadata, storage and upload. Currently only the metadata model and permissions exist.
-- [parser](../../apps/parser) \([doc](../apps/parser/index.md)\): For Djanki Parser
+- [parser](../../apps/parser) \([doc](../apps/parser/index.md)\): Wikitext parser engine (redirect/link extraction), registered at the core parser boundary.
 - [property](../../apps/property) \([doc](../apps/property/index.md)\): Category binding projection derived from the core properties slot, plus rebuild services.
 - [search](../../apps/search) \([doc](../apps/search/index.md)\): For Search related functions.
 - [special](../../apps/special) \([doc](../apps/special/index.md)\): For Special Page related functions. Like managing the wiki(Special Pages)

@@ -58,3 +58,15 @@ django_settings_module = "config.settings.dev"
 
 [tool.setuptools.packages.find]
 where = []
+
+[dependency-groups]
+dev = [
+    "pytest-cov>=7.1.0",
+]
+
+[tool.coverage.run]
+source = ["apps", "common", "config"]
+omit = ["*/migrations/*", "*/tests/*", "tests/*"]
+
+[tool.coverage.report]
+show_missing = true

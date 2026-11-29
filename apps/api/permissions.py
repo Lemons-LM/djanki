@@ -1,49 +1,53 @@
-"""DRF permission classes backed by the core ``can()`` service."""
+"""DRF permission classes backed by the core ``can()`` service.
+
+Every class is the same check with a different action name; subclasses only declare
+their action so the enforcement logic stays in one place.
+"""
 
 from rest_framework.permissions import BasePermission
 
 from apps.core.permissions import can
 
 
-class CanReadPage(BasePermission):
-    """Allow reads according to global and page-level rules."""
+class PageActionPermission(BasePermission):
+    """Base object-permission class; subclasses set ``action``."""
+
+    action = "read"
 
     def has_permission(self, request, view):
         """Defer page-specific checks to object permission."""
         return True
 
     def has_object_permission(self, request, view, obj):
-        """Check read access to a page."""
-        return can(request.user, "read", obj)
+        """Check the configured action against the core permission service."""
+        return can(request.user, self.action, obj)
 
 
-class CanEditPage(BasePermission):
+class CanReadPage(PageActionPermission):
+    """Allow reads according to global and page-level rules."""
+
+    action = "read"
+
+
+class CanEditPage(PageActionPermission):
     """Allow edits according to global and page-level rules."""
 
-    def has_object_permission(self, request, view, obj):
-        """Check edit access to a page."""
-        return can(request.user, "edit", obj)
+    action = "edit"
 
 
-class CanMovePage(BasePermission):
+class CanMovePage(PageActionPermission):
     """Allow moves according to global and page-level rules."""
 
-    def has_object_permission(self, request, view, obj):
-        """Check move access to a page."""
-        return can(request.user, "move", obj)
+    action = "move"
 
 
-class CanDeletePage(BasePermission):
+class CanDeletePage(PageActionPermission):
     """Allow deletion according to global and page-level rules."""
 
-    def has_object_permission(self, request, view, obj):
-        """Check delete access to a page."""
-        return can(request.user, "delete", obj)
+    action = "delete"
 
 
-class CanProtectPage(BasePermission):
+class CanProtectPage(PageActionPermission):
     """Allow protection changes according to global and page-level rules."""
 
-    def has_object_permission(self, request, view, obj):
-        """Check protect access to a page."""
-        return can(request.user, "protect", obj)
+    action = "protect"

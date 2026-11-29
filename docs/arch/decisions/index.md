@@ -14,5 +14,7 @@ This index lists the architecture decisions that shape Djanki's core model and A
 | [0008](0008-block-model.md) | Block model with history and expiry | Accepted |
 | [0009](0009-structured-protection.md) | Structured page protection and protection log | Accepted |
 | [0010](0010-category-binding-projection.md) | Category binding projection | Accepted |
+| [0011](0011-projection-registry-and-parser-boundary.md) | Projection registry and parser boundary | Accepted |
+| [0012](0012-ip-and-range-blocks.md) | IP and range blocks | Accepted |
 
 Each ADR follows the same structure: status, context, decision, consequences, rejected alternatives and follow-up work.

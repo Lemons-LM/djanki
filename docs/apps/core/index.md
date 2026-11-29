@@ -26,17 +26,22 @@ properties JSON.
 | Module | Public functions |
 | --- | --- |
 | `services/content.py` | `canonicalize`, `get_or_create_content`, `validate_properties`, `default_properties` |
-| `services/revisions.py` | `create_revision`, `get_revision_state`, `resolve_revision` |
-| `services/pages.py` | `create_page`, `edit_page`, `delete_page`, `restore_page`, `protect_page`, `suppress_revision` |
-| `services/titles.py` | `sync_title_bindings`, `resolve_title`, `rebuild_title_bindings` (title projection) |
+| `services/revisions.py` | `create_revision`, `get_revision_state`, `resolve_revision`, `edit_conflict` |
+| `services/pages.py` | `create_page`, `edit_page`, `delete_page`, `restore_page`, `suppress_revision` |
+| `services/protection.py` | `protect_page` (re-exported from `services.pages` for compatibility) |
 | `services/titles.py` | `sync_title_bindings`, `resolve_title`, `rebuild_title_bindings` |
 | `services/moves.py` | `move_page` (rename, redirect, swap) |
+| `services/parser.py` | `parse_wikitext`, `WikitextParser` protocol — the parser boundary |
+| `projections.py` | `register_projection_sync`, `sync_projections` — projection registry |
 
 Every public service is atomic and permission-checked. `base_revid` is mandatory for
-edits, moves, deletes, restores and protection changes.
+edits, moves, deletes, restores and protection changes; a stale value raises the same
+`edit_conflict` payload shape everywhere (built by `edit_conflict()`).
 
-`create_revision()` also calls the property app's `sync_category_bindings()` so titles
-and categories are projected from the same properties object in one transaction.
+`create_revision()` calls the projection registry (`projections.py`) so titles and all
+registered projections (categories today, search later) are derived from the same
+properties object in one transaction. See
+[ADR 0011](../arch/decisions/0011-projection-registry-and-parser-boundary.md).
 Deleting a page releases both title and category bindings; restoring re-synchronizes
 them and fails with `TitleConflict` if a title was taken.
 
@@ -45,9 +50,10 @@ them and fails with `TitleConflict` if a title was taken.
 `PageProtection` has one row per `(page, action)` and a nullable `expires_at`.
 `Page.protection_level(action)` returns the active level or `open`.
 `ProtectionLog` records every level/expiry change with actor, reason and current
-revision. `protect_page()` validates actions and levels, requires
-`core.protect_page`, and updates rows + logs atomically. There is no free-form
-`Page.protection` JSON field anymore.
+revision. `services/protection.py::protect_page()` validates actions and levels,
+requires `core.protect_page`, and updates rows + logs atomically. There is no
+free-form `Page.protection` JSON field anymore. Which group each level requires is
+data (`permissions.LEVEL_REQUIREMENTS`), not an inline branch.
 
 ## Titles and URLs
 
@@ -71,6 +77,14 @@ revision. `protect_page()` validates actions and levels, requires
 - `Revision.id` — global revid, MediaWiki-compatible.
 - `Revision.slug` — `p{page_id}-r{page_rev_number}` for readable permalinks.
 - `Revision.parse_slug()` parses the slug; lookups verify both fields.
+
+## Management commands
+
+- `rebuild_title_bindings [--check]` — rebuild the title projection from current
+  revisions.
+- `gc_content [--check] [--batch-size N]` — delete `Content` rows that no revision
+  slot references and report reclaimed bytes. Referenced rows are never touched
+  (`RevisionSlot.content` is `on_delete=PROTECT`).
 
 ## Tests
 
