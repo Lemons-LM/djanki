@@ -7,6 +7,14 @@ See [API app](../apps/api/index.md) for request/response details.
 | Method | Path |
 | --- | --- |
 | GET/POST | `/api/v1/pages/` |
+| GET | `/api/v1/operations/` |
+| GET | `/api/v1/search/?q=...` |
+| POST | `/api/v1/bot-credentials/` |
+| DELETE | `/api/v1/bot-credentials/{uuid}/` |
+| POST | `/api/v1/files/` |
+| GET | `/api/v1/files/{id}/` |
+| GET | `/api/v1/files/{id}/revisions/` |
+| POST | `/api/v1/files/{id}/move` |
 | GET | `/api/v1/recent-changes/` |
 | GET/DELETE | `/api/v1/pages/{id}/` |
 | POST | `/api/v1/pages/{id}/edit` |
@@ -30,11 +38,13 @@ See [API app](../apps/api/index.md) for request/response details.
 | GET | `/api/v1/namespaces/` |
 | GET/POST | `/api.php` |
 | GET | `/wiki/{title}` |
+| GET/POST | `/wiki/{title}/edit` |
 | GET | `/api/schema/`, `/api/docs/` |
 
 `{revid-or-slug}` accepts a decimal global revid or `p{page_id}-r{page_rev_number}`.
 
 ## Planned (web UI enhancements)
 
-The initial page route and canonical redirects are implemented. Wikitext rendering,
-revision permalinks, `oldid` URLs, editing controls and navigation remain future work.
+Page rendering, canonical redirects and main-slot editing are implemented. Full
+wikitext rendering, revision permalinks, `oldid` URLs and broader navigation remain
+future work.

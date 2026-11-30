@@ -1,15 +1,33 @@
-"""Browser-facing page rendering and canonical redirects."""
+"""Browser-facing page rendering, editing and canonical redirects."""
 
-from django.http import Http404, HttpResponse, HttpResponsePermanentRedirect
+from django.http import (
+    Http404,
+    HttpResponse,
+    HttpResponseForbidden,
+    HttpResponseNotAllowed,
+    HttpResponsePermanentRedirect,
+    HttpResponseRedirect,
+)
 from django.shortcuts import render
 from django.urls import reverse
 
 from apps.core.constants import SlotRole
-from apps.core.exceptions import InvalidTitle, PageNotFound, RedirectLoop
+from apps.core.exceptions import (
+    ContentValidationError,
+    EditConflict,
+    InvalidTitle,
+    PageNotFound,
+    PermissionDenied,
+    RedirectLoop,
+)
 from apps.core.namespaces import namespace_name
 from apps.core.permissions import can
+from apps.core.services.pages import edit_page
 from apps.core.services.revisions import get_revision_state
 from apps.core.services.titles import resolve_title
+from apps.template.services.transclusion import expand_templates
+
+from apps.webui.forms import EditPageForm
 
 
 def page_view(request, title: str) -> HttpResponse:
@@ -39,6 +57,7 @@ def page_view(request, title: str) -> HttpResponse:
     if revision is None:
         raise Http404
     state = get_revision_state(revision)
+    content = expand_templates(state[SlotRole.MAIN].text, user=request.user)
     return render(
         request,
         "webui/page.html",
@@ -47,8 +66,92 @@ def page_view(request, title: str) -> HttpResponse:
                 resolution.canonical_binding.namespace,
                 resolution.canonical_binding.display_title,
             ),
-            "content": state[SlotRole.MAIN].text,
+            "content": content,
+            "can_edit": can(request.user, "edit", page),
+            "edit_url": reverse(
+                "wiki-edit",
+                kwargs={
+                    "title": _full_title(
+                        resolution.canonical_binding.namespace,
+                        resolution.canonical_binding.display_title,
+                    )
+                },
+            ),
         },
+    )
+
+
+def edit_view(request, title: str) -> HttpResponse:
+    """Render an edit form and persist submitted main-slot text through core services."""
+    if request.method not in ("GET", "POST"):
+        return HttpResponseNotAllowed(["GET", "POST"])
+
+    try:
+        resolution = resolve_title(title)
+    except (InvalidTitle, PageNotFound, RedirectLoop) as exc:
+        raise Http404 from exc
+
+    page = resolution.page
+    canonical_title = _full_title(
+        resolution.canonical_binding.namespace,
+        resolution.canonical_binding.display_title,
+    )
+    if request.method == "GET" and (resolution.is_alias or resolution.is_redirect):
+        return HttpResponsePermanentRedirect(
+            reverse("wiki-edit", kwargs={"title": canonical_title})
+        )
+    if not can(request.user, "edit", page):
+        return HttpResponseForbidden("You do not have permission to edit this page.")
+
+    revision = page.current_revision
+    if revision is None:
+        raise Http404
+    state = get_revision_state(revision)
+    if request.method == "GET":
+        form = EditPageForm(
+            initial={
+                "main": state[SlotRole.MAIN].text,
+                "base_revid": revision.pk,
+            }
+        )
+        return _render_edit_form(request, canonical_title, form)
+
+    form = EditPageForm(request.POST)
+    if not form.is_valid():
+        return _render_edit_form(request, canonical_title, form, status=400)
+
+    try:
+        edit_page(
+            page_id=page.pk,
+            author=request.user,
+            base_revid=form.cleaned_data["base_revid"],
+            main=form.cleaned_data["main"],
+            comment=form.cleaned_data["comment"],
+        )
+    except EditConflict:
+        form.add_error(
+            None,
+            "This page changed while you were editing. Copy your text, reload, and compare.",
+        )
+        return _render_edit_form(request, canonical_title, form, status=409)
+    except ContentValidationError as exc:
+        form.add_error(None, exc.message)
+        return _render_edit_form(request, canonical_title, form, status=400)
+    except PermissionDenied:
+        return HttpResponseForbidden("You do not have permission to edit this page.")
+
+    return HttpResponseRedirect(reverse("wiki-page", kwargs={"title": canonical_title}))
+
+
+def _render_edit_form(
+    request, title: str, form: EditPageForm, *, status: int = 200
+) -> HttpResponse:
+    """Render the edit form with its canonical title and supplied status."""
+    return render(
+        request,
+        "webui/edit.html",
+        {"title": title, "form": form},
+        status=status,
     )
 
 

@@ -226,5 +226,6 @@ class PageProtectView(APIView):
             base_revid=serializer.validated_data["base_revid"],
             reason=serializer.validated_data.get("reason", ""),
             expires_at=serializer.validated_data.get("expires_at"),
+            cascade=serializer.validated_data.get("cascade", False),
         ).value
         return Response(PageSerializer(page).data)

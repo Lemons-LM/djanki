@@ -20,6 +20,7 @@ from apps.core.exceptions import (
     TitleConflict,
 )
 from apps.core.models.content import Content
+from apps.core.hooks import emit_operation
 from apps.core.models.page import Page
 from apps.core.models.revision import Revision
 from apps.core.models.title_binding import TitleBinding
@@ -166,6 +167,15 @@ def create_page(
             page.redirect_target = target
             page.save(update_fields=["redirect_target", "updated_at"])
         page.refresh_from_db()
+        emit_operation(
+            "page.created",
+            target_type="page",
+            target_id=page.pk,
+            actor=author,
+            target_title=page.primary_title or title,
+            reason=comment,
+            details={"revision_id": page.current_revision_id},
+        )
         return WriteResult(page)
 
 
@@ -237,7 +247,7 @@ def edit_page(
             validate_properties(properties)
             properties_object, _ = get_or_create_content(ContentModel.JSON, properties)
 
-        return create_revision(
+        revision = create_revision(
             page=page,
             author=author,
             main_content=main_object,
@@ -248,7 +258,17 @@ def edit_page(
             base_revid=base_revid,
             ip=ip,
             additional_slots=extra_content,
+        ).value
+        emit_operation(
+            "page.edited",
+            target_type="page",
+            target_id=page.pk,
+            actor=author,
+            target_title=page.primary_title or "",
+            reason=comment,
+            details={"revision_id": revision.pk, "revision_number": revision.page_rev_number},
         )
+        return WriteResult(revision)
 
 
 def _release_active_projections(page: Page, revision) -> None:
@@ -279,9 +299,19 @@ def delete_page(
         if page.current_revision_id != base_revid:
             raise edit_conflict(base_revid=base_revid, page=page)
         if not page.is_deleted:
+            target_title = page.primary_title or ""
             _release_active_projections(page, page.current_revision)
             page.is_deleted = True
             page.save(update_fields=["is_deleted", "updated_at"])
+            emit_operation(
+                "page.deleted",
+                target_type="page",
+                target_id=page.pk,
+                actor=author,
+                target_title=target_title,
+                reason=reason,
+                details={"revision_id": page.current_revision_id},
+            )
     return WriteResult(None)
 
 
@@ -316,6 +346,15 @@ def restore_page(
         )
         page.is_deleted = False
         page.save(update_fields=["is_deleted", "updated_at"])
+        emit_operation(
+            "page.restored",
+            target_type="page",
+            target_id=page.pk,
+            actor=author,
+            target_title=page.primary_title or "",
+            reason=reason,
+            details={"revision_id": current_revision.pk},
+        )
         return WriteResult(page)
 
 

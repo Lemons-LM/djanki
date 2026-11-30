@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from apps.core.constants import ProtectionLevel
 from apps.core.exceptions import PermissionDenied
+from apps.core.projections import cascading_protection_levels
 
 PERMISSION_MAP = {
     "read": "core.read",
@@ -147,7 +148,14 @@ def can(user, action: str, page=None) -> bool:
     if page.is_deleted and action not in ("delete", "restore"):
         return False
 
-    return _meets_level(user, page.protection_level(action))
+    levels = (page.protection_level(action), *cascading_protection_levels(page, action))
+    priority = {
+        ProtectionLevel.OPEN: 0,
+        ProtectionLevel.AUTOCONFIRMED: 1,
+        ProtectionLevel.SYSOP: 2,
+    }
+    required_level = max(levels, key=priority.__getitem__)
+    return _meets_level(user, required_level)
 
 
 def require(user, action: str, page=None) -> None:

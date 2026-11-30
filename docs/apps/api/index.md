@@ -13,6 +13,10 @@ See [ADR 0006](../../arch/decisions/0006-drf-api-and-versioning.md).
 
 - Session authentication for browser clients.
 - Token authentication (`rest_framework.authtoken`) for tools.
+- Bot credentials use `Authorization: Bot <credential-uuid>:<secret>`; the secret is
+  issued once by `/api/v1/bot-credentials/` and stored only as a password hash.
+- OAuth2 bearer tokens are validated through a configured HTTPS introspection
+  endpoint and mapped to an existing Djanki username.
 - Anonymous reads follow `SiteConfig.anonymous_read`; anonymous writes are rejected.
 
 ## Endpoints
@@ -20,6 +24,14 @@ See [ADR 0006](../../arch/decisions/0006-drf-api-and-versioning.md).
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET/POST | `/api/v1/pages/` | List or create pages |
+| GET | `/api/v1/operations/` | Paginated operations filtered by event, target and time |
+| GET | `/api/v1/search/?q=...` | Search current page titles, text and properties |
+| POST | `/api/v1/bot-credentials/` | Issue a one-time bot secret (requires user-rights permission) |
+| DELETE | `/api/v1/bot-credentials/{uuid}/` | Revoke a bot secret |
+| POST | `/api/v1/files/` | Upload or version a file (multipart) |
+| GET | `/api/v1/files/{id}/` | Download a file as an attachment |
+| GET | `/api/v1/files/{id}/revisions/` | File upload history |
+| POST | `/api/v1/files/{id}/move` | Move a file title |
 | GET | `/api/v1/recent-changes/` | Paginated newest-first summaries of visible page revisions |
 | GET | `/api/v1/pages/{id}/` | Page metadata |
 | DELETE | `/api/v1/pages/{id}/` | Soft-delete |
@@ -43,6 +55,10 @@ See [ADR 0006](../../arch/decisions/0006-drf-api-and-versioning.md).
 | GET | `/api/v1/revisions/{lookup}/diff/?against=...` | Slot-level comparison (default: parent) |
 | GET | `/api/v1/namespaces/` | Namespace registry: ids, names, case rules |
 | GET/POST | `/api.php` | MediaWiki-compatible `query`, `edit` and `move` actions |
+
+`/api/v1/operations/` accepts optional `event`, `target_type`, `target_id`,
+`target_title`, `since`, and `until` filters; `since` and `until` are inclusive
+ISO-8601 timestamps.
 
 Page responses include:
 
@@ -109,12 +125,14 @@ blocks against deleted users return `400 invalid_block`.
   "base_revid": 12,
   "protection": {"edit": "sysop", "move": "autoconfirmed"},
   "expires_at": "2026-12-01T00:00:00Z",
-  "reason": "edit war"
+  "reason": "edit war",
+  "cascade": true
 }
 ```
 
 `expires_at` applies to every action in the request. Use level `open` to remove a
-protection. Every change appends a protection log row.
+protection. `cascade` applies the configured levels to pages transcluded directly
+or indirectly by the protected page. Every change appends a protection log row.
 
 ## MediaWiki compatibility
 

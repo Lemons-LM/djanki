@@ -8,6 +8,9 @@
   <body>
     <main>
       <h1>{{ title }}</h1>
+      {% if can_edit %}
+        <p><a href="{{ edit_url }}">Edit this page</a></p>
+      {% endif %}
       <pre>{{ content }}</pre>
     </main>
   </body>

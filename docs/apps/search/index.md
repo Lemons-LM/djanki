@@ -1,25 +1,23 @@
 # Search App
 
-`apps/search` will index page content and answer queries. Not implemented yet.
-
-## Scope
-
-- An index rebuilt from revisions: every live page's current `main` and `properties`
-  slots feed the index (the projection pattern from
-  [ADR 0011](../arch/decisions/0011-projection-registry-and-parser-boundary.md)).
-- Index maintenance registers a synchronizer in `apps.core.projections` so new
-  revisions are indexed in the same transaction.
-- A query API under `/api/v1/search/` returning page hits with title and snippet.
+`apps.search` maintains a rebuildable `SearchDocument` for each page's current
+revision. `SearchConfig.ready()` registers synchronization in the core projection
+registry; title, main text and serialized properties are indexed transactionally.
+The initial backend is portable database `icontains` matching with title-first
+metadata and plain-text excerpts, not an external search engine or FTS ranking.
 
 ## Interfaces
 
-- Consumes: `get_revision_state` for content extraction, the projection registry for
-  incremental updates, `rebuild_*`-style management command for full rebuilds.
-- Storage backend decision (database FTS vs. external engine) is deferred to an ADR.
+- `GET /api/v1/search/?q=...` returns paginated page ids, titles, revision ids and
+  snippets. Search requires `core.read` and omits deleted/suppressed pages from
+  results; indexed rows are retained for rebuild consistency.
+- Run `uv run python manage.py rebuild_search_index` to reconstruct the index, or
+  pass `--check` to report drift without writing.
+- Search uses current revisions only; historical content and file metadata are not
+  included.
 
-## Non-goals
+## Limitations
 
-- No ranking heuristics beyond the storage engine's relevance in v1.
-- No search over suppressed or deleted pages for regular users; visibility follows
-  `apps.core.permissions`.
-- No MediaWiki `action=query&list=search` compatibility (belongs to the API adapter).
+Database substring matching is the first-release backend; large installations
+should evaluate a dedicated full-text index before scaling. Ranking is by most
+recent page update, not relevance.

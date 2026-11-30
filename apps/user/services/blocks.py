@@ -8,6 +8,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.core.hooks import emit_operation
 from apps.core.permissions import require
 from apps.user.exceptions import InvalidBlock
 from apps.user.models.block import Block
@@ -134,7 +135,7 @@ def _place_block(
 ) -> Block:
     """Insert one block row for any target kind inside a transaction."""
     with transaction.atomic():
-        return Block.objects.create(
+        block = Block.objects.create(
             target=target,
             target_ip=target_ip,
             target_range=target_range or "",
@@ -147,6 +148,35 @@ def _place_block(
             no_create=no_create,
             autoblock_source=autoblock_source,
         )
+        if target is not None:
+            target_type = "user"
+            target_id = target.pk
+            target_title = target.get_username()
+        elif target_ip is not None:
+            target_type = "ip"
+            target_id = None
+            target_title = target_ip
+        else:
+            target_type = "ip_range"
+            target_id = None
+            target_title = target_range or ""
+        emit_operation(
+            "user.blocked",
+            target_type=target_type,
+            target_id=target_id,
+            actor=blocked_by,
+            target_title=target_title,
+            reason=reason,
+            details={
+                "block_id": block.pk,
+                "expires_at": expires_at.isoformat() if expires_at is not None else None,
+                "autoblock": autoblock,
+                "soft": soft,
+                "no_create": no_create,
+                "autoblock_source_id": autoblock_source.pk if autoblock_source else None,
+            },
+        )
+        return block
 
 
 def unblock_user(*, target, unblocked_by, reason: str = "") -> int:
@@ -174,12 +204,24 @@ def unblock_user(*, target, unblocked_by, reason: str = "") -> int:
             is_deleted=False,
             start_at__lte=now,
         ).filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
-        return lifted + derived_blocks.update(
+        derived_lifted = derived_blocks.update(
             unblocked_at=now,
             unblocked_by=unblocked_by,
             unblocked_by_name=actor_name(unblocked_by),
             unblock_reason=reason,
         )
+        total_lifted = lifted + derived_lifted
+        if total_lifted:
+            emit_operation(
+                "user.unblocked",
+                target_type="user",
+                target_id=target.pk,
+                actor=unblocked_by,
+                target_title=target.get_username(),
+                reason=reason,
+                details={"blocks_lifted": total_lifted},
+            )
+        return total_lifted
 
 
 def unblock_ip(
@@ -203,9 +245,11 @@ def unblock_ip(
     with transaction.atomic():
         try:
             if ip is not None:
+                target_type = "ip"
+                target_title = str(ipaddress.ip_address(ip))
                 queryset = Block.objects.filter(
                     target__isnull=True,
-                    target_ip=str(ipaddress.ip_address(ip)),
+                    target_ip=target_title,
                     unblocked_at__isnull=True,
                     is_deleted=False,
                     start_at__lte=now,
@@ -213,9 +257,11 @@ def unblock_ip(
             else:
                 if range is None:  # unreachable after the guard above
                     raise InvalidBlock("Provide exactly one of target_ip or target_range")
+                target_type = "ip_range"
+                target_title = Block.normalize_range(range)
                 queryset = Block.objects.filter(
                     target__isnull=True,
-                    target_range=Block.normalize_range(range),
+                    target_range=target_title,
                     unblocked_at__isnull=True,
                     is_deleted=False,
                     start_at__lte=now,
@@ -223,12 +269,23 @@ def unblock_ip(
         except ValueError as exc:
             raise InvalidBlock(str(exc)) from exc
         queryset = queryset.filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
-        return queryset.update(
+        lifted = queryset.update(
             unblocked_at=now,
             unblocked_by=unblocked_by,
             unblocked_by_name=actor_name(unblocked_by),
             unblock_reason=reason,
         )
+        if lifted:
+            emit_operation(
+                "user.unblocked",
+                target_type=target_type,
+                target_id=None,
+                actor=unblocked_by,
+                target_title=target_title,
+                reason=reason,
+                details={"blocks_lifted": lifted},
+            )
+        return lifted
 
 
 def active_blocks(target):

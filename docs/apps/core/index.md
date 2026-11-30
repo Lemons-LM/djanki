@@ -33,6 +33,7 @@ properties JSON.
 | `services/moves.py` | `move_page` (rename, redirect, swap) |
 | `services/parser.py` | `parse_wikitext`, `WikitextParser` protocol — the parser boundary |
 | `projections.py` | `register_projection_sync`, `sync_projections` — projection registry |
+| `hooks.py` | `register_hook`, `dispatch_hook`, `emit_operation` — synchronous event hooks |
 
 Every public service is atomic and permission-checked. `base_revid` is mandatory for
 edits, moves, deletes, restores and protection changes; a stale value raises the same
@@ -50,10 +51,15 @@ properties object in one transaction. See
 [ADR 0011](../arch/decisions/0011-projection-registry-and-parser-boundary.md).
 Deleting a page releases both title and category bindings; restoring re-synchronizes
 them and fails with `TitleConflict` if a title was taken.
+Lifecycle hooks run synchronously inside the domain transaction; a hook failure
+rolls back the write. `apps.special` subscribes to the normalized `operation` event
+to persist the unified operation log.
 
 ## Structured protection
 
-`PageProtection` has one row per `(page, action)` and a nullable `expires_at`.
+`PageProtection` has one row per `(page, action)`, a nullable `expires_at`, and a
+`cascade` flag. Cascading protections propagate through the template app's
+`TemplateBinding` projection, including nested transclusions (bounded to ten hops).
 `Page.protection_level(action)` returns the active level or `open`.
 `ProtectionLog` records every level/expiry change with actor, reason and current
 revision. `services/protection.py::protect_page()` validates actions and levels,

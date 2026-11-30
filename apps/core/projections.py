@@ -18,9 +18,11 @@ from typing import Callable
 
 ProjectionSync = Callable[..., None]
 CategoryRenameHandler = Callable[..., None]
+CascadeProtectionResolver = Callable[..., tuple[str, ...]]
 
 _REGISTRATIONS: dict[str, ProjectionSync] = {}
 _CATEGORY_RENAME_HANDLERS: dict[str, CategoryRenameHandler] = {}
+_CASCADE_PROTECTION_RESOLVERS: dict[str, CascadeProtectionResolver] = {}
 
 
 def register_projection_sync(name: str, sync: ProjectionSync) -> None:
@@ -56,3 +58,20 @@ def notify_category_titles_changed(*, title_map: dict[str, str], author) -> None
     """Notify projection apps of category title changes inside the move transaction."""
     for handler in _CATEGORY_RENAME_HANDLERS.values():
         handler(title_map=title_map, author=author)
+
+
+def register_cascade_protection_resolver(
+    name: str,
+    resolver: CascadeProtectionResolver,
+) -> None:
+    """Register a resolver for protection inherited through transclusion."""
+    _CASCADE_PROTECTION_RESOLVERS[name] = resolver
+
+
+def cascading_protection_levels(page, action: str) -> tuple[str, ...]:
+    """Return all protection levels inherited by ``page`` for ``action``."""
+    return tuple(
+        level
+        for resolver in _CASCADE_PROTECTION_RESOLVERS.values()
+        for level in resolver(page=page, action=action)
+    )

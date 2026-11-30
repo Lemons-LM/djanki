@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Edit {{ title }}</title>
+  </head>
+  <body>
+    <main>
+      <h1>Editing {{ title }}</h1>
+      <form method="post">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+        {{ form.base_revid }}
+        <p>{{ form.main.label_tag }} {{ form.main }} {{ form.main.errors }}</p>
+        <p>{{ form.comment.label_tag }} {{ form.comment }} {{ form.comment.errors }}</p>
+        <button type="submit">Publish changes</button>
+      </form>
+      <p><a href="{% url 'wiki-page' title=title %}">Cancel</a></p>
+    </main>
+  </body>
+</html>

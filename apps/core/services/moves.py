@@ -16,6 +16,7 @@ from apps.core.exceptions import (
     PermissionDenied,
     TitleConflict,
 )
+from apps.core.hooks import emit_operation
 from apps.core.models.page import Page
 from apps.core.models.revision import Revision
 from apps.core.models.title_binding import TitleBinding
@@ -152,6 +153,24 @@ def _swap_titles(
         moved_revision = moved_revision_obj
         target_revision = target_revision_obj
 
+    emit_operation(
+        "page.moved",
+        target_type="page",
+        target_id=moved.pk,
+        actor=author,
+        target_title=new_norm.display,
+        reason=reason,
+        details={"old_title": old_norm.display, "new_title": new_norm.display, "swap": True},
+    )
+    emit_operation(
+        "page.moved",
+        target_type="page",
+        target_id=target.pk,
+        actor=author,
+        target_title=old_norm.display,
+        reason=reason,
+        details={"old_title": target_primary.display, "new_title": old_norm.display, "swap": True},
+    )
     return MoveResult(
         page=moved,
         revision=moved_revision,
@@ -270,6 +289,16 @@ def move_page(
                 namespace=page.namespace,
                 comment=reason or f"Redirect from {old_norm.display}",
             ).value
+
+        emit_operation(
+            "page.moved",
+            target_type="page",
+            target_id=page.pk,
+            actor=author,
+            target_title=new_norm.display,
+            reason=reason,
+            details={"old_title": old_norm.display, "new_title": new_norm.display},
+        )
 
         return WriteResult(
             MoveResult(

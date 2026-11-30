@@ -1,10 +1,26 @@
 import os
+from urllib.parse import urlparse
+
+from django.core.exceptions import ImproperlyConfigured
 
 from .base import *  # noqa: F403
 
 DEBUG = False
 
 SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
+
+oauth_configuration = (
+    OAUTH2_INTROSPECTION_URL,  # noqa: F405
+    OAUTH2_CLIENT_ID,  # noqa: F405
+    OAUTH2_CLIENT_SECRET,  # noqa: F405
+)
+if any(oauth_configuration) and not all(oauth_configuration):
+    raise ImproperlyConfigured(
+        "DJANKI_OAUTH2_INTROSPECTION_URL, DJANKI_OAUTH2_CLIENT_ID and "
+        "DJANKI_OAUTH2_CLIENT_SECRET must be configured together"
+    )
+if oauth_configuration[0] and urlparse(oauth_configuration[0]).scheme != "https":
+    raise ImproperlyConfigured("The OAuth2 introspection URL must use HTTPS")
 
 ALLOWED_HOSTS = []
 

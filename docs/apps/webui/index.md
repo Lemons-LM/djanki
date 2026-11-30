@@ -1,9 +1,12 @@
 # Web UI App
 
-The initial browser route is `/wiki/{title}`. It resolves titles through
+The browser routes include `/wiki/{title}` for reading and
+`/wiki/{title}/edit` for editing the main slot. Read routes resolve titles through
 `apps.core.services.titles.resolve_title`, permanently redirects aliases and redirect
-pages to the canonical title, and renders the main slot as escaped plain text.
-Wikitext rendering, editing controls, and navigation are not implemented yet.
+pages to the canonical title, and render the main slot as escaped plain text. The edit
+form calls `edit_page()` with the displayed revision ID and preserves drafts on edit
+conflicts. Basic template transclusion is applied before rendering. Full wikitext
+rendering and broader navigation are not implemented yet.
 
 ## Scope
 
@@ -18,6 +21,5 @@ Wikitext rendering, editing controls, and navigation are not implemented yet.
 
 ## Non-goals
 
-- No domain writes in this app; edits go through the API or future form views that
-  call the core services directly.
+- The app owns no domain write logic; edit submissions call the core service.
 - No client-side framework; server-rendered HTML first.

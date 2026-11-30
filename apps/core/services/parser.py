@@ -25,6 +25,9 @@ class ParsedWikitext:
     link_targets: list[str] = field(default_factory=list)
     """Raw targets of ``[[...]]`` links, without fragments or captions."""
 
+    template_targets: list[str] = field(default_factory=list)
+    """Raw targets of ``{{...}}`` transclusions, without parameters."""
+
 
 @runtime_checkable
 class WikitextParser(Protocol):

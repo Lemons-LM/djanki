@@ -19,6 +19,7 @@ class ProtectionSerializer(serializers.ModelSerializer):
             "id",
             "action",
             "level",
+            "cascade",
             "expires_at",
             "set_by",
             "set_by_name",
@@ -160,3 +161,4 @@ class ProtectPageSerializer(serializers.Serializer):
     protection = serializers.JSONField()
     reason = serializers.CharField(required=False, allow_blank=True, default="")
     expires_at = serializers.DateTimeField(required=False, allow_null=True, default=None)
+    cascade = serializers.BooleanField(required=False, default=False)

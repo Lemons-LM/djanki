@@ -8,6 +8,7 @@ from django.utils import timezone
 from common.utils import actor_name
 from apps.core.constants import ProtectionAction, ProtectionLevel
 from apps.core.exceptions import ContentValidationError, PageNotFound
+from apps.core.hooks import emit_operation
 from apps.core.models.page import Page
 from apps.core.models.protection import PageProtection, ProtectionLog
 from apps.core.permissions import require
@@ -23,6 +24,7 @@ def protect_page(
     base_revid: int | None = None,
     reason: str = "",
     expires_at=None,
+    cascade: bool = False,
 ) -> WriteResult[Page]:
     """Update structured page protection rows and append a change log.
 
@@ -34,6 +36,7 @@ def protect_page(
         raise ContentValidationError("protection must be an object")
     allowed_actions = {action.value for action in ProtectionAction}
     allowed_levels = {level.value for level in ProtectionLevel}
+    changed = False
     for action, level in protection.items():
         if action not in allowed_actions:
             raise ContentValidationError(f"Unknown protection action: {action}")
@@ -58,9 +61,11 @@ def protect_page(
             if existing is not None and existing.is_active:
                 old_level = existing.level
                 old_expires = existing.expires_at
+                old_cascade = existing.cascade
             else:
                 old_level = ProtectionLevel.OPEN
                 old_expires = None
+                old_cascade = False
 
             if level == ProtectionLevel.OPEN:
                 if existing is not None:
@@ -70,6 +75,7 @@ def protect_page(
                     page=page,
                     action=action,
                     level=level,
+                    cascade=cascade,
                     expires_at=expires_at,
                     set_by=author,
                     set_by_name=actor_name(author),
@@ -77,6 +83,7 @@ def protect_page(
                 )
             else:
                 existing.level = level
+                existing.cascade = cascade
                 existing.expires_at = expires_at
                 existing.set_by = author
                 existing.set_by_name = actor_name(author)
@@ -85,6 +92,7 @@ def protect_page(
                 existing.save(
                     update_fields=[
                         "level",
+                        "cascade",
                         "expires_at",
                         "set_by",
                         "set_by_name",
@@ -93,12 +101,15 @@ def protect_page(
                     ]
                 )
 
-            if old_level != level or old_expires != expires_at:
+            if old_level != level or old_expires != expires_at or old_cascade != cascade:
+                changed = True
                 ProtectionLog.objects.create(
                     page=page,
                     action=action,
                     old_level=old_level,
                     new_level=level,
+                    old_cascade=old_cascade,
+                    new_cascade=cascade if level != ProtectionLevel.OPEN else False,
                     expires_at=expires_at,
                     reason=reason,
                     changed_by=author,
@@ -106,5 +117,19 @@ def protect_page(
                     revision=page.current_revision,
                 )
 
+        if changed:
+            emit_operation(
+                "page.protected",
+                target_type="page",
+                target_id=page.pk,
+                actor=author,
+                target_title=page.primary_title or "",
+                reason=reason,
+                details={
+                    "protection": protection,
+                    "cascade": cascade,
+                    "expires_at": expires_at.isoformat() if expires_at is not None else None,
+                },
+            )
         page.save(update_fields=["updated_at"])
         return WriteResult(page)

@@ -1,20 +1,23 @@
 # Extension App
 
-`apps.extension` will provide the hook system for optional wiki extensions. Not
-implemented yet.
+`apps.extension.hooks` exposes the synchronous registration API backed by
+`apps.core.hooks`. Register handlers during app startup; a repeated registration
+with the same name replaces the prior handler. Hook exceptions propagate so callers
+inside a domain transaction roll back rather than silently losing side effects.
 
 ## Scope
 
-- Documented hook points aligned with existing seams: the projection registry
-  (`apps.core.projections`), the parser boundary (`apps.core.services.parser`) and
-  service-level pre/post hooks.
-- A safe registration API: extensions declare hooks at startup via `AppConfig.ready`,
-  never monkey-patch domain code. Registration is named and idempotent.
+- Supported event hooks are `page.created`, `page.edited`, `page.moved`,
+  `page.deleted`, `page.restored`, `page.protected`, `user.blocked`,
+  `user.unblocked`, `file.uploaded`, and `file.moved`; `operation` receives the
+  corresponding normalized event payload.
+- Extensions declare handlers at startup via `AppConfig.ready`; runtime code does
+  not monkey-patch domain services.
 
 ## Interfaces
 
-- `register_hook(name, callable)` with a stable set of hook names documented here
-  once implemented.
+- `register_hook(hook_name, registration_name, callable)` with an explicit stable
+  set of allowed hook points.
 - Hooks run synchronously inside the caller's transaction unless documented
   otherwise; a raising hook fails the operation (matching projection semantics).
 

@@ -1,1 +1,156 @@
-# Create your tests here.
+"""Tests for template expansion."""
+
+from datetime import timedelta
+
+import pytest
+from django.contrib.auth.models import Permission
+from django.utils import timezone
+
+from apps.core.models.protection import PageProtection
+from apps.core.permissions import can
+from apps.core.services.pages import create_page, edit_page
+from apps.core.services.protection import protect_page
+from apps.template.models import TemplateBinding
+from apps.template.services.projections import rebuild_template_bindings
+from apps.template.services.transclusion import expand_templates
+
+pytestmark = pytest.mark.django_db
+
+
+def test_template_expansion_supports_arguments_and_nested_templates(user):
+    """Templates expand positionals, defaults and nested invocations."""
+    create_page(
+        title="Greeting",
+        namespace=10,
+        main_content="Hello {{{1|world}}}!",
+        author=user,
+    )
+    create_page(
+        title="Wrapper",
+        namespace=10,
+        main_content="Start {{Greeting|{{{name|friend}}}}} End",
+        author=user,
+    )
+
+    expanded = expand_templates(
+        "Before {{Wrapper|name=Ada}} after",
+        user=user,
+    )
+
+    assert expanded == "Before Start Hello Ada! End after"
+
+
+def test_template_cycles_are_omitted(user):
+    """Circular template references terminate without recursive expansion."""
+    create_page(
+        title="Cycle A",
+        namespace=10,
+        main_content="A{{Cycle B}}",
+        author=user,
+    )
+    create_page(
+        title="Cycle B",
+        namespace=10,
+        main_content="B{{Cycle A}}",
+        author=user,
+    )
+
+    assert expand_templates("{{Cycle A}}", user=user) == "AB"
+
+
+def test_template_bindings_follow_source_revisions_and_rebuild(user):
+    """Current bindings track distinct resolved templates and rebuild cleanly."""
+    template = create_page(
+        title="Bound template",
+        namespace=10,
+        main_content="Content",
+        author=user,
+    ).value
+    source = create_page(
+        title="Bound source",
+        main_content="{{Bound template}} {{Bound template}}",
+        author=user,
+    ).value
+
+    binding = TemplateBinding.objects.get(source_page=source)
+    assert binding.template_page_id == template.pk
+    assert binding.source_revision_id == source.current_revision_id
+    assert rebuild_template_bindings(check_only=True) == 0
+
+    edit_page(
+        page_id=source.pk,
+        author=user,
+        base_revid=source.current_revision_id,
+        main="No template here",
+    )
+    assert not TemplateBinding.objects.filter(source_page=source).exists()
+    assert rebuild_template_bindings(check_only=True) == 0
+
+
+def test_cascading_protection_applies_through_nested_templates_and_lifts_on_edit(
+    user, plain_user
+):
+    """Cascade enforcement traverses nested template references and updates on edit."""
+    protected = create_page(
+        title="Protected source",
+        main_content="{{Cascade middle}}",
+        author=user,
+    ).value
+    create_page(
+        title="Cascade middle",
+        namespace=10,
+        main_content="{{Cascade leaf}}",
+        author=user,
+    )
+    leaf = create_page(
+        title="Cascade leaf",
+        namespace=10,
+        main_content="Leaf",
+        author=user,
+    ).value
+    permission = Permission.objects.get(content_type__app_label="core", codename="edit_page")
+    plain_user.user_permissions.add(permission)
+
+    protect_page(
+        page_id=protected.pk,
+        author=user,
+        base_revid=protected.current_revision_id,
+        protection={"edit": "sysop"},
+        cascade=True,
+    )
+    assert not can(plain_user, "edit", leaf)
+
+    edit_page(
+        page_id=protected.pk,
+        author=user,
+        base_revid=protected.current_revision_id,
+        main="No transclusions",
+    )
+    assert can(plain_user, "edit", leaf)
+
+
+def test_expired_cascading_protection_does_not_apply(user, plain_user):
+    """An expired cascading protection is ignored by inherited permission checks."""
+    protected = create_page(title="Expiring source", main_content="{{Expiring template}}", author=user).value
+    template = create_page(
+        title="Expiring template",
+        namespace=10,
+        main_content="Template",
+        author=user,
+    ).value
+    permission = Permission.objects.get(content_type__app_label="core", codename="edit_page")
+    plain_user.user_permissions.add(permission)
+    protect_page(
+        page_id=protected.pk,
+        author=user,
+        base_revid=protected.current_revision_id,
+        protection={"edit": "sysop"},
+        cascade=True,
+        expires_at=timezone.now() + timedelta(minutes=5),
+    )
+    assert not can(plain_user, "edit", template)
+
+    PageProtection.objects.filter(page=protected, action="edit").update(
+        expires_at=timezone.now() - timedelta(seconds=1)
+    )
+    assert can(plain_user, "edit", template)

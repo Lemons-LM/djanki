@@ -54,6 +54,22 @@ tracks the remaining work. Development guides are in [development](development/i
 - Static/media settings, production JSON logging and proxy SSL header configuration.
 - Initial `/wiki/{title}` rendering with read-permission checks and permanent
   alias/redirect canonicalization.
+- Server-rendered main-slot editing at `/wiki/{title}/edit`, with service-level
+  permissions, optimistic revision checks, and conflict draft preservation.
+- Bounded template transclusion with positional/named parameters and cycle protection,
+  integrated with parser target extraction and browser rendering.
+- Template transclusion bindings and bounded cascading protection, synchronized on
+  revisions and rebuildable with `rebuild_template_bindings`.
+- Synchronous, named extension hooks and a unified operation log with target/time
+  filters at `/api/v1/operations/`.
+- English/Simplified Chinese locale negotiation and a gettext catalog workflow,
+  with translated operation-history labels and API messages.
+- Revision-synchronized current-page search with a rebuild/check command and
+  paginated read-permission-aware query endpoint.
+- Storage-backed file uploads and downloads with immutable file revision metadata,
+  optimistic replacement conflicts, and file move events.
+- Hashed, expiring/revocable bot passwords and OAuth2 bearer-token introspection
+  with production HTTPS configuration and local permission enforcement.
 - Title collation/limits: title character and UTF-8 byte limits are documented and
   tested separately, along with namespace case rules.
 - First-release migration plan from the reset schema is documented in
@@ -73,19 +89,11 @@ tracks the remaining work. Development guides are in [development](development/i
 | Item | Location | Acceptance |
 | --- | --- | --- |
 | Namespace registry as data | `apps/core/namespaces.py` | Namespaces can be added without a code change; UI/API expose names and case rules. |
-| Cascading protection | `apps/core/protection.py` | Protect pages transcluded into a protected page; add tests for the cascade. |
-| Unified operation log/special page | `apps/special`, core/user/property | Move/delete/protect/block/upload events queryable by target and time. |
-| i18n | models/API/docs | `gettext_lazy`, message files and a documented language policy. |
 
 ### P3 — engineering and operations
 
 | Item | Location | Acceptance |
 | --- | --- | --- |
-| File upload/storage | `apps/file` | Storage backend, upload/download endpoints and file revisions/metadata. |
-| Search | `apps/search` | Index rebuild from revisions and a query API. |
-| Extension/hook system | `apps/extension` | Documented hook points and a safe extension registration API. |
-| Template support | `apps/template` | Template parsing/transclusion integrated with the parser. |
-| Production authentication | settings/API | OAuth and bot-password authentication. |
 
 ## Historical note
 

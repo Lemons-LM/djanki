@@ -4,7 +4,7 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
 from common.admin import ReadOnlyAdmin
-from apps.user.models import Block, WikiUser
+from apps.user.models import Block, BotCredential, WikiUser
 
 
 @admin.register(WikiUser)
@@ -73,4 +73,24 @@ class BlockAdmin(ReadOnlyAdmin):
         "no_create",
         "is_deleted",
         "created_at",
+    )
+
+
+@admin.register(BotCredential)
+class BotCredentialAdmin(ReadOnlyAdmin):
+    """Read-only credential metadata; plaintext secrets are never displayed."""
+
+    list_display = ("credential_id", "user", "name", "created_at", "expires_at", "revoked_at")
+    list_filter = ("revoked_at", "expires_at")
+    search_fields = ("user__username", "name")
+    readonly_fields = (
+        "credential_id",
+        "user",
+        "name",
+        "password_hash",
+        "created_by",
+        "created_at",
+        "expires_at",
+        "revoked_at",
+        "last_used_at",
     )

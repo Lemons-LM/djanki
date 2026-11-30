@@ -1,9 +1,9 @@
-"""The first wikitext engine: redirect and link extraction.
+"""The first wikitext engine: redirect, link and template-target extraction.
 
 The engine is deliberately minimal — it implements the ``WikitextParser`` boundary
 defined by ``apps.core.services.parser`` and covers the facts core needs today
-(redirect detection). Template expansion, transclusion and full grammar parsing are
-tracked in ``docs/todo.md`` and plug in behind the same interface.
+(redirect and transclusion target detection). Full grammar parsing is tracked in
+``docs/todo.md`` and plugs in behind the same interface.
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ class RegexWikitextParser:
     """A regex-based parser satisfying the core ``WikitextParser`` boundary."""
 
     def parse(self, wikitext: str) -> ParsedWikitext:
-        """Extract the redirect directive and wiki links from ``wikitext``."""
+        """Extract redirect, wiki link and template targets from ``wikitext``."""
         redirect_match = _REDIRECT_RE.match(wikitext or "")
         redirect_target: str | None = None
         if redirect_match is not None:
@@ -38,7 +38,65 @@ class RegexWikitextParser:
             if target:
                 link_targets.append(target)
 
+        template_targets = _template_targets(wikitext or "")
+
         return ParsedWikitext(
             redirect_target=redirect_target,
             link_targets=link_targets,
+            template_targets=template_targets,
         )
+
+
+def _template_targets(wikitext: str) -> list[str]:
+    """Extract template names from balanced invocations, including nested arguments."""
+    targets: list[str] = []
+    index = 0
+    while index < len(wikitext) - 1:
+        if wikitext.startswith("{{{", index):
+            index += 3
+            continue
+        if not wikitext.startswith("{{", index):
+            index += 1
+            continue
+
+        end = _find_template_end(wikitext, index)
+        if end is not None:
+            body = wikitext[index + 2 : end - 2]
+            target = body.split("|", 1)[0].strip()
+            if target:
+                targets.append(target)
+        index += 2
+    return targets
+
+
+def _find_template_end(wikitext: str, start: int) -> int | None:
+    """Return the offset after a balanced template, or ``None`` if it is incomplete."""
+    stack = ["template"]
+    index = start + 2
+    while index < len(wikitext):
+        if wikitext.startswith("{{{", index):
+            stack.append("parameter")
+            index += 3
+        elif wikitext.startswith("{{", index):
+            stack.append("template")
+            index += 2
+        elif wikitext.startswith("}}}", index):
+            if stack[-1] == "parameter":
+                stack.pop()
+                index += 3
+            elif stack[-1] == "template":
+                stack.pop()
+                index += 2
+            else:
+                index += 1
+        elif wikitext.startswith("}}", index):
+            if stack[-1] == "template":
+                stack.pop()
+                index += 2
+            else:
+                index += 1
+        else:
+            index += 1
+        if not stack:
+            return index
+    return None
