@@ -6,6 +6,31 @@ The project is pre-release and has no production data. The core schema was reset
 to remove the old text/property revision split and the circular `Page` foreign keys.
 Further incompatible changes may reset migrations again until a release is declared.
 
+## First production release
+
+The supported starting point for the first release is a database created from the
+current migration set. A database made against the pre-reset schema has no in-place
+migration path: preserve a backup, keep it isolated, and use a separately reviewed
+importer if its content must be retained. Do not mark old migrations as applied or
+run the current migration set against that old schema.
+
+For a database created from the current schema:
+
+1. Back up the database and verify that the backup can be restored to a staging
+   instance.
+2. Deploy the release code to staging, inspect `migrate --plan`, and apply migrations
+   against a copy of the production database.
+3. Check title and category projections with `rebuild_title_bindings --check` and
+   `rebuild_category_bindings --check`; run `seed_groups` and the release smoke tests.
+4. For production, enter maintenance mode, take a final backup, deploy the same code,
+   apply migrations, rebuild/check projections, and verify login, page reads, edits,
+   and the API before reopening writes.
+5. If rollback is needed, restore the database backup together with the prior code
+   release. Do not assume reverse migrations can restore production data.
+
+Until a release defines a tested legacy-data importer, migration from the pre-reset
+database is a data-recovery project, not a normal schema upgrade.
+
 Rules:
 
 - Generated migrations are committed.

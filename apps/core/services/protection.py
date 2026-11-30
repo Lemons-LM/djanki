@@ -12,6 +12,7 @@ from apps.core.models.page import Page
 from apps.core.models.protection import PageProtection, ProtectionLog
 from apps.core.permissions import require
 from apps.core.services.revisions import edit_conflict
+from apps.core.services.results import WriteResult
 
 
 def protect_page(
@@ -22,7 +23,7 @@ def protect_page(
     base_revid: int | None = None,
     reason: str = "",
     expires_at=None,
-) -> Page:
+) -> WriteResult[Page]:
     """Update structured page protection rows and append a change log.
 
     ``protection`` maps an action (``edit``/``move``/``delete``/``create``) to a level
@@ -106,4 +107,4 @@ def protect_page(
                 )
 
         page.save(update_fields=["updated_at"])
-        return page
+        return WriteResult(page)

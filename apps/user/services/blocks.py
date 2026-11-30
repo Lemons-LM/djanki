@@ -5,6 +5,7 @@ from __future__ import annotations
 import ipaddress
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.core.permissions import require
@@ -40,14 +41,28 @@ def block_user(
         raise InvalidBlock("Cannot block a deleted user")
     _validate_expiry(expires_at)
 
-    return _place_block(
-        target=target,
-        blocked_by=blocked_by,
-        reason=reason,
-        expires_at=expires_at,
-        autoblock=autoblock,
-        no_create=no_create,
-    )
+    with transaction.atomic():
+        block = _place_block(
+            target=target,
+            blocked_by=blocked_by,
+            reason=reason,
+            expires_at=expires_at,
+            autoblock=autoblock,
+            no_create=no_create,
+        )
+        if autoblock and target.last_used_ip:
+            ip = str(ipaddress.ip_address(target.last_used_ip))
+            _place_block(
+                target_ip=ip,
+                blocked_by=blocked_by,
+                reason=reason,
+                expires_at=expires_at,
+                autoblock=True,
+                no_create=no_create,
+                soft=True,
+                autoblock_source=block,
+            )
+        return block
 
 
 def block_ip(
@@ -58,6 +73,7 @@ def block_ip(
     ip: str | None = None,
     range: str | None = None,
     autoblock: bool = False,
+    soft: bool = False,
     no_create: bool = False,
 ) -> Block:
     """Create a block against an IP address or CIDR range.
@@ -83,6 +99,7 @@ def block_ip(
                 reason=reason,
                 expires_at=expires_at,
                 autoblock=autoblock,
+                soft=soft,
                 no_create=no_create,
             )
         if range is None:  # unreachable after the guard above; keeps types honest
@@ -97,6 +114,7 @@ def block_ip(
         reason=reason,
         expires_at=expires_at,
         autoblock=autoblock,
+        soft=soft,
         no_create=no_create,
     )
 
@@ -107,10 +125,12 @@ def _place_block(
     reason: str = "",
     expires_at=None,
     autoblock: bool = False,
+    soft: bool = False,
     no_create: bool = False,
     target=None,
     target_ip: str | None = None,
     target_range: str | None = None,
+    autoblock_source: Block | None = None,
 ) -> Block:
     """Insert one block row for any target kind inside a transaction."""
     with transaction.atomic():
@@ -123,7 +143,9 @@ def _place_block(
             reason=reason,
             expires_at=expires_at,
             autoblock=autoblock,
+            soft=soft,
             no_create=no_create,
+            autoblock_source=autoblock_source,
         )
 
 
@@ -138,7 +160,21 @@ def unblock_user(*, target, unblocked_by, reason: str = "") -> int:
     require(unblocked_by, "unblock")
     now = timezone.now()
     with transaction.atomic():
-        return Block.active_for(target).update(
+        active_blocks = Block.active_for(target)
+        block_ids = list(active_blocks.values_list("pk", flat=True))
+        lifted = active_blocks.update(
+            unblocked_at=now,
+            unblocked_by=unblocked_by,
+            unblocked_by_name=actor_name(unblocked_by),
+            unblock_reason=reason,
+        )
+        derived_blocks = Block.objects.filter(
+            autoblock_source_id__in=block_ids,
+            unblocked_at__isnull=True,
+            is_deleted=False,
+            start_at__lte=now,
+        ).filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
+        return lifted + derived_blocks.update(
             unblocked_at=now,
             unblocked_by=unblocked_by,
             unblocked_by_name=actor_name(unblocked_by),
@@ -172,6 +208,7 @@ def unblock_ip(
                     target_ip=str(ipaddress.ip_address(ip)),
                     unblocked_at__isnull=True,
                     is_deleted=False,
+                    start_at__lte=now,
                 )
             else:
                 if range is None:  # unreachable after the guard above
@@ -181,9 +218,11 @@ def unblock_ip(
                     target_range=Block.normalize_range(range),
                     unblocked_at__isnull=True,
                     is_deleted=False,
+                    start_at__lte=now,
                 )
         except ValueError as exc:
             raise InvalidBlock(str(exc)) from exc
+        queryset = queryset.filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
         return queryset.update(
             unblocked_at=now,
             unblocked_by=unblocked_by,

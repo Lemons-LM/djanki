@@ -11,6 +11,7 @@ from .pages import (
     PageRestoreView,
     PageRevisionsView,
 )
+from .recent_changes import RecentChangesView
 from .revisions import RevisionDetailView, RevisionDiffView, RevisionSlotsView
 from .titles import TitleBindingsView, TitleResolveView
 from .users import (
@@ -36,6 +37,7 @@ __all__ = [
     "PageRestoreView",
     "PageRevisionsView",
     "PlaceBlockView",
+    "RecentChangesView",
     "RevisionDetailView",
     "RevisionDiffView",
     "RevisionSlotsView",

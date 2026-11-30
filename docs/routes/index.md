@@ -7,6 +7,7 @@ See [API app](../apps/api/index.md) for request/response details.
 | Method | Path |
 | --- | --- |
 | GET/POST | `/api/v1/pages/` |
+| GET | `/api/v1/recent-changes/` |
 | GET/DELETE | `/api/v1/pages/{id}/` |
 | POST | `/api/v1/pages/{id}/edit` |
 | GET | `/api/v1/pages/{id}/revisions/` |
@@ -27,6 +28,7 @@ See [API app](../apps/api/index.md) for request/response details.
 | GET | `/api/v1/blocks/ip/?ip=...` |
 | GET | `/api/v1/revisions/{revid-or-slug}/diff/?against=...` |
 | GET | `/api/v1/namespaces/` |
+| GET/POST | `/api.php` |
 | GET | `/api/schema/`, `/api/docs/` |
 
 `{revid-or-slug}` accepts a decimal global revid or `p{page_id}-r{page_rev_number}`.

@@ -23,6 +23,7 @@ from apps.core.services.content import (
     get_or_create_content,
 )
 from apps.core.services.pages import create_page, edit_page
+from apps.core.services.results import WriteResult
 from apps.core.services.revisions import create_revision, edit_conflict, get_revision_state
 from apps.core.titles import normalize_title
 from apps.core.constants import ContentModel
@@ -120,7 +121,7 @@ def _swap_titles(
         properties_content=moved_props_content,
         comment=reason,
         base_revid=moved.current_revision_id,
-    )
+    ).value
     target_revision = create_revision(
         page=target,
         author=author,
@@ -128,7 +129,7 @@ def _swap_titles(
         properties_content=target_props_content,
         comment=reason,
         base_revid=target.current_revision_id,
-    )
+    ).value
     moved.refresh_from_db()
     target.refresh_from_db()
 
@@ -151,7 +152,7 @@ def move_page(
     reason: str = "",
     create_redirect: bool = True,
     conflict_policy: str = "fail",
-) -> MoveResult:
+) -> WriteResult[MoveResult]:
     """Move a page to a new primary title.
 
     ``conflict_policy="fail"`` rejects an occupied title. ``"swap"`` exchanges the
@@ -192,13 +193,15 @@ def move_page(
         conflict = _find_conflicting_binding(page, new_norm.key)
         if conflict is not None:
             if conflict_policy == "swap":
-                return _swap_titles(
-                    moved_page=page,
-                    target_page=conflict.page,
-                    new_norm=new_norm,
-                    old_norm=old_norm,
-                    author=author,
-                    reason=reason or f"Swap titles with {conflict.page.primary_title}",
+                return WriteResult(
+                    _swap_titles(
+                        moved_page=page,
+                        target_page=conflict.page,
+                        new_norm=new_norm,
+                        old_norm=old_norm,
+                        author=author,
+                        reason=reason or f"Swap titles with {conflict.page.primary_title}",
+                    )
                 )
             raise TitleConflict(
                 details={
@@ -217,6 +220,7 @@ def move_page(
             properties=new_properties,
             comment=reason or f"Moved page to {new_norm.display}",
         )
+        revision = revision.value
         page = revision.page
         page.refresh_from_db()
 
@@ -236,12 +240,14 @@ def move_page(
                 properties=redirect_properties,
                 namespace=page.namespace,
                 comment=reason or f"Redirect from {old_norm.display}",
-            )
+            ).value
 
-        return MoveResult(
-            page=page,
-            revision=revision,
-            old_primary=old_norm.display,
-            new_primary=new_norm.display,
-            redirect_page=redirect_page,
+        return WriteResult(
+            MoveResult(
+                page=page,
+                revision=revision,
+                old_primary=old_norm.display,
+                new_primary=new_norm.display,
+                redirect_page=redirect_page,
+            )
         )

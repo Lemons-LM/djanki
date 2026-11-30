@@ -1,5 +1,7 @@
 """End-to-end API tests."""
 
+import hashlib
+
 import pytest
 from rest_framework.test import APIClient
 
@@ -67,6 +69,157 @@ def test_title_and_slug_lookup(api_client):
     by_slug = api_client.get(f"/api/v1/revisions/{slug}/")
     assert by_slug.status_code == 200
     assert by_slug.data["revid"] == revid
+    assert by_slug.data["size"] == len(b"Hello")
+    assert by_slug.data["sha1"] == hashlib.sha1(b"Hello").hexdigest()
+
+
+def test_recent_changes_lists_brief_revisions_newest_first(api_client):
+    """The feed exposes the latest visible revisions without their slot content."""
+    created = api_client.post(
+        "/api/v1/pages/",
+        {"title": "Recent Changes Page", "main": "First"},
+        format="json",
+    )
+    page_id = created.data["id"]
+    first_revid = created.data["current_revision"]["revid"]
+    edited = api_client.post(
+        f"/api/v1/pages/{page_id}/edit",
+        {"base_revid": first_revid, "main": "Second"},
+        format="json",
+    )
+    assert edited.status_code == 200
+
+    response = api_client.get("/api/v1/recent-changes/")
+
+    assert response.status_code == 200
+    results = response.data["results"]
+    assert [item["revid"] for item in results[:2]] == [
+        edited.data["revid"],
+        first_revid,
+    ]
+    assert "slots" not in results[0]
+
+
+def test_mediawiki_query_and_edit_actions_use_core_services(api_client):
+    """The compatibility adapter queries and edits through the domain services."""
+    created = api_client.post(
+        "/api/v1/pages/",
+        {"title": "Compat Page", "main": "Before"},
+        format="json",
+    )
+    page_id = created.data["id"]
+    first_revid = created.data["current_revision"]["revid"]
+
+    query = api_client.get("/api.php", {"action": "query", "title": "Compat Page"})
+    assert query.status_code == 200
+    assert query.data["query"]["pages"][str(page_id)]["lastrevid"] == first_revid
+
+    edited = api_client.post(
+        "/api.php",
+        {
+            "action": "edit",
+            "title": "Compat Page",
+            "text": "After",
+            "baserevid": first_revid,
+        },
+        format="json",
+    )
+    assert edited.status_code == 200
+    assert edited.data["edit"]["result"] == "Success"
+    assert edited.data["edit"]["oldrevid"] == first_revid
+
+
+def test_mediawiki_move_action_uses_core_move_service(api_client):
+    """The compatibility move action preserves the normal revision contract."""
+    created = api_client.post(
+        "/api/v1/pages/",
+        {"title": "Compat Move Source", "main": "Contents"},
+        format="json",
+    )
+    page_id = created.data["id"]
+    first_revid = created.data["current_revision"]["revid"]
+
+    moved = api_client.post(
+        "/api.php",
+        {
+            "action": "move",
+            "from": "Compat Move Source",
+            "to": "Compat Move Target",
+            "baserevid": first_revid,
+        },
+        format="json",
+    )
+
+    assert moved.status_code == 200
+    assert moved.data["move"]["pageid"] == page_id
+    assert moved.data["move"]["to"] == "Compat Move Target"
+
+
+def test_mediawiki_title_prefix_resolves_registered_namespace(api_client):
+    """MediaWiki-style namespace prefixes resolve to the matching page namespace."""
+    created = api_client.post(
+        "/api/v1/pages/",
+        {"title": "Compat User Page", "namespace": 2, "main": "Profile"},
+        format="json",
+    )
+    page_id = created.data["id"]
+
+    response = api_client.get(
+        "/api.php",
+        {"action": "query", "title": "User:Compat_User_Page"},
+    )
+
+    assert response.status_code == 200
+    page = response.data["query"]["pages"][str(page_id)]
+    assert page["ns"] == 2
+    assert page["title"] == "User:Compat User Page"
+
+
+def test_mediawiki_adapter_rejects_unimplemented_query_properties(api_client):
+    """Unsupported MediaWiki properties fail explicitly instead of being ignored."""
+    response = api_client.get(
+        "/api.php",
+        {"action": "query", "title": "Main Page", "prop": "revisions"},
+    )
+
+    assert response.status_code == 400
+    assert "unsupported_parameters" in response.data
+
+
+def test_rest_api_accepts_additional_revision_slots(api_client):
+    """REST page writes expose extensible slot roles and content models."""
+    created = api_client.post(
+        "/api/v1/pages/",
+        {
+            "title": "Extra Slot Page",
+            "main": "Main content",
+            "additional_slots": {
+                "footer": {"content_model": "text", "content": "Footer"},
+            },
+        },
+        format="json",
+    )
+    assert created.status_code == 201
+    page_id = created.data["id"]
+    revid = created.data["current_revision"]["revid"]
+
+    edited = api_client.post(
+        f"/api/v1/pages/{page_id}/edit",
+        {
+            "base_revid": revid,
+            "additional_slots": {
+                "footer": {"content_model": "custom-text", "content": "Changed"},
+                "audit": {"content_model": "json", "content": {"source": "test"}},
+            },
+        },
+        format="json",
+    )
+    assert edited.status_code == 200
+    assert edited.data["slots"]["footer"] == {
+        "content_model": "custom-text",
+        "content": "Changed",
+    }
+    assert edited.data["slots"]["audit"]["content"] == {"source": "test"}
 
 
 def test_anonymous_read_and_write():

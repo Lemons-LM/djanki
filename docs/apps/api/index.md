@@ -20,6 +20,7 @@ See [ADR 0006](../../arch/decisions/0006-drf-api-and-versioning.md).
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET/POST | `/api/v1/pages/` | List or create pages |
+| GET | `/api/v1/recent-changes/` | Paginated newest-first summaries of visible page revisions |
 | GET | `/api/v1/pages/{id}/` | Page metadata |
 | DELETE | `/api/v1/pages/{id}/` | Soft-delete |
 | POST | `/api/v1/pages/{id}/edit` | Create a revision |
@@ -27,7 +28,7 @@ See [ADR 0006](../../arch/decisions/0006-drf-api-and-versioning.md).
 | POST | `/api/v1/pages/{id}/restore` | Restore a soft-deleted page |
 | POST | `/api/v1/pages/{id}/move` | Rename, redirect or swap |
 | POST | `/api/v1/pages/{id}/protect` | Set protection |
-| GET | `/api/v1/revisions/{lookup}/` | Revision by revid or `p42-r7` |
+| GET | `/api/v1/revisions/{lookup}/` | Revision by revid or `p42-r7`, including main-slot size and SHA-1 |
 | GET | `/api/v1/revisions/{lookup}/slots/` | Slot map only |
 | GET | `/api/v1/titles/?title=...&namespace=0` | Resolve title/alias/redirect |
 | GET | `/api/v1/titles/bindings/?title=...` | Binding history |
@@ -41,6 +42,7 @@ See [ADR 0006](../../arch/decisions/0006-drf-api-and-versioning.md).
 | GET | `/api/v1/blocks/ip/?ip=...` | Active blocks covering an IP |
 | GET | `/api/v1/revisions/{lookup}/diff/?against=...` | Slot-level comparison (default: parent) |
 | GET | `/api/v1/namespaces/` | Namespace registry: ids, names, case rules |
+| GET/POST | `/api.php` | MediaWiki-compatible `query`, `edit` and `move` actions |
 
 Page responses include:
 
@@ -50,23 +52,26 @@ Page responses include:
 
 ## Write contract
 
-Every mutation requires `base_revid`. A mismatch returns `409 edit_conflict` and the
-database is unchanged.
+Every edit, move, delete, restore and protection mutation requires `base_revid`.
+A mismatch returns `409 edit_conflict` and the database is unchanged.
 
 ```json
 {
   "base_revid": 12,
   "comment": "Update title",
-  "slots": {
-    "properties": {
-      "schema": 1,
-      "titles": {"primary": "Main Page", "aliases": ["Home"]}
-    }
+  "properties": {
+    "schema": 1,
+    "titles": {"primary": "Main Page", "aliases": ["Home"]}
+  },
+  "additional_slots": {
+    "footer": {"content_model": "text", "content": "Page footer"}
   }
 }
 ```
 
-The REST edit endpoint accepts `main` and/or `properties`; unchanged slots are reused.
+Page creation and editing accept `additional_slots`. Each additional slot maps a role
+name to `{"content_model": "...", "content": ...}`; unchanged slots are reused or
+carried forward automatically.
 
 ## Error envelope
 
@@ -113,9 +118,12 @@ protection. Every change appends a protection log row.
 
 ## MediaWiki compatibility
 
-The `action=query/edit/move` adapter is not implemented yet. It should be a thin layer
-that translates requests to the same core services; do not add MediaWiki API shapes to
-the domain model.
+`/api.php` supports a deliberately small `action=query/edit/move` subset. Queries use
+GET; edits and moves use POST and require `baserevid`. Namespace prefixes from the
+current namespace registry are recognized. Requests are translated to the same core
+services as REST; unsupported actions and properties are not emulated. Success uses
+MediaWiki-style response objects, while errors keep Djanki's standard error envelope.
+The domain model remains independent of MediaWiki response shapes.
 
 ## Tests
 

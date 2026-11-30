@@ -37,6 +37,12 @@ properties JSON.
 Every public service is atomic and permission-checked. `base_revid` is mandatory for
 edits, moves, deletes, restores and protection changes; a stale value raises the same
 `edit_conflict` payload shape everywhere (built by `edit_conflict()`).
+Successful core write commands return `WriteResult[T]`; expected failures continue to
+raise typed domain exceptions, and callers unwrap the command value explicitly.
+Revisions always contain `main` and `properties` slots, and may also include named
+additional slots with any non-empty content-model identifier. Unchanged additional
+slots are carried forward automatically; writes can create or replace them through
+the REST `additional_slots` map.
 
 `create_revision()` calls the projection registry (`projections.py`) so titles and all
 registered projections (categories today, search later) are derived from the same
@@ -70,7 +76,9 @@ data (`permissions.LEVEL_REQUIREMENTS`), not an inline branch.
 - Removing or changing a title releases the binding; it is never deleted. Query
   `TitleBinding` for the complete history.
 - Title normalization is Python-side: NFC, underscores/spaces, whitespace collapse,
-  first-letter case, `casefold()` uniqueness key, 255-character/byte limit.
+  the namespace's first-letter or case-sensitive rule, and a `casefold()` uniqueness
+  key limited to 255 characters and 255 UTF-8 bytes. The byte limit is checked
+  independently of the character limit.
 
 ## Revision identity
 

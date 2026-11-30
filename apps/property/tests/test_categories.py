@@ -25,7 +25,7 @@ def test_create_page_syncs_categories(user):
         main_content="Hello",
         author=user,
         properties=properties(["Category:People", "Category:Stubs"]),
-    )
+    ).value
 
     active = page.category_bindings.filter(released_at__isnull=True)
     assert active.count() == 2
@@ -39,7 +39,7 @@ def test_removed_category_keeps_history(user):
         main_content="Hello",
         author=user,
         properties=properties(["Category:People", "Category:Stubs"]),
-    )
+    ).value
     revid = page.current_revision_id
     assert revid is not None
     edit_page(
@@ -69,7 +69,7 @@ def test_multiple_pages_can_share_a_category(user):
             "titles": {"primary": "First", "aliases": []},
             "categories": ["Category:People"],
         },
-    )
+    ).value
     second = create_page(
         title="Second",
         main_content="Two",
@@ -79,7 +79,7 @@ def test_multiple_pages_can_share_a_category(user):
             "titles": {"primary": "Second", "aliases": []},
             "categories": ["Category:People"],
         },
-    )
+    ).value
 
     assert (
         CategoryBinding.objects.filter(
@@ -98,7 +98,7 @@ def test_delete_releases_categories(user):
         main_content="Hello",
         author=user,
         properties=properties(["Category:People"]),
-    )
+    ).value
     revid = page.current_revision_id
     assert revid is not None
     delete_page(

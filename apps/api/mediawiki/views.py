@@ -1,0 +1,148 @@
+"""Thin MediaWiki action API compatibility views."""
+
+from rest_framework import serializers
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.api.mediawiki.serializers import MediaWikiActionSerializer
+from apps.core.namespaces import NAMESPACE_NAMES, namespace_name
+from apps.core.permissions import require
+from apps.core.services.moves import move_page
+from apps.core.services.pages import edit_page
+from apps.core.services.revisions import get_revision_state
+from apps.core.services.titles import resolve_title
+
+
+NAMESPACE_IDS_BY_NAME = {
+    name.casefold(): namespace_id
+    for namespace_id, name in NAMESPACE_NAMES.items()
+    if name
+}
+
+
+def _split_title(raw_title: str, default_namespace: int) -> tuple[str, int]:
+    """Separate a registered namespace prefix from a MediaWiki-style title."""
+    prefix, separator, title = raw_title.partition(":")
+    normalized_prefix = prefix.replace("_", " ").casefold()
+    if separator and normalized_prefix in NAMESPACE_IDS_BY_NAME:
+        return title, NAMESPACE_IDS_BY_NAME[normalized_prefix]
+    return raw_title, default_namespace
+
+
+def _full_title(display_title: str | None, namespace: int) -> str:
+    """Return a display title with its registered namespace prefix."""
+    if display_title is None:
+        raise serializers.ValidationError("The page has no active primary title.")
+    prefix = namespace_name(namespace)
+    return f"{prefix}:{display_title}" if prefix else display_title
+
+
+class MediaWikiActionView(APIView):
+    """Expose the supported ``query``, ``edit`` and ``move`` actions."""
+
+    serializer_class = MediaWikiActionSerializer
+
+    def get(self, request):
+        """Handle read-only query actions over GET."""
+        return self._dispatch(request, request.query_params, is_get=True)
+
+    def post(self, request):
+        """Handle action requests submitted over POST."""
+        return self._dispatch(request, request.data, is_get=False)
+
+    def _dispatch(self, request, data, *, is_get: bool) -> Response:
+        """Validate an action and route it to the corresponding core service."""
+        serializer = MediaWikiActionSerializer(data=data)
+        serializer.is_valid(raise_exception=True)
+        values = serializer.validated_data
+        action = values["action"]
+        if is_get and action != "query":
+            raise serializers.ValidationError("Write actions require POST.")
+        if action == "query":
+            return self._query(request, values)
+        if action == "edit":
+            return self._edit(request, values)
+        return self._move(request, values)
+
+    def _query(self, request, values: dict) -> Response:
+        """Return basic page metadata for a resolved title."""
+        title, namespace = _split_title(values["title"], values["namespace"])
+        resolution = resolve_title(title, namespace)
+        page = resolution.page
+        require(request.user, "read", page)
+        revision = page.current_revision
+        if revision is None:
+            raise serializers.ValidationError("The page has no current revision.")
+        slots = get_revision_state(revision)
+        main_content = slots["main"]
+        return Response(
+            {
+                "query": {
+                    "pages": {
+                        str(page.pk): {
+                            "pageid": page.pk,
+                            "ns": page.namespace,
+                            "title": _full_title(page.primary_title, page.namespace),
+                            "lastrevid": revision.pk,
+                            "length": main_content.size,
+                        }
+                    }
+                }
+            }
+        )
+
+    def _edit(self, request, values: dict) -> Response:
+        """Create a revision using the core edit service."""
+        title, namespace = _split_title(values["title"], values["namespace"])
+        resolution = resolve_title(title, namespace)
+        page = resolution.binding.page
+        revision = edit_page(
+            page_id=page.pk,
+            author=request.user,
+            base_revid=values["baserevid"],
+            main=values["text"],
+            comment=values["comment"],
+            minor=values["minor"],
+            bot=values["bot"],
+        ).value
+        return Response(
+            {
+                "edit": {
+                    "result": "Success",
+                    "pageid": revision.page_id,
+                    "title": _full_title(
+                        revision.page.primary_title,
+                        revision.page.namespace,
+                    ),
+                    "oldrevid": revision.parent_revision_id,
+                    "newrevid": revision.pk,
+                }
+            }
+        )
+
+    def _move(self, request, values: dict) -> Response:
+        """Move a page using the core move service."""
+        source_title, namespace = _split_title(values["from"], values["namespace"])
+        destination_title, destination_namespace = _split_title(values["to"], namespace)
+        if destination_namespace != namespace:
+            raise serializers.ValidationError("Namespace moves are not supported.")
+        resolution = resolve_title(source_title, namespace)
+        result = move_page(
+            page_id=resolution.binding.page_id,
+            new_title=destination_title,
+            author=request.user,
+            base_revid=values["baserevid"],
+            reason=values["comment"],
+            create_redirect=not values["noredirect"],
+        ).value
+        return Response(
+            {
+                "move": {
+                    "from": _full_title(result.old_primary, namespace),
+                    "to": _full_title(result.new_primary, namespace),
+                    "redirectcreated": result.redirect_page is not None,
+                    "pageid": result.page.pk,
+                    "newrevid": result.revision.pk,
+                }
+            }
+        )

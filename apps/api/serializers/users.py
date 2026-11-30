@@ -11,6 +11,7 @@ class BlockSerializer(serializers.ModelSerializer):
     target_username = serializers.CharField(source="target.username", read_only=True)
     target_label = serializers.CharField(read_only=True)
     is_active = serializers.BooleanField(read_only=True)
+    autoblock_source = serializers.PrimaryKeyRelatedField(read_only=True)
 
     class Meta:
         model = Block
@@ -30,6 +31,8 @@ class BlockSerializer(serializers.ModelSerializer):
             "unblocked_by_name",
             "unblock_reason",
             "autoblock",
+            "autoblock_source",
+            "soft",
             "no_create",
             "is_active",
             "created_at",
@@ -57,6 +60,7 @@ class PlaceBlockSerializer(serializers.Serializer):
     reason = serializers.CharField(required=False, allow_blank=True, default="")
     expires_at = serializers.DateTimeField(required=False, allow_null=True, default=None)
     autoblock = serializers.BooleanField(required=False, default=False)
+    soft = serializers.BooleanField(required=False, default=False)
     no_create = serializers.BooleanField(required=False, default=False)
 
     def validate(self, attrs):
@@ -72,6 +76,8 @@ class PlaceBlockSerializer(serializers.Serializer):
                 "Provide exactly one of target_user_id, target_ip, target_range"
             )
         attrs["target_kind"] = present.pop()
+        if attrs["target_kind"] == "user" and attrs.get("soft", False):
+            raise serializers.ValidationError({"soft": "Soft blocks apply only to IP targets"})
         return attrs
 
 

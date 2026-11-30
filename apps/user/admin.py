@@ -51,9 +51,10 @@ class BlockAdmin(ReadOnlyAdmin):
         "expires_at",
         "unblocked_at",
         "autoblock",
+        "soft",
         "no_create",
     )
-    list_filter = ("autoblock", "no_create", "is_deleted")
+    list_filter = ("autoblock", "soft", "no_create", "is_deleted")
     search_fields = ("target__username", "blocked_by_name", "reason", "unblock_reason")
     readonly_fields = (
         "target",
@@ -67,6 +68,8 @@ class BlockAdmin(ReadOnlyAdmin):
         "unblocked_by_name",
         "unblock_reason",
         "autoblock",
+        "autoblock_source",
+        "soft",
         "no_create",
         "is_deleted",
         "created_at",

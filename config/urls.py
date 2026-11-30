@@ -19,8 +19,11 @@ from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
+from apps.api.mediawiki.views import MediaWikiActionView
+
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path("api.php", MediaWikiActionView.as_view(), name="mediawiki-api"),
     path("api/v1/", include("apps.api.urls")),
     path("api/schema/", SpectacularAPIView.as_view(), name="api-schema"),
     path(

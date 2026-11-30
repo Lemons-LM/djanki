@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from django.db import transaction
 
 from common.utils import actor_name
@@ -19,8 +21,23 @@ from apps.core.models.revision import Revision
 from apps.core.models.slot import RevisionSlot
 from apps.core.projections import sync_projections
 from apps.core.services.titles import sync_title_bindings
+from apps.core.services.results import WriteResult
 
 REQUIRED_SLOT_ROLES = frozenset({SlotRole.MAIN, SlotRole.PROPERTIES})
+
+
+def validate_additional_slot_roles(additional_slots: Mapping[str, object]) -> None:
+    """Reject invalid or reserved additional slot role names."""
+    if not isinstance(additional_slots, Mapping):
+        raise ContentValidationError("additional_slots must be an object")
+    for role in additional_slots:
+        if (
+            not isinstance(role, str)
+            or not role.strip()
+            or len(role) > 32
+            or role in REQUIRED_SLOT_ROLES
+        ):
+            raise ContentValidationError("Additional slot role names must be 1-32 characters")
 
 
 def edit_conflict(*, base_revid: int | None, page: Page) -> EditConflict:
@@ -43,10 +60,10 @@ def get_revision_state(revision: Revision) -> dict[str, Content]:
     """Return the ``role -> Content`` map for a revision.
 
     Raises:
-        RevisionStateError: If the revision does not have exactly the required roles.
+        RevisionStateError: If a required slot is missing.
     """
     slots = {slot.role: slot.content for slot in revision.slots.select_related("content")}
-    if set(slots) != REQUIRED_SLOT_ROLES:
+    if not REQUIRED_SLOT_ROLES.issubset(slots):
         raise RevisionStateError(details={"revision_id": revision.pk, "roles": sorted(slots)})
     return slots
 
@@ -62,11 +79,13 @@ def create_revision(
     bot: bool = False,
     base_revid: int | None = None,
     ip: str | None = None,
-) -> Revision:
+    additional_slots: dict[str, Content] | None = None,
+) -> WriteResult[Revision]:
     """Create a complete revision and update the page's current pointer.
 
-    The revision always has both ``main`` and ``properties`` slots. Callers pass
-    reusable ``Content`` objects; unchanged slots should reuse the current content.
+    The revision always has both ``main`` and ``properties`` slots and may carry
+    additional named slots. Callers pass reusable ``Content`` objects; unchanged
+    slots should reuse the current content.
 
     Raises:
         EditConflict: If ``base_revid`` does not match the page's current revision.
@@ -74,6 +93,10 @@ def create_revision(
     """
     if properties_content.content_model != ContentModel.JSON:
         raise ContentValidationError("The properties slot must use the JSON content model")
+    additional_slots = additional_slots if additional_slots is not None else {}
+    validate_additional_slot_roles(additional_slots)
+    if any(not isinstance(content, Content) for content in additional_slots.values()):
+        raise ContentValidationError("Additional slot values must be Content objects")
 
     with transaction.atomic():
         page = Page.objects.select_for_update().get(pk=page.pk)
@@ -104,6 +127,12 @@ def create_revision(
             role=SlotRole.PROPERTIES,
             content=properties_content,
         )
+        for role, content in additional_slots.items():
+            RevisionSlot.objects.create(
+                revision=revision,
+                role=role,
+                content=content,
+            )
 
         page.current_revision = revision
         page.revision_count = next_number
@@ -121,7 +150,7 @@ def create_revision(
             properties=properties,
         )
 
-        return revision
+        return WriteResult(revision)
 
 
 def resolve_revision(value) -> Revision:

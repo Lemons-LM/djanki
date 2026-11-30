@@ -1,7 +1,6 @@
 import os
 
 from .base import *  # noqa: F403
-from .base import BASE_DIR
 
 DEBUG = False
 
@@ -59,23 +58,18 @@ CSRF_TRUSTED_ORIGINS = [
     origin for origin in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",") if origin.strip()
 ]
 
-STATIC_ROOT = os.path.join(BASE_DIR, "static")
-
-MEDIA_ROOT = os.path.join(BASE_DIR, "media")
-
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
     "formatters": {
-        "console": {
-            "format": "{levelname} {name} {asctime} {message}",
-            "style": "{",
+        "json": {
+            "()": "config.logging.JsonFormatter",
         },
     },
     "handlers": {
         "console": {
             "class": "logging.StreamHandler",
-            "formatter": "console",
+            "formatter": "json",
         },
     },
     "root": {

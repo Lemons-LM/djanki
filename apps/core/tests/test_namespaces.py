@@ -3,7 +3,7 @@
 import pytest
 
 from apps.core.exceptions import InvalidTitle
-from apps.core.namespaces import CATEGORY, USER_TALK
+from apps.core.namespaces import CATEGORY, USER, USER_TALK
 from apps.core.titles import normalize_title
 
 
@@ -30,6 +30,13 @@ def test_prefix_case_insensitive():
     assert normalized.display == "Things"
 
 
+def test_namespace_case_rules_are_respected():
+    """First-letter namespaces capitalize titles; case-sensitive namespaces do not."""
+    assert normalize_title("category:example").display == "Example"
+    assert normalize_title("user:example").display == "example"
+    assert normalize_title("example", namespace=USER).display == "example"
+
+
 def test_leading_colon_forces_main_namespace():
     """A leading colon escapes the default namespace."""
     normalized = normalize_title(":Category:Not a category", 14)
@@ -49,3 +56,18 @@ def test_forbidden_and_empty_titles_rejected():
         normalize_title("Bad|Title")
     with pytest.raises(InvalidTitle):
         normalize_title("   ")
+
+
+def test_title_character_limit():
+    """A title may contain 255 characters but not 256."""
+    assert len(normalize_title("a" * 255).display) == 255
+    with pytest.raises(InvalidTitle, match="too long"):
+        normalize_title("a" * 256)
+
+
+def test_title_utf8_byte_limit():
+    """The UTF-8 byte limit is enforced independently of the character limit."""
+    title_at_limit = "é" * 127 + "a"
+    assert len(normalize_title(title_at_limit).key.encode("utf-8")) == 255
+    with pytest.raises(InvalidTitle, match="UTF-8 bytes"):
+        normalize_title("é" * 128)

@@ -16,6 +16,7 @@ from apps.api.views import (
     PageRestoreView,
     PageRevisionsView,
     PlaceBlockView,
+    RecentChangesView,
     RevisionDetailView,
     RevisionDiffView,
     RevisionSlotsView,
@@ -33,6 +34,7 @@ urlpatterns = [
     path("categories/members/", CategoryMembersView.as_view(), name="api-category-members"),
     path("categories/bindings/", CategoryBindingsView.as_view(), name="api-category-bindings"),
     path("pages/", PageListCreateView.as_view(), name="api-page-list"),
+    path("recent-changes/", RecentChangesView.as_view(), name="api-recent-changes"),
     path("pages/<int:page_id>/", PageDetailView.as_view(), name="api-page-detail"),
     path("pages/<int:page_id>/edit", PageEditView.as_view(), name="api-page-edit"),
     path(

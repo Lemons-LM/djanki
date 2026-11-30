@@ -8,7 +8,7 @@
 `WikiUser(AbstractUser)` adds:
 
 - `phone`, `real_name`
-- `is_deleted`
+- `is_deleted`, `last_used_ip`
 - `is_currently_blocked` property
 
 Block state is not stored on the user. It lives in the append-only `Block` model and
@@ -19,15 +19,22 @@ is derived through `Block.active_for(user)`.
 `Block` stores:
 
 - `target`, `blocked_by` / `blocked_by_name`, `reason`
+- optional `target_ip` or `target_range` for IP/range blocks
 - `start_at`, `expires_at` (`None` = indefinite)
 - lift fields: `unblocked_at`, `unblocked_by` / name, `unblock_reason`
-- `autoblock`, `no_create`, `is_deleted`, `created_at`
+- `autoblock`, `autoblock_source`, `soft`, `no_create`, `is_deleted`, `created_at`
 
 A block is active when it is not lifted/deleted, has started and has not expired.
 `block_user()` creates a new history row; `unblock_user()` lifts every active block and
 returns the count. Both require the corresponding `user.block_user` /
 `user.unblock_user` permission. Blocking yourself, blocking a deleted user, or setting
 a past expiry raises `InvalidBlock`.
+
+Authenticated session and token requests update `WikiUser.last_used_ip` from
+`REMOTE_ADDR`. A user block with `autoblock=True` creates a linked, soft IP block for
+that address; it allows safe reads and rejects write methods. Lifting the user block
+also lifts its derived block. Hard IP/range blocks continue to reject anonymous
+traffic on all methods.
 
 API:
 
