@@ -47,6 +47,9 @@ tracks the remaining work. Development guides are in [development](development/i
   translations to the core services.
 - Revisions support additional named slot roles and content-model identifiers without
   changing the `Revision` model; unchanged extension slots carry forward on edits.
+- Configurable namespace registry: built-in namespaces can be extended or overridden
+  through `DJANKI_NAMESPACES`; title parsing, case rules and the namespaces API use
+  the configured definitions.
 - Test factories (`tests/factories.py`), query-count regression tests for the hot
   read paths, pytest-cov at 85% in CI.
 - Production hardening: DRF throttling (anon 60/min, user 240/min) and
@@ -89,6 +92,14 @@ tracks the remaining work. Development guides are in [development](development/i
 | Item | Location | Acceptance |
 | --- | --- | --- |
 | Namespace registry as data | `apps/core/namespaces.py` | Namespaces can be added without a code change; UI/API expose names and case rules. |
+| MediaWiki action API adapter | `apps/api/mediawiki/` | `action=query/edit/move` translates to core services; no domain logic in the adapter. |
+| Revision metadata/diff | `apps/core/models/revision.py`, API | Parent/size/sha1/minor/bot plus slot-level diff and revision comparison endpoints. |
+| Content models/slots | `apps/core/constants.py`, services | Additional slot roles and content models can be created without changing `Revision`. |
+| Category rename/move handling | `apps/property` | Renaming a category title re-points active bindings (members listing exists; rename handling does not). |
+| Cascading protection | `apps/core/protection.py` | Protect pages transcluded into a protected page; add tests for the cascade. |
+| Unified operation log/special page | `apps/special`, core/user/property | Move/delete/protect/block/upload events queryable by target and time. |
+| i18n | models/API/docs | `gettext_lazy`, message files and a documented language policy. |
+| Title collation/limits | `apps/core/titles.py` | Documented and tested character/byte limits and namespace case rules. |
 
 ### P3 — engineering and operations
 

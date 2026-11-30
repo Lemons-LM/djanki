@@ -86,6 +86,24 @@ data (`permissions.LEVEL_REQUIREMENTS`), not an inline branch.
   key limited to 255 characters and 255 UTF-8 bytes. The byte limit is checked
   independently of the character limit.
 
+### Namespace registry
+
+Built-in namespaces can be extended or overridden in settings with
+`DJANKI_NAMESPACES`, keyed by non-negative namespace ID. Each entry must define a
+unique `name` and a `case` rule (`first-letter` or `case-sensitive`); even namespace
+IDs are paired with the next odd ID as their talk namespace when both are registered.
+For example:
+
+```python
+DJANKI_NAMESPACES = {
+    100: {"name": "Module", "case": "first-letter"},
+    101: {"name": "Module talk", "case": "case-sensitive"},
+}
+```
+
+The registry feeds title-prefix parsing, case normalization, namespace validation and
+`GET /api/v1/namespaces/`.
+
 ## Revision identity
 
 - `Revision.id` — global revid, MediaWiki-compatible.

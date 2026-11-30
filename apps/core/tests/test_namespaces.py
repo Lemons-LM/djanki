@@ -1,9 +1,15 @@
 """Tests for title normalization and the namespace prefix rules."""
 
 import pytest
+from django.test import override_settings
 
 from apps.core.exceptions import InvalidTitle
-from apps.core.namespaces import CATEGORY, USER, USER_TALK
+from apps.core.namespaces import (
+    CATEGORY,
+    USER_TALK,
+    is_known_namespace,
+    namespaces_info,
+)
 from apps.core.titles import normalize_title
 
 
@@ -71,3 +77,29 @@ def test_title_utf8_byte_limit():
     assert len(normalize_title(title_at_limit).key.encode("utf-8")) == 255
     with pytest.raises(InvalidTitle, match="UTF-8 bytes"):
         normalize_title("é" * 128)
+@override_settings(
+    DJANKI_NAMESPACES={
+        100: {"name": "Module", "case": "first-letter"},
+        101: {"name": "Module talk", "case": "case-sensitive"},
+    }
+)
+def test_configured_namespace_is_used_for_titles_and_registry():
+    """Configured namespace names, case rules and talk pairing drive title parsing."""
+    normalized = normalize_title("module_talk:example")
+
+    assert normalized.namespace == 101
+    assert normalized.display == "example"
+    assert normalized.full_title == "Module talk:example"
+    assert is_known_namespace(100)
+    assert {entry["id"]: entry for entry in namespaces_info()}[100] == {
+        "id": 100,
+        "name": "Module",
+        "case": "first-letter",
+        "talk_namespace_id": 101,
+    }
+
+
+@override_settings(DJANKI_NAMESPACES={100: {"name": "Module", "case": "first-letter"}})
+def test_configured_case_rule_applies_to_default_namespace():
+    """A custom namespace's case rule applies even without a namespace prefix."""
+    assert normalize_title("example", namespace=100).display == "Example"

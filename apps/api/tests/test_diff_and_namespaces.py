@@ -1,6 +1,7 @@
 """Tests for the revision diff and namespace registry endpoints."""
 
 import pytest
+from django.test import override_settings
 
 pytestmark = pytest.mark.django_db
 
@@ -106,3 +107,23 @@ def test_namespaces_endpoint(api_client):
     assert entries[14]["talk_namespace_id"] == 15
     assert entries[2]["name"] == "User"
     assert entries[2]["case"] == "case-sensitive"
+
+
+@override_settings(
+    DJANKI_NAMESPACES={
+        100: {"name": "Module", "case": "first-letter"},
+        101: {"name": "Module talk", "case": "case-sensitive"},
+    }
+)
+def test_namespaces_endpoint_includes_configured_namespaces(api_client):
+    """Configured namespace definitions are exposed through the public endpoint."""
+    response = api_client.get("/api/v1/namespaces/")
+    assert response.status_code == 200
+    entries = {entry["id"]: entry for entry in response.data["namespaces"]}
+
+    assert entries[100] == {
+        "id": 100,
+        "name": "Module",
+        "case": "first-letter",
+        "talk_namespace_id": 101,
+    }
