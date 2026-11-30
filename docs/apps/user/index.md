@@ -8,8 +8,9 @@
 `WikiUser(AbstractUser)` adds:
 
 - `phone`, `real_name`
-- `is_deleted`
+- `is_deleted`, `last_used_ip`
 - `is_currently_blocked` property
+- `BotCredential` records, hashed passwords, expiry/revocation state and last use
 
 Block state is not stored on the user. It lives in the append-only `Block` model and
 is derived through `Block.active_for(user)`.
@@ -19,9 +20,10 @@ is derived through `Block.active_for(user)`.
 `Block` stores:
 
 - `target`, `blocked_by` / `blocked_by_name`, `reason`
+- optional `target_ip` or `target_range` for IP/range blocks
 - `start_at`, `expires_at` (`None` = indefinite)
 - lift fields: `unblocked_at`, `unblocked_by` / name, `unblock_reason`
-- `autoblock`, `no_create`, `is_deleted`, `created_at`
+- `autoblock`, `autoblock_source`, `soft`, `no_create`, `is_deleted`, `created_at`
 
 A block is active when it is not lifted/deleted, has started and has not expired.
 `block_user()` creates a new history row; `unblock_user()` lifts every active block and
@@ -29,11 +31,31 @@ returns the count. Both require the corresponding `user.block_user` /
 `user.unblock_user` permission. Blocking yourself, blocking a deleted user, or setting
 a past expiry raises `InvalidBlock`.
 
+Authenticated session and token requests update `WikiUser.last_used_ip` from
+`REMOTE_ADDR`. A user block with `autoblock=True` creates a linked, soft IP block for
+that address; it allows safe reads and rejects write methods. Lifting the user block
+also lifts its derived block. Hard IP/range blocks continue to reject anonymous
+traffic on all methods.
+
 API:
 
 - `POST /api/v1/users/{id}/block`
 - `POST /api/v1/users/{id}/unblock`
 - `GET /api/v1/users/{id}/blocks/`
+- `POST /api/v1/bot-credentials/` issues one generated secret to a bot-enabled user
+- `DELETE /api/v1/bot-credentials/{credential_uuid}/` revokes a secret
+
+Bot passwords are sent as `Authorization: Bot <credential-uuid>:<secret>`. The
+secret is generated server-side, displayed only in the creation response, and stored
+only as a Django password hash. Credential management requires
+`user.change_user_rights`; the target user must hold `user.bot`.
+
+OAuth2 access tokens use RFC 7662-style introspection. Configure
+`DJANKI_OAUTH2_INTROSPECTION_URL`, `DJANKI_OAUTH2_CLIENT_ID`, and
+`DJANKI_OAUTH2_CLIENT_SECRET` together. Production settings require an HTTPS
+introspection URL; only active tokens mapped by `username` or `preferred_username`
+to an existing, active Djanki account authenticate. Local Djanki permissions remain
+authoritative after authentication.
 
 The old inline fields (`is_blocked`, `block_page`, `block_date_start`,
 `block_date_end`) were removed.

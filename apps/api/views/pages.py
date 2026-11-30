@@ -77,7 +77,11 @@ class PageListCreateView(APIView):
             properties=data.get("properties"),
             namespace=data.get("namespace", 0),
             comment=data.get("comment", ""),
-        )
+            additional_slots={
+                role: (slot["content_model"], slot["content"])
+                for role, slot in data.get("additional_slots", {}).items()
+            },
+        ).value
         return Response(PageSerializer(page).data, status=status.HTTP_201_CREATED)
 
 
@@ -127,7 +131,11 @@ class PageEditView(APIView):
             comment=data.get("comment", ""),
             minor=data.get("minor", False),
             bot=data.get("bot", False),
-        )
+            additional_slots={
+                role: (slot["content_model"], slot["content"])
+                for role, slot in data.get("additional_slots", {}).items()
+            },
+        ).value
         return Response(RevisionSerializer(revision).data)
 
 
@@ -160,7 +168,7 @@ class PageRestoreView(APIView):
             author=request.user,
             base_revid=serializer.validated_data["base_revid"],
             reason=serializer.validated_data.get("reason", ""),
-        )
+        ).value
         return Response(PageSerializer(page).data)
 
 
@@ -183,7 +191,7 @@ class PageMoveView(APIView):
             reason=data.get("reason", ""),
             create_redirect=data.get("create_redirect", True),
             conflict_policy=data.get("conflict_policy", "fail"),
-        )
+        ).value
         payload = {
             "page": PageSerializer(result.page).data,
             "revision": RevisionSerializer(result.revision).data,
@@ -218,5 +226,6 @@ class PageProtectView(APIView):
             base_revid=serializer.validated_data["base_revid"],
             reason=serializer.validated_data.get("reason", ""),
             expires_at=serializer.validated_data.get("expires_at"),
-        )
+            cascade=serializer.validated_data.get("cascade", False),
+        ).value
         return Response(PageSerializer(page).data)

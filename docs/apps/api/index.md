@@ -13,6 +13,10 @@ See [ADR 0006](../../arch/decisions/0006-drf-api-and-versioning.md).
 
 - Session authentication for browser clients.
 - Token authentication (`rest_framework.authtoken`) for tools.
+- Bot credentials use `Authorization: Bot <credential-uuid>:<secret>`; the secret is
+  issued once by `/api/v1/bot-credentials/` and stored only as a password hash.
+- OAuth2 bearer tokens are validated through a configured HTTPS introspection
+  endpoint and mapped to an existing Djanki username.
 - Anonymous reads follow `SiteConfig.anonymous_read`; anonymous writes are rejected.
 
 ## Endpoints
@@ -20,6 +24,15 @@ See [ADR 0006](../../arch/decisions/0006-drf-api-and-versioning.md).
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET/POST | `/api/v1/pages/` | List or create pages |
+| GET | `/api/v1/operations/` | Paginated operations filtered by event, target and time |
+| GET | `/api/v1/search/?q=...` | Search current page titles, text and properties |
+| POST | `/api/v1/bot-credentials/` | Issue a one-time bot secret (requires user-rights permission) |
+| DELETE | `/api/v1/bot-credentials/{uuid}/` | Revoke a bot secret |
+| POST | `/api/v1/files/` | Upload or version a file (multipart) |
+| GET | `/api/v1/files/{id}/` | Download a file as an attachment |
+| GET | `/api/v1/files/{id}/revisions/` | File upload history |
+| POST | `/api/v1/files/{id}/move` | Move a file title |
+| GET | `/api/v1/recent-changes/` | Paginated newest-first summaries of visible page revisions |
 | GET | `/api/v1/pages/{id}/` | Page metadata |
 | DELETE | `/api/v1/pages/{id}/` | Soft-delete |
 | POST | `/api/v1/pages/{id}/edit` | Create a revision |
@@ -27,7 +40,7 @@ See [ADR 0006](../../arch/decisions/0006-drf-api-and-versioning.md).
 | POST | `/api/v1/pages/{id}/restore` | Restore a soft-deleted page |
 | POST | `/api/v1/pages/{id}/move` | Rename, redirect or swap |
 | POST | `/api/v1/pages/{id}/protect` | Set protection |
-| GET | `/api/v1/revisions/{lookup}/` | Revision by revid or `p42-r7` |
+| GET | `/api/v1/revisions/{lookup}/` | Revision by revid or `p42-r7`, including main-slot size and SHA-1 |
 | GET | `/api/v1/revisions/{lookup}/slots/` | Slot map only |
 | GET | `/api/v1/titles/?title=...&namespace=0` | Resolve title/alias/redirect |
 | GET | `/api/v1/titles/bindings/?title=...` | Binding history |
@@ -41,6 +54,11 @@ See [ADR 0006](../../arch/decisions/0006-drf-api-and-versioning.md).
 | GET | `/api/v1/blocks/ip/?ip=...` | Active blocks covering an IP |
 | GET | `/api/v1/revisions/{lookup}/diff/?against=...` | Slot-level comparison (default: parent) |
 | GET | `/api/v1/namespaces/` | Namespace registry: ids, names, case rules |
+| GET/POST | `/api.php` | MediaWiki-compatible `query`, `edit` and `move` actions |
+
+`/api/v1/operations/` accepts optional `event`, `target_type`, `target_id`,
+`target_title`, `since`, and `until` filters; `since` and `until` are inclusive
+ISO-8601 timestamps.
 
 Page responses include:
 
@@ -50,23 +68,26 @@ Page responses include:
 
 ## Write contract
 
-Every mutation requires `base_revid`. A mismatch returns `409 edit_conflict` and the
-database is unchanged.
+Every edit, move, delete, restore and protection mutation requires `base_revid`.
+A mismatch returns `409 edit_conflict` and the database is unchanged.
 
 ```json
 {
   "base_revid": 12,
   "comment": "Update title",
-  "slots": {
-    "properties": {
-      "schema": 1,
-      "titles": {"primary": "Main Page", "aliases": ["Home"]}
-    }
+  "properties": {
+    "schema": 1,
+    "titles": {"primary": "Main Page", "aliases": ["Home"]}
+  },
+  "additional_slots": {
+    "footer": {"content_model": "text", "content": "Page footer"}
   }
 }
 ```
 
-The REST edit endpoint accepts `main` and/or `properties`; unchanged slots are reused.
+Page creation and editing accept `additional_slots`. Each additional slot maps a role
+name to `{"content_model": "...", "content": ...}`; unchanged slots are reused or
+carried forward automatically.
 
 ## Error envelope
 
@@ -104,18 +125,23 @@ blocks against deleted users return `400 invalid_block`.
   "base_revid": 12,
   "protection": {"edit": "sysop", "move": "autoconfirmed"},
   "expires_at": "2026-12-01T00:00:00Z",
-  "reason": "edit war"
+  "reason": "edit war",
+  "cascade": true
 }
 ```
 
 `expires_at` applies to every action in the request. Use level `open` to remove a
-protection. Every change appends a protection log row.
+protection. `cascade` applies the configured levels to pages transcluded directly
+or indirectly by the protected page. Every change appends a protection log row.
 
 ## MediaWiki compatibility
 
-The `action=query/edit/move` adapter is not implemented yet. It should be a thin layer
-that translates requests to the same core services; do not add MediaWiki API shapes to
-the domain model.
+`/api.php` supports a deliberately small `action=query/edit/move` subset. Queries use
+GET; edits and moves use POST and require `baserevid`. Namespace prefixes from the
+current namespace registry are recognized. Requests are translated to the same core
+services as REST; unsupported actions and properties are not emulated. Success uses
+MediaWiki-style response objects, while errors keep Djanki's standard error envelope.
+The domain model remains independent of MediaWiki response shapes.
 
 ## Tests
 

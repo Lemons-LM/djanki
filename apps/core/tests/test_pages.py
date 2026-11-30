@@ -22,7 +22,7 @@ def test_create_page_creates_two_slots_and_primary_binding(user):
             "schema": 1,
             "titles": {"primary": "Main Page", "aliases": ["Home"]},
         },
-    )
+    ).value
 
     assert page.current_revision is not None
     state = get_revision_state(page.current_revision)
@@ -43,7 +43,7 @@ def test_edit_reuses_unchanged_slots(user, page):
         author=user,
         base_revid=page.current_revision_id,
         main="Hello again",
-    )
+    ).value
     state_after = get_revision_state(revision)
 
     assert state_after["properties"].pk == state_before["properties"].pk
@@ -61,11 +61,41 @@ def test_edit_reuses_main_when_only_properties_change(user, page):
             "schema": 1,
             "titles": {"primary": "Main Page", "aliases": ["Home"]},
         },
-    )
+    ).value
     state_after = get_revision_state(revision)
 
     assert state_after["main"].pk == state_before["main"].pk
     assert state_after["properties"].pk != state_before["properties"].pk
+
+
+def test_additional_slot_roles_and_models_survive_complete_revisions(user):
+    """Named extension slots persist and are copied through later revisions."""
+    page = create_page(
+        title="Extensible Slots",
+        main_content="Main",
+        author=user,
+        additional_slots={
+            "footer": ("text", "Footer text"),
+            "metadata": ("json", {"version": 1}),
+        },
+    ).value
+
+    first_state = get_revision_state(page.current_revision)
+    assert first_state["footer"].text == "Footer text"
+    assert first_state["metadata"].as_json() == {"version": 1}
+
+    revision = edit_page(
+        page_id=page.pk,
+        author=user,
+        base_revid=page.current_revision_id,
+        main="Updated main",
+        additional_slots={"footer": ("custom-text", "Updated footer")},
+    ).value
+
+    updated_state = get_revision_state(revision)
+    assert updated_state["footer"].content_model == "custom-text"
+    assert updated_state["footer"].text == "Updated footer"
+    assert updated_state["metadata"].pk == first_state["metadata"].pk
 
 
 def test_stale_base_revid_rolls_back(user, page):
@@ -76,7 +106,7 @@ def test_stale_base_revid_rolls_back(user, page):
         author=user,
         base_revid=old_revid,
         main="First edit",
-    )
+    ).value
 
     with pytest.raises(EditConflict):
         edit_page(
@@ -101,7 +131,7 @@ def test_alias_resolves_to_primary(user):
             "schema": 1,
             "titles": {"primary": "Main Page", "aliases": ["Home"]},
         },
-    )
+    ).value
 
     resolution = resolve_title("Home")
     assert resolution.page.pk == page.pk
@@ -119,7 +149,7 @@ def test_removed_alias_keeps_history(user):
             "schema": 1,
             "titles": {"primary": "Main Page", "aliases": ["Home"]},
         },
-    )
+    ).value
     revid = page.current_revision_id
     assert revid is not None
     edit_page(

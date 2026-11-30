@@ -1,11 +1,26 @@
 import os
+from urllib.parse import urlparse
+
+from django.core.exceptions import ImproperlyConfigured
 
 from .base import *  # noqa: F403
-from .base import BASE_DIR
 
 DEBUG = False
 
 SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
+
+oauth_configuration = (
+    OAUTH2_INTROSPECTION_URL,  # noqa: F405
+    OAUTH2_CLIENT_ID,  # noqa: F405
+    OAUTH2_CLIENT_SECRET,  # noqa: F405
+)
+if any(oauth_configuration) and not all(oauth_configuration):
+    raise ImproperlyConfigured(
+        "DJANKI_OAUTH2_INTROSPECTION_URL, DJANKI_OAUTH2_CLIENT_ID and "
+        "DJANKI_OAUTH2_CLIENT_SECRET must be configured together"
+    )
+if oauth_configuration[0] and urlparse(oauth_configuration[0]).scheme != "https":
+    raise ImproperlyConfigured("The OAuth2 introspection URL must use HTTPS")
 
 ALLOWED_HOSTS = []
 
@@ -59,23 +74,18 @@ CSRF_TRUSTED_ORIGINS = [
     origin for origin in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",") if origin.strip()
 ]
 
-STATIC_ROOT = os.path.join(BASE_DIR, "static")
-
-MEDIA_ROOT = os.path.join(BASE_DIR, "media")
-
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
     "formatters": {
-        "console": {
-            "format": "{levelname} {name} {asctime} {message}",
-            "style": "{",
+        "json": {
+            "()": "config.logging.JsonFormatter",
         },
     },
     "handlers": {
         "console": {
             "class": "logging.StreamHandler",
-            "formatter": "console",
+            "formatter": "json",
         },
     },
     "root": {

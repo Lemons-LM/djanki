@@ -1,0 +1,27 @@
+# Template App
+
+`apps.template.services.transclusion.expand_templates()` provides bounded template
+transclusion for the browser page renderer. Template names resolve in namespace 10;
+positional/named arguments and `{{{name|default}}}` parameters are supported.
+
+Expansion is depth-limited, avoids cycles, and omits unresolved or unreadable
+templates. This is intentionally a small subset: parser functions, full nested
+parameter parsing and MediaWiki's complete template semantics are not implemented.
+
+`TemplateBinding` is a rebuildable projection of each source page's transcluded
+template pages. New revisions synchronize the bindings in the revision transaction;
+the registered resolver uses them to apply active cascading protections through
+nested transclusions, up to ten source-page hops. Deleted/suppressed sources and
+expired protections do not contribute. Rebuild or inspect the projection with:
+
+```bash
+uv run python manage.py rebuild_template_bindings
+uv run python manage.py rebuild_template_bindings --check
+```
+
+Core owns the projection and cascade-resolver registries. The template app registers
+both from `AppConfig.ready()` to avoid a core-to-template import dependency.
+
+```bash
+uv run pytest apps/template/tests.py apps/parser/tests.py -q
+```

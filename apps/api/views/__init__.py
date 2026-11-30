@@ -1,6 +1,8 @@
 """API views."""
 
 from .categories import CategoryBindingsView, CategoryMembersView
+from .credentials import BotCredentialCreateView, BotCredentialRevokeView
+from .files import FileDownloadView, FileMoveView, FileRevisionHistoryView, FileUploadView
 from .namespaces import NamespacesView
 from .pages import (
     PageDetailView,
@@ -11,6 +13,7 @@ from .pages import (
     PageRestoreView,
     PageRevisionsView,
 )
+from .recent_changes import RecentChangesView
 from .revisions import RevisionDetailView, RevisionDiffView, RevisionSlotsView
 from .titles import TitleBindingsView, TitleResolveView
 from .users import (
@@ -25,6 +28,12 @@ from .users import (
 __all__ = [
     "CategoryBindingsView",
     "CategoryMembersView",
+    "BotCredentialCreateView",
+    "BotCredentialRevokeView",
+    "FileDownloadView",
+    "FileMoveView",
+    "FileRevisionHistoryView",
+    "FileUploadView",
     "IpBlocksView",
     "LiftBlockView",
     "NamespacesView",
@@ -36,6 +45,7 @@ __all__ = [
     "PageRestoreView",
     "PageRevisionsView",
     "PlaceBlockView",
+    "RecentChangesView",
     "RevisionDetailView",
     "RevisionDiffView",
     "RevisionSlotsView",

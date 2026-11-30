@@ -1,3 +1,5 @@
+import ipaddress
+
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 
@@ -6,11 +8,14 @@ class WikiUser(AbstractUser):
     """Custom wiki user.
 
     Block state is stored in the related ``Block`` history, not as inline fields.
+    ``last_used_ip`` stores the most recently observed authenticated request address
+    for autoblock support.
     """
 
     phone = models.CharField(max_length=20, blank=True)
     real_name = models.CharField(max_length=100, blank=True)
     is_deleted = models.BooleanField(default=False)
+    last_used_ip = models.GenericIPAddressField(null=True, blank=True)
 
     class Meta:
         permissions = [
@@ -29,3 +34,15 @@ class WikiUser(AbstractUser):
         from apps.user.models.block import Block
 
         return Block.active_for(self).exists()
+
+    def record_last_used_ip(self, value: str | None) -> None:
+        """Store a valid request IP when it differs from the previously recorded IP."""
+        if not self.pk or not value:
+            return
+        try:
+            address = str(ipaddress.ip_address(value))
+        except ValueError:
+            return
+        if self.last_used_ip != address:
+            type(self).objects.filter(pk=self.pk).update(last_used_ip=address)
+            self.last_used_ip = address

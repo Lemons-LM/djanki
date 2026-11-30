@@ -19,6 +19,7 @@ class ProtectionSerializer(serializers.ModelSerializer):
             "id",
             "action",
             "level",
+            "cascade",
             "expires_at",
             "set_by",
             "set_by_name",
@@ -82,6 +83,13 @@ class PageSerializer(serializers.ModelSerializer):
         return [binding.full_title for binding in obj.category_bindings.all() if binding.is_active]
 
 
+class AdditionalSlotSerializer(serializers.Serializer):
+    """Input for a named, non-core revision slot."""
+
+    content_model = serializers.CharField(max_length=32)
+    content = serializers.JSONField()
+
+
 class CreatePageSerializer(serializers.Serializer):
     """Input for creating a page and its first revision."""
 
@@ -89,6 +97,11 @@ class CreatePageSerializer(serializers.Serializer):
     namespace = serializers.IntegerField(required=False, default=0)
     main = serializers.CharField(allow_blank=True)
     properties = serializers.JSONField(required=False)
+    additional_slots = serializers.DictField(
+        child=AdditionalSlotSerializer(),
+        required=False,
+        default=dict,
+    )
     comment = serializers.CharField(required=False, allow_blank=True, default="")
 
 
@@ -98,14 +111,20 @@ class EditPageSerializer(serializers.Serializer):
     base_revid = serializers.IntegerField()
     main = serializers.CharField(required=False, allow_blank=True)
     properties = serializers.JSONField(required=False)
+    additional_slots = serializers.DictField(
+        child=AdditionalSlotSerializer(),
+        required=False,
+    )
     comment = serializers.CharField(required=False, allow_blank=True, default="")
     minor = serializers.BooleanField(required=False, default=False)
     bot = serializers.BooleanField(required=False, default=False)
 
     def validate(self, attrs):
         """Require at least one changed slot."""
-        if "main" not in attrs and "properties" not in attrs:
-            raise serializers.ValidationError("Provide main, properties, or both")
+        if not any(key in attrs for key in ("main", "properties", "additional_slots")):
+            raise serializers.ValidationError(
+                "Provide main, properties, or additional_slots"
+            )
         return attrs
 
 
@@ -142,3 +161,4 @@ class ProtectPageSerializer(serializers.Serializer):
     protection = serializers.JSONField()
     reason = serializers.CharField(required=False, allow_blank=True, default="")
     expires_at = serializers.DateTimeField(required=False, allow_null=True, default=None)
+    cascade = serializers.BooleanField(required=False, default=False)

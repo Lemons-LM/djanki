@@ -14,8 +14,10 @@ the boundary in `apps.core.services.parser` (`WikitextParser` protocol,
   `apps.core.titles.normalize_title`.
 - `[[Link]]` and `[[Link|caption]]` extraction into `link_targets` (captions and
   surrounding whitespace stripped).
+- Basic `{{Template}}` and `{{Template|argument}}` target extraction into
+  `template_targets`; expansion is implemented by `apps.template`.
 
-Not implemented yet (tracked in `docs/todo.md`): template expansion, transclusion,
+Not implemented yet (tracked in `docs/todo.md`): full template grammar,
 categories-in-wikitext, section structure. These extend `ParsedWikitext` without
 changing call sites.
 

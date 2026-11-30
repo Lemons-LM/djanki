@@ -17,7 +17,7 @@ def test_move_creates_redirect(user, page):
         new_title="New Main Page",
         author=user,
         base_revid=page.current_revision_id,
-    )
+    ).value
 
     assert result.redirect_page is not None
     resolution = resolve_title("Main Page")
@@ -29,6 +29,7 @@ def test_move_creates_redirect(user, page):
 def test_move_to_occupied_title_fails(user, page):
     """A normal move does not steal an occupied primary title."""
     other = create_page(title="Other Page", main_content="Other", author=user)
+    other = other.value
 
     with pytest.raises(TitleConflict):
         move_page(
@@ -44,6 +45,7 @@ def test_move_to_occupied_title_fails(user, page):
 def test_swap_exchanges_primary_titles(user, page):
     """Swap mode exchanges the primary titles of two pages."""
     other = create_page(title="Other Page", main_content="Other", author=user)
+    other = other.value
 
     result = move_page(
         page_id=page.pk,
@@ -51,7 +53,7 @@ def test_swap_exchanges_primary_titles(user, page):
         author=user,
         base_revid=page.current_revision_id,
         conflict_policy="swap",
-    )
+    ).value
 
     page.refresh_from_db()
     other.refresh_from_db()

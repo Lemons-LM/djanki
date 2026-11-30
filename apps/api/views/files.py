@@ -1,0 +1,88 @@
+"""File upload, history and download API views."""
+
+from django.core.files.storage import default_storage
+from django.http import FileResponse
+from drf_spectacular.utils import extend_schema
+from rest_framework import status
+from rest_framework.pagination import PageNumberPagination
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.api.serializers.files import (
+    FileRevisionSerializer,
+    FileSerializer,
+    FileUploadSerializer,
+    MoveFileSerializer,
+)
+from apps.file.services.files import (
+    file_for_read,
+    file_revision_history,
+    move_file,
+    upload_file,
+)
+
+
+class FileUploadView(APIView):
+    """Create a file or upload a new version of an existing title."""
+
+    serializer_class = FileUploadSerializer
+
+    @extend_schema(operation_id="api_file_upload", request=FileUploadSerializer, responses=FileSerializer)
+    def post(self, request):
+        """Store an uploaded file and return its current metadata."""
+        serializer = FileUploadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        file_record = upload_file(
+            uploaded_file=data["file"],
+            author=request.user,
+            title=data.get("title"),
+            base_revision=data.get("base_revision"),
+            comment=data.get("comment", ""),
+        ).value
+        return Response(FileSerializer(file_record).data, status=status.HTTP_201_CREATED)
+
+
+class FileDownloadView(APIView):
+    """Download a live file as an attachment."""
+
+    def get(self, request, file_id: int):
+        """Stream a file without interpreting its content inline."""
+        file_record = file_for_read(file_id=file_id, user=request.user)
+        content = default_storage.open(file_record.storage_key, "rb")
+        return FileResponse(
+            content,
+            as_attachment=True,
+            filename=file_record.original_name,
+            content_type="application/octet-stream",
+        )
+
+
+class FileRevisionHistoryView(APIView):
+    """Return a file's immutable metadata history."""
+
+    serializer_class = FileRevisionSerializer
+
+    def get(self, request, file_id: int):
+        """Return paginated file revision metadata."""
+        file_record = file_for_read(file_id=file_id, user=request.user)
+        paginator = PageNumberPagination()
+        revisions = paginator.paginate_queryset(file_revision_history(file_record), request, view=self)
+        return paginator.get_paginated_response(FileRevisionSerializer(revisions, many=True).data)
+
+
+class FileMoveView(APIView):
+    """Move a file record to another File-namespace title."""
+
+    serializer_class = MoveFileSerializer
+
+    def post(self, request, file_id: int):
+        """Change a file's title using the permission-checked service."""
+        serializer = MoveFileSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        file_record = move_file(
+            file_id=file_id,
+            new_title=serializer.validated_data["new_title"],
+            author=request.user,
+        ).value
+        return Response(FileSerializer(file_record).data)

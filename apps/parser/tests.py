@@ -35,6 +35,21 @@ def test_normal_page_has_no_redirect():
     assert parsed.link_targets == ["World"]
 
 
+def test_template_target_extraction():
+    """Template names are extracted without their parameters."""
+    parsed = RegexWikitextParser().parse("{{Greeting|name=World}} and {{:Shared}}")
+    assert parsed.template_targets == ["Greeting", ":Shared"]
+    assert RegexWikitextParser().parse("{{{name|World}}}").template_targets == []
+
+
+def test_nested_template_targets_are_extracted_without_parameter_names():
+    """Nested calls inside arguments are indexed, while parameters are not."""
+    parsed = RegexWikitextParser().parse(
+        "{{Wrapper|{{Greeting|{{{name|World}}}}}}} and {{{fallback|{{Default}}}}}"
+    )
+    assert parsed.template_targets == ["Wrapper", "Greeting", "Default"]
+
+
 def test_boundary_dispatches_to_registered_parser():
     """core's parse_wikitext dispatches to the parser app implementation."""
     assert parser_is_configured()

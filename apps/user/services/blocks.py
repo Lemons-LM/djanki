@@ -5,8 +5,10 @@ from __future__ import annotations
 import ipaddress
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
+from apps.core.hooks import emit_operation
 from apps.core.permissions import require
 from apps.user.exceptions import InvalidBlock
 from apps.user.models.block import Block
@@ -40,14 +42,28 @@ def block_user(
         raise InvalidBlock("Cannot block a deleted user")
     _validate_expiry(expires_at)
 
-    return _place_block(
-        target=target,
-        blocked_by=blocked_by,
-        reason=reason,
-        expires_at=expires_at,
-        autoblock=autoblock,
-        no_create=no_create,
-    )
+    with transaction.atomic():
+        block = _place_block(
+            target=target,
+            blocked_by=blocked_by,
+            reason=reason,
+            expires_at=expires_at,
+            autoblock=autoblock,
+            no_create=no_create,
+        )
+        if autoblock and target.last_used_ip:
+            ip = str(ipaddress.ip_address(target.last_used_ip))
+            _place_block(
+                target_ip=ip,
+                blocked_by=blocked_by,
+                reason=reason,
+                expires_at=expires_at,
+                autoblock=True,
+                no_create=no_create,
+                soft=True,
+                autoblock_source=block,
+            )
+        return block
 
 
 def block_ip(
@@ -58,6 +74,7 @@ def block_ip(
     ip: str | None = None,
     range: str | None = None,
     autoblock: bool = False,
+    soft: bool = False,
     no_create: bool = False,
 ) -> Block:
     """Create a block against an IP address or CIDR range.
@@ -83,6 +100,7 @@ def block_ip(
                 reason=reason,
                 expires_at=expires_at,
                 autoblock=autoblock,
+                soft=soft,
                 no_create=no_create,
             )
         if range is None:  # unreachable after the guard above; keeps types honest
@@ -97,6 +115,7 @@ def block_ip(
         reason=reason,
         expires_at=expires_at,
         autoblock=autoblock,
+        soft=soft,
         no_create=no_create,
     )
 
@@ -107,14 +126,16 @@ def _place_block(
     reason: str = "",
     expires_at=None,
     autoblock: bool = False,
+    soft: bool = False,
     no_create: bool = False,
     target=None,
     target_ip: str | None = None,
     target_range: str | None = None,
+    autoblock_source: Block | None = None,
 ) -> Block:
     """Insert one block row for any target kind inside a transaction."""
     with transaction.atomic():
-        return Block.objects.create(
+        block = Block.objects.create(
             target=target,
             target_ip=target_ip,
             target_range=target_range or "",
@@ -123,8 +144,39 @@ def _place_block(
             reason=reason,
             expires_at=expires_at,
             autoblock=autoblock,
+            soft=soft,
             no_create=no_create,
+            autoblock_source=autoblock_source,
         )
+        if target is not None:
+            target_type = "user"
+            target_id = target.pk
+            target_title = target.get_username()
+        elif target_ip is not None:
+            target_type = "ip"
+            target_id = None
+            target_title = target_ip
+        else:
+            target_type = "ip_range"
+            target_id = None
+            target_title = target_range or ""
+        emit_operation(
+            "user.blocked",
+            target_type=target_type,
+            target_id=target_id,
+            actor=blocked_by,
+            target_title=target_title,
+            reason=reason,
+            details={
+                "block_id": block.pk,
+                "expires_at": expires_at.isoformat() if expires_at is not None else None,
+                "autoblock": autoblock,
+                "soft": soft,
+                "no_create": no_create,
+                "autoblock_source_id": autoblock_source.pk if autoblock_source else None,
+            },
+        )
+        return block
 
 
 def unblock_user(*, target, unblocked_by, reason: str = "") -> int:
@@ -138,12 +190,38 @@ def unblock_user(*, target, unblocked_by, reason: str = "") -> int:
     require(unblocked_by, "unblock")
     now = timezone.now()
     with transaction.atomic():
-        return Block.active_for(target).update(
+        active_blocks = Block.active_for(target)
+        block_ids = list(active_blocks.values_list("pk", flat=True))
+        lifted = active_blocks.update(
             unblocked_at=now,
             unblocked_by=unblocked_by,
             unblocked_by_name=actor_name(unblocked_by),
             unblock_reason=reason,
         )
+        derived_blocks = Block.objects.filter(
+            autoblock_source_id__in=block_ids,
+            unblocked_at__isnull=True,
+            is_deleted=False,
+            start_at__lte=now,
+        ).filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
+        derived_lifted = derived_blocks.update(
+            unblocked_at=now,
+            unblocked_by=unblocked_by,
+            unblocked_by_name=actor_name(unblocked_by),
+            unblock_reason=reason,
+        )
+        total_lifted = lifted + derived_lifted
+        if total_lifted:
+            emit_operation(
+                "user.unblocked",
+                target_type="user",
+                target_id=target.pk,
+                actor=unblocked_by,
+                target_title=target.get_username(),
+                reason=reason,
+                details={"blocks_lifted": total_lifted},
+            )
+        return total_lifted
 
 
 def unblock_ip(
@@ -167,29 +245,47 @@ def unblock_ip(
     with transaction.atomic():
         try:
             if ip is not None:
+                target_type = "ip"
+                target_title = str(ipaddress.ip_address(ip))
                 queryset = Block.objects.filter(
                     target__isnull=True,
-                    target_ip=str(ipaddress.ip_address(ip)),
+                    target_ip=target_title,
                     unblocked_at__isnull=True,
                     is_deleted=False,
+                    start_at__lte=now,
                 )
             else:
                 if range is None:  # unreachable after the guard above
                     raise InvalidBlock("Provide exactly one of target_ip or target_range")
+                target_type = "ip_range"
+                target_title = Block.normalize_range(range)
                 queryset = Block.objects.filter(
                     target__isnull=True,
-                    target_range=Block.normalize_range(range),
+                    target_range=target_title,
                     unblocked_at__isnull=True,
                     is_deleted=False,
+                    start_at__lte=now,
                 )
         except ValueError as exc:
             raise InvalidBlock(str(exc)) from exc
-        return queryset.update(
+        queryset = queryset.filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
+        lifted = queryset.update(
             unblocked_at=now,
             unblocked_by=unblocked_by,
             unblocked_by_name=actor_name(unblocked_by),
             unblock_reason=reason,
         )
+        if lifted:
+            emit_operation(
+                "user.unblocked",
+                target_type=target_type,
+                target_id=None,
+                actor=unblocked_by,
+                target_title=target_title,
+                reason=reason,
+                details={"blocks_lifted": lifted},
+            )
+        return lifted
 
 
 def active_blocks(target):

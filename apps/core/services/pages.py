@@ -19,7 +19,10 @@ from apps.core.exceptions import (
     RevisionStateError,
     TitleConflict,
 )
+from apps.core.models.content import Content
+from apps.core.hooks import emit_operation
 from apps.core.models.page import Page
+from apps.core.models.revision import Revision
 from apps.core.models.title_binding import TitleBinding
 from apps.core.permissions import require
 from apps.core.projections import sync_projections
@@ -30,13 +33,38 @@ from apps.core.services.content import (
     validate_properties,
 )
 from apps.core.services.protection import protect_page  # noqa: F401  (re-export)
-from apps.core.services.revisions import create_revision, edit_conflict, get_revision_state
+from apps.core.services.results import WriteResult
+from apps.core.services.revisions import (
+    REQUIRED_SLOT_ROLES,
+    create_revision,
+    edit_conflict,
+    get_revision_state,
+    validate_additional_slot_roles,
+)
 from apps.core.services.titles import sync_title_bindings
 from apps.core.titles import normalize_title
 
 # Content models the main slot may be edited as. Anything else (JSON, CSS, JS main
 # slots) must come from a future content-model change service, not from an edit.
 TEXTUAL_MAIN_MODELS = (ContentModel.WIKITEXT, ContentModel.TEXT)
+
+
+def _additional_slot_contents(
+    slot_values: dict[str, tuple[str, object]],
+) -> dict[str, Content]:
+    """Canonicalize additional slot inputs into reusable content rows."""
+    validate_additional_slot_roles(slot_values)
+    content_by_role: dict[str, Content] = {}
+    for role, slot in slot_values.items():
+        if not isinstance(slot, (tuple, list)) or len(slot) != 2:
+            raise ContentValidationError(
+                "Each additional slot must contain a content model and content value"
+            )
+        content_model, value = slot
+        if not isinstance(content_model, str):
+            raise ContentValidationError("Additional slot content_model must be a string")
+        content_by_role[role], _ = get_or_create_content(content_model, value)
+    return content_by_role
 
 
 def _validate_title_set(properties: dict, namespace: int) -> str:
@@ -85,11 +113,13 @@ def create_page(
     namespace: int = 0,
     comment: str = "",
     ip: str | None = None,
-) -> Page:
+    additional_slots: dict[str, tuple[str, object]] | None = None,
+) -> WriteResult[Page]:
     """Create a page and its first revision atomically.
 
     ``properties`` defaults to a standard object containing ``title`` as the primary
     title. If supplied, its primary title must normalize to the same key as ``title``.
+    ``additional_slots`` maps role names to ``(content_model, value)`` pairs.
     """
     require(author, "edit")
 
@@ -113,6 +143,9 @@ def create_page(
         page = Page.objects.create(namespace=normalized.namespace)
         main_object, _ = get_or_create_content(ContentModel.WIKITEXT, main_content)
         properties_object, _ = get_or_create_content(ContentModel.JSON, properties)
+        additional_content = _additional_slot_contents(
+            additional_slots if additional_slots is not None else {}
+        )
         create_revision(
             page=page,
             author=author,
@@ -120,6 +153,7 @@ def create_page(
             properties_content=properties_object,
             comment=comment,
             ip=ip,
+            additional_slots=additional_content,
         )
         redirect = properties.get("redirect")
         if redirect:
@@ -133,7 +167,16 @@ def create_page(
             page.redirect_target = target
             page.save(update_fields=["redirect_target", "updated_at"])
         page.refresh_from_db()
-        return page
+        emit_operation(
+            "page.created",
+            target_type="page",
+            target_id=page.pk,
+            actor=author,
+            target_title=page.primary_title or title,
+            reason=comment,
+            details={"revision_id": page.current_revision_id},
+        )
+        return WriteResult(page)
 
 
 def edit_page(
@@ -147,16 +190,17 @@ def edit_page(
     minor: bool = False,
     bot: bool = False,
     ip: str | None = None,
-):
+    additional_slots: dict[str, tuple[str, object]] | None = None,
+) -> WriteResult[Revision]:
     """Create a new revision for an existing page.
 
-    ``base_revid`` is mandatory. At least one of ``main`` or ``properties`` must be
-    supplied; unchanged slots reuse their current content.
+    ``base_revid`` is mandatory. At least one slot must be supplied; unchanged slots,
+    including additional slots, reuse their current content.
     """
     if base_revid is None:
         raise ContentValidationError("base_revid is required")
-    if main is None and properties is None:
-        raise ContentValidationError("An edit must change main content or properties")
+    if main is None and properties is None and not additional_slots:
+        raise ContentValidationError("An edit must change at least one slot")
 
     with transaction.atomic():
         try:
@@ -178,6 +222,12 @@ def edit_page(
         state = get_revision_state(current_revision)
         current_main = state["main"]
         current_properties = state["properties"]
+        extra_content = {
+            role: content for role, content in state.items() if role not in REQUIRED_SLOT_ROLES
+        }
+        extra_content.update(
+            _additional_slot_contents(additional_slots if additional_slots is not None else {})
+        )
 
         if main is None:
             main_object = current_main
@@ -197,7 +247,7 @@ def edit_page(
             validate_properties(properties)
             properties_object, _ = get_or_create_content(ContentModel.JSON, properties)
 
-        return create_revision(
+        revision = create_revision(
             page=page,
             author=author,
             main_content=main_object,
@@ -207,7 +257,18 @@ def edit_page(
             bot=bot,
             base_revid=base_revid,
             ip=ip,
+            additional_slots=extra_content,
+        ).value
+        emit_operation(
+            "page.edited",
+            target_type="page",
+            target_id=page.pk,
+            actor=author,
+            target_title=page.primary_title or "",
+            reason=comment,
+            details={"revision_id": revision.pk, "revision_number": revision.page_rev_number},
         )
+        return WriteResult(revision)
 
 
 def _release_active_projections(page: Page, revision) -> None:
@@ -223,7 +284,9 @@ def _release_active_projections(page: Page, revision) -> None:
     )
 
 
-def delete_page(*, page_id: int, author, base_revid: int, reason: str = "") -> None:
+def delete_page(
+    *, page_id: int, author, base_revid: int, reason: str = ""
+) -> WriteResult[None]:
     """Soft-delete a page and release its titles."""
     if base_revid is None:
         raise ContentValidationError("base_revid is required")
@@ -236,12 +299,25 @@ def delete_page(*, page_id: int, author, base_revid: int, reason: str = "") -> N
         if page.current_revision_id != base_revid:
             raise edit_conflict(base_revid=base_revid, page=page)
         if not page.is_deleted:
+            target_title = page.primary_title or ""
             _release_active_projections(page, page.current_revision)
             page.is_deleted = True
             page.save(update_fields=["is_deleted", "updated_at"])
+            emit_operation(
+                "page.deleted",
+                target_type="page",
+                target_id=page.pk,
+                actor=author,
+                target_title=target_title,
+                reason=reason,
+                details={"revision_id": page.current_revision_id},
+            )
+    return WriteResult(None)
 
 
-def restore_page(*, page_id: int, author, base_revid: int, reason: str = "") -> Page:
+def restore_page(
+    *, page_id: int, author, base_revid: int, reason: str = ""
+) -> WriteResult[Page]:
     """Restore a soft-deleted page and rebuild its projections."""
     if base_revid is None:
         raise ContentValidationError("base_revid is required")
@@ -270,10 +346,21 @@ def restore_page(*, page_id: int, author, base_revid: int, reason: str = "") -> 
         )
         page.is_deleted = False
         page.save(update_fields=["is_deleted", "updated_at"])
-        return page
+        emit_operation(
+            "page.restored",
+            target_type="page",
+            target_id=page.pk,
+            actor=author,
+            target_title=page.primary_title or "",
+            reason=reason,
+            details={"revision_id": current_revision.pk},
+        )
+        return WriteResult(page)
 
 
-def suppress_revision(*, revision_id: int, author, suppressed: bool = True) -> None:
+def suppress_revision(
+    *, revision_id: int, author, suppressed: bool = True
+) -> WriteResult[None]:
     """Set or clear the suppression flag on a revision."""
     from apps.core.models.revision import Revision
 
@@ -287,3 +374,4 @@ def suppress_revision(*, revision_id: int, author, suppressed: bool = True) -> N
         require(author, "suppress", revision.page)
         revision.suppressed = suppressed
         revision.save(update_fields=["suppressed"])
+    return WriteResult(None)

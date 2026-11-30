@@ -24,6 +24,7 @@ class PageProtection(models.Model):
     )
     action = models.CharField(max_length=16, choices=ProtectionAction.choices)
     level = models.CharField(max_length=16, choices=ProtectionLevel.choices)
+    cascade = models.BooleanField(default=False)
     expires_at = models.DateTimeField(null=True, blank=True, db_index=True)
     set_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -66,6 +67,8 @@ class ProtectionLog(models.Model):
     action = models.CharField(max_length=16, choices=ProtectionAction.choices)
     old_level = models.CharField(max_length=16, choices=ProtectionLevel.choices)
     new_level = models.CharField(max_length=16, choices=ProtectionLevel.choices)
+    old_cascade = models.BooleanField(default=False)
+    new_cascade = models.BooleanField(default=False)
     expires_at = models.DateTimeField(null=True, blank=True)
     reason = models.CharField(max_length=500, blank=True, default="")
     changed_by = models.ForeignKey(
