@@ -52,6 +52,8 @@ tracks the remaining work. Development guides are in [development](development/i
 - Production hardening: DRF throttling (anon 60/min, user 240/min) and
   `CSRF_TRUSTED_ORIGINS` from env in prod settings.
 - Static/media settings, production JSON logging and proxy SSL header configuration.
+- Initial `/wiki/{title}` rendering with read-permission checks and permanent
+  alias/redirect canonicalization.
 - Title collation/limits: title character and UTF-8 byte limits are documented and
   tested separately, along with namespace case rules.
 - First-release migration plan from the reset schema is documented in
@@ -79,7 +81,6 @@ tracks the remaining work. Development guides are in [development](development/i
 
 | Item | Location | Acceptance |
 | --- | --- | --- |
-| Web UI | `apps/webui` | Title resolution → 301 alias/redirect semantics and page rendering are implemented. |
 | File upload/storage | `apps/file` | Storage backend, upload/download endpoints and file revisions/metadata. |
 | Search | `apps/search` | Index rebuild from revisions and a query API. |
 | Extension/hook system | `apps/extension` | Documented hook points and a safe extension registration API. |

@@ -1,21 +1,19 @@
 # Web UI App
 
-`apps.webui` will render wiki pages for browsers. Not implemented yet.
+The initial browser route is `/wiki/{title}`. It resolves titles through
+`apps.core.services.titles.resolve_title`, permanently redirects aliases and redirect
+pages to the canonical title, and renders the main slot as escaped plain text.
+Wikitext rendering, editing controls, and navigation are not implemented yet.
 
 ## Scope
 
-- Canonical page view: `/wiki/{namespace_prefix}{display_title}`.
-- Alias resolution with a 301 to the primary title; redirect pages 301 to the target
-  (max 5 hops, semantics already implemented in
-  `apps.core.services.titles.resolve_title`).
 - Revision permalinks: `/r/{revid}` and `/r/p{page_id}-r{page_rev_number}`.
 - Read paths use `apps.core.selectors` and the permission service; the app owns only
   presentation.
 
 ## Interfaces
 
-- Consumes: `resolve_title`, `resolve_revision`, `page_history`, `parse_wikitext`
-  (parser boundary), `permissions.can`.
+- Consumes: `resolve_title`, `get_revision_state`, and `permissions.can`.
 - Renders through Django templates in `templates/`.
 
 ## Non-goals

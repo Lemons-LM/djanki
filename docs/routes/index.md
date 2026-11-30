@@ -1,6 +1,6 @@
 # Routes
 
-## Implemented (API)
+## Implemented routes
 
 See [API app](../apps/api/index.md) for request/response details.
 
@@ -29,20 +29,12 @@ See [API app](../apps/api/index.md) for request/response details.
 | GET | `/api/v1/revisions/{revid-or-slug}/diff/?against=...` |
 | GET | `/api/v1/namespaces/` |
 | GET/POST | `/api.php` |
+| GET | `/wiki/{title}` |
 | GET | `/api/schema/`, `/api/docs/` |
 
 `{revid-or-slug}` accepts a decimal global revid or `p{page_id}-r{page_rev_number}`.
 
-## Planned (web UI)
+## Planned (web UI enhancements)
 
-The web UI is not implemented yet. The intended semantics are:
-
-- Canonical page: `/wiki/{namespace_prefix}{display_title}`.
-- Alias: resolve, then 301 to the canonical primary title.
-- Redirect page: resolve, then 301 to the target's canonical title (max 5 hops).
-- Revision permalink: `/r/{revid}` or `/r/p{page_id}-r{page_rev_number}`.
-- Legacy-style permalink: `/wiki/{title}?oldid={revid}` for MediaWiki compatibility.
-
-Title resolution and redirect-chain logic already exist in
-`apps/core/services/titles.py::resolve_title`; the web layer only needs to turn the
-result into redirects/responses.
+The initial page route and canonical redirects are implemented. Wikitext rendering,
+revision permalinks, `oldid` URLs, editing controls and navigation remain future work.
