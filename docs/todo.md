@@ -35,6 +35,9 @@ in [development](development/index.md).
   `/api/v1/blocks/` endpoints.
 - Revision comparison: `GET /api/v1/revisions/{lookup}/diff/` with unified text
   diffs and semantic property diffs; `GET /api/v1/namespaces/` exposes the registry.
+- Configurable namespace registry: built-in namespaces can be extended or overridden
+  through `DJANKI_NAMESPACES`; title parsing, case rules and the namespaces API use
+  the configured definitions.
 - Test factories (`tests/factories.py`), query-count regression tests for the hot
   read paths, pytest-cov at 85% in CI.
 - Production hardening: DRF throttling (anon 60/min, user 240/min) and
@@ -54,7 +57,6 @@ in [development](development/index.md).
 
 | Item | Location | Acceptance |
 | --- | --- | --- |
-| Namespace registry as data | `apps/core/namespaces.py` | Namespaces can be added without a code change; UI/API expose names and case rules. |
 | MediaWiki action API adapter | `apps/api/mediawiki/` | `action=query/edit/move` translates to core services; no domain logic in the adapter. |
 | Revision metadata/diff | `apps/core/models/revision.py`, API | Parent/size/sha1/minor/bot plus slot-level diff and revision comparison endpoints. |
 | Content models/slots | `apps/core/constants.py`, services | Additional slot roles and content models can be created without changing `Revision`. |

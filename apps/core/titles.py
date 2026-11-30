@@ -11,22 +11,14 @@ from dataclasses import dataclass
 
 from apps.core.exceptions import InvalidTitle
 from apps.core.namespaces import (
-    FIRST_LETTER_CASE_NAMESPACES,
     MAIN,
-    NAMESPACE_NAMES,
     namespace_name,
+    namespace_registry,
 )
 
 FORBIDDEN_CHARS = set("#<>[]|{}")
 MAX_TITLE_CHARS = 255
 MAX_TITLE_BYTES = 255
-
-# Longest prefix first so "User talk:" wins over "User:".
-_NAMESPACE_PREFIXES = sorted(
-    ((f"{name}:".casefold(), number) for number, name in NAMESPACE_NAMES.items() if name),
-    key=lambda item: len(item[0]),
-    reverse=True,
-)
 
 
 @dataclass(frozen=True)
@@ -44,15 +36,26 @@ class NormalizedTitle:
         return f"{prefix}:{self.display}" if prefix else self.display
 
 
-def _split_namespace(raw: str, default_namespace: int) -> tuple[int, str]:
+def _split_namespace(
+    raw: str, default_namespace: int, registry: dict[int, dict[str, str]]
+) -> tuple[int, str]:
     if raw.startswith(":"):
         return MAIN, raw[1:]
     # Underscores and spaces are interchangeable in namespace prefixes
     # ("User_talk:Foo" == "User talk:Foo"), so match on the folded form.
     folded = raw.casefold().replace("_", " ")
-    for prefix, number in _NAMESPACE_PREFIXES:
+    prefixes = sorted(
+        (
+            (f"{definition['name']}:".casefold(), number)
+            for number, definition in registry.items()
+            if definition["name"]
+        ),
+        key=lambda item: len(item[0]),
+        reverse=True,
+    )
+    for prefix, number in prefixes:
         if folded.startswith(prefix):
-            return number, raw[len(prefix) :]
+            return number, raw[raw.find(":") + 1 :]
     return default_namespace, raw
 
 
@@ -74,7 +77,8 @@ def normalize_title(raw: str, namespace: int | None = None) -> NormalizedTitle:
         raise InvalidTitle("Title must not be empty")
 
     default_namespace = MAIN if namespace is None else namespace
-    namespace_value, title = _split_namespace(raw, default_namespace)
+    registry = namespace_registry()
+    namespace_value, title = _split_namespace(raw, default_namespace, registry)
 
     title = unicodedata.normalize("NFC", title).replace("_", " ")
     title = " ".join(title.split())
@@ -85,7 +89,7 @@ def normalize_title(raw: str, namespace: int | None = None) -> NormalizedTitle:
     if any(ord(char) < 32 for char in title):
         raise InvalidTitle("Title contains a control character")
 
-    if namespace_value in FIRST_LETTER_CASE_NAMESPACES and title:
+    if registry.get(namespace_value, {}).get("case") == "first-letter" and title:
         title = title[0].upper() + title[1:]
 
     key = unicodedata.normalize("NFC", title).casefold()
