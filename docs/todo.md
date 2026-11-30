@@ -30,6 +30,8 @@ tracks the remaining work. Development guides are in [development](development/i
   reclaimed bytes.
 - Category member/history selectors and `/api/v1/categories/{members,bindings}/`
   endpoints.
+- Category page moves and swaps update member properties in revisions and preserve
+  category binding release history atomically.
 - Protection service split into `services/protection.py`; `edit_conflict()` unifies
   conflict payloads; shared `common/utils.actor_name` and `common/admin` read-only
   base classes.
@@ -69,7 +71,6 @@ tracks the remaining work. Development guides are in [development](development/i
 | Item | Location | Acceptance |
 | --- | --- | --- |
 | Namespace registry as data | `apps/core/namespaces.py` | Namespaces can be added without a code change; UI/API expose names and case rules. |
-| Category rename/move handling | `apps/property` | Renaming a category title re-points active bindings (members listing exists; rename handling does not). |
 | Cascading protection | `apps/core/protection.py` | Protect pages transcluded into a protected page; add tests for the cascade. |
 | Unified operation log/special page | `apps/special`, core/user/property | Move/delete/protect/block/upload events queryable by target and time. |
 | i18n | models/API/docs | `gettext_lazy`, message files and a documented language policy. |

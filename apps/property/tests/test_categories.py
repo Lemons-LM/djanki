@@ -2,18 +2,20 @@
 
 import pytest
 
+from apps.core.services.moves import move_page
 from apps.core.services.pages import create_page, delete_page, edit_page
+from apps.core.services.revisions import get_revision_state
 from apps.property.models import CategoryBinding
 from apps.property.services.categories import rebuild_category_bindings
 
 pytestmark = pytest.mark.django_db
 
 
-def properties(categories):
+def properties(categories, title="Main Page"):
     """Return a complete properties object with the given categories."""
     return {
         "schema": 1,
-        "titles": {"primary": "Main Page", "aliases": []},
+        "titles": {"primary": title, "aliases": []},
         "categories": categories,
     }
 
@@ -120,3 +122,88 @@ def test_rebuild_is_idempotent(user):
     report = rebuild_category_bindings(check_only=True)
     assert report.released == 0
     assert report.created == 0
+
+
+def test_moving_category_updates_member_properties_and_history(user):
+    """Moving a category page revises members and preserves binding history."""
+    category_page = create_page(
+        title="Old Category",
+        main_content="",
+        author=user,
+        namespace=14,
+    ).value
+    member = create_page(
+        title="Category Member",
+        main_content="Content",
+        author=user,
+        properties={
+            "schema": 1,
+            "titles": {"primary": "Category Member", "aliases": []},
+            "categories": ["Category:Old Category"],
+        },
+    ).value
+
+    move_page(
+        page_id=category_page.pk,
+        new_title="New Category",
+        author=user,
+        base_revid=category_page.current_revision_id,
+    )
+
+    member.refresh_from_db()
+    properties_content = get_revision_state(member.current_revision)["properties"]
+    assert properties_content.as_json()["categories"] == ["Category:New Category"]
+    old_binding = CategoryBinding.objects.get(
+        page=member,
+        normalized_title="old category",
+        released_at__isnull=False,
+    )
+    assert old_binding.released_revision_id == member.current_revision_id
+    assert CategoryBinding.objects.filter(
+        page=member,
+        normalized_title="new category",
+        released_at__isnull=True,
+    ).exists()
+
+
+def test_swapping_category_pages_swaps_member_properties(user):
+    """A simultaneous category title swap does not route memberships twice."""
+    first_category = create_page(
+        title="First Category",
+        main_content="",
+        author=user,
+        namespace=14,
+    ).value
+    second_category = create_page(
+        title="Second Category",
+        main_content="",
+        author=user,
+        namespace=14,
+    ).value
+    first_member = create_page(
+        title="First Member",
+        main_content="",
+        author=user,
+        properties=properties(["Category:First Category"], title="First Member"),
+    ).value
+    second_member = create_page(
+        title="Second Member",
+        main_content="",
+        author=user,
+        properties=properties(["Category:Second Category"], title="Second Member"),
+    ).value
+
+    move_page(
+        page_id=first_category.pk,
+        new_title="Second Category",
+        author=user,
+        base_revid=first_category.current_revision_id,
+        conflict_policy="swap",
+    )
+
+    first_member.refresh_from_db()
+    second_member.refresh_from_db()
+    first_properties = get_revision_state(first_member.current_revision)["properties"].as_json()
+    second_properties = get_revision_state(second_member.current_revision)["properties"].as_json()
+    assert first_properties["categories"] == ["Category:Second Category"]
+    assert second_properties["categories"] == ["Category:First Category"]

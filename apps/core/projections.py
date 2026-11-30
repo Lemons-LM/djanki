@@ -7,7 +7,9 @@ synchronizer at startup (``AppConfig.ready``) and ``core`` services call the reg
 without knowing who is registered.
 
 A synchronizer must accept keyword arguments ``page``, ``revision`` and ``properties``
-and run inside the caller's transaction.
+and run inside the caller's transaction. Projection apps may also register a category
+title-change handler so category moves can revise references without a core dependency
+on the property app.
 """
 
 from __future__ import annotations
@@ -15,8 +17,10 @@ from __future__ import annotations
 from typing import Callable
 
 ProjectionSync = Callable[..., None]
+CategoryRenameHandler = Callable[..., None]
 
 _REGISTRATIONS: dict[str, ProjectionSync] = {}
+_CATEGORY_RENAME_HANDLERS: dict[str, CategoryRenameHandler] = {}
 
 
 def register_projection_sync(name: str, sync: ProjectionSync) -> None:
@@ -41,3 +45,14 @@ def sync_projections(*, page, revision, properties: dict) -> None:
 def registered_projections() -> tuple[str, ...]:
     """Return the names of registered synchronizers (for diagnostics and tests)."""
     return tuple(_REGISTRATIONS)
+
+
+def register_category_rename_handler(name: str, handler: CategoryRenameHandler) -> None:
+    """Register a handler that updates category references when category pages move."""
+    _CATEGORY_RENAME_HANDLERS[name] = handler
+
+
+def notify_category_titles_changed(*, title_map: dict[str, str], author) -> None:
+    """Notify projection apps of category title changes inside the move transaction."""
+    for handler in _CATEGORY_RENAME_HANDLERS.values():
+        handler(title_map=title_map, author=author)

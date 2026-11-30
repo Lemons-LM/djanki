@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.constants import ContentModel
 from apps.core.exceptions import (
     ContentValidationError,
     EditConflict,
@@ -16,8 +17,11 @@ from apps.core.exceptions import (
     TitleConflict,
 )
 from apps.core.models.page import Page
+from apps.core.models.revision import Revision
 from apps.core.models.title_binding import TitleBinding
+from apps.core.namespaces import CATEGORY
 from apps.core.permissions import require
+from apps.core.projections import notify_category_titles_changed
 from apps.core.services.content import (
     copy_properties,
     get_or_create_content,
@@ -26,7 +30,6 @@ from apps.core.services.pages import create_page, edit_page
 from apps.core.services.results import WriteResult
 from apps.core.services.revisions import create_revision, edit_conflict, get_revision_state
 from apps.core.titles import normalize_title
-from apps.core.constants import ContentModel
 
 
 @dataclass
@@ -34,12 +37,12 @@ class MoveResult:
     """The revisions and optional redirect produced by a move."""
 
     page: Page
-    revision: object
+    revision: Revision
     old_primary: str
     new_primary: str
     redirect_page: Page | None = None
     target_page: Page | None = None
-    target_revision: object | None = None
+    target_revision: Revision | None = None
 
 
 def _find_conflicting_binding(page: Page, key: str):
@@ -132,6 +135,22 @@ def _swap_titles(
     ).value
     moved.refresh_from_db()
     target.refresh_from_db()
+    if moved.namespace == CATEGORY:
+        notify_category_titles_changed(
+            title_map={
+                old_norm.display: new_norm.display,
+                target_primary.display: old_norm.display,
+            },
+            author=author,
+        )
+        moved.refresh_from_db()
+        target.refresh_from_db()
+        moved_revision_obj = moved.current_revision
+        target_revision_obj = target.current_revision
+        if moved_revision_obj is None or target_revision_obj is None:
+            raise ContentValidationError("A category swap lost its current revision")
+        moved_revision = moved_revision_obj
+        target_revision = target_revision_obj
 
     return MoveResult(
         page=moved,
@@ -223,6 +242,16 @@ def move_page(
         revision = revision.value
         page = revision.page
         page.refresh_from_db()
+
+        if page.namespace == CATEGORY and old_norm.display != new_norm.display:
+            notify_category_titles_changed(
+                title_map={old_norm.display: new_norm.display},
+                author=author,
+            )
+            page.refresh_from_db()
+            revision = page.current_revision
+            if revision is None:
+                raise ContentValidationError("A category move lost its current revision")
 
         redirect_page = None
         if create_redirect and new_norm.key != old_norm.key:
