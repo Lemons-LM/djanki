@@ -126,3 +126,27 @@ class IpBlocked(DomainError):
     code = "ip_blocked"
     http_status = 403
     default_message = "Your IP address is blocked"
+
+
+class ParagraphLocked(DomainError):
+    """Another editor holds an active lock on a submitted paragraph."""
+
+    code = "paragraph_locked"
+    http_status = 409
+    default_message = "One or more paragraphs are locked by another editor"
+
+
+class MergeProposalNotFound(DomainError):
+    """The requested merge proposal does not exist."""
+
+    code = "merge_proposal_not_found"
+    http_status = 404
+    default_message = "Merge proposal not found"
+
+
+class InvalidMergeProposalState(DomainError):
+    """The merge proposal is not in a state that allows the operation."""
+
+    code = "invalid_merge_proposal_state"
+    http_status = 409
+    default_message = "The merge proposal is not in a valid state for this operation"

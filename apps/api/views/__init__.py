@@ -11,6 +11,17 @@ from .pages import (
     PageRestoreView,
     PageRevisionsView,
 )
+from .paragraphs import (
+    PageEditParagraphsView,
+    PageMergeProposalApplyView,
+    PageMergeProposalDecideView,
+    PageMergeProposalDetailView,
+    PageMergeProposalListView,
+    PageMergeProposalWithdrawView,
+    PageParagraphLockReleaseView,
+    PageParagraphLockView,
+    PageParagraphsView,
+)
 from .revisions import RevisionDetailView, RevisionDiffView, RevisionSlotsView
 from .titles import TitleBindingsView, TitleResolveView
 from .users import (
@@ -29,9 +40,18 @@ __all__ = [
     "LiftBlockView",
     "NamespacesView",
     "PageDetailView",
+    "PageEditParagraphsView",
     "PageEditView",
     "PageListCreateView",
+    "PageMergeProposalApplyView",
+    "PageMergeProposalDecideView",
+    "PageMergeProposalDetailView",
+    "PageMergeProposalListView",
+    "PageMergeProposalWithdrawView",
     "PageMoveView",
+    "PageParagraphLockReleaseView",
+    "PageParagraphLockView",
+    "PageParagraphsView",
     "PageProtectView",
     "PageRestoreView",
     "PageRevisionsView",

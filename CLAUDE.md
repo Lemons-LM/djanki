@@ -96,6 +96,8 @@ One edit = one complete page snapshot:
 - `Page` — namespace, `current_revision`, `revision_count`, `redirect_target`, deletion/suppression flags. There is no `current_title`, `current_property_revision` or protection JSON.
 - `PageProtection` — current structured level per `(page, action)` with optional expiry.
 - `ProtectionLog` — append-only protection level/expiry changes.
+- `ParagraphLock` — exclusive paragraph editing lock, content-anchored (base revid + paragraph sha1), TTL-capped.
+- `MergeProposal` / `MergeProposalItem` — auto-generated paragraph merge results (pending/applied/rejected/withdrawn) with per-paragraph review decisions.
 - `TitleBinding` — rebuildable projection of `properties.titles` with release history. Rows are never deleted; active means `released_at IS NULL`.
 - `property.CategoryBinding` — the same projection pattern for `properties.categories`.
 - `SiteConfig` — singleton hosting site-level permissions and `anonymous_read`.
@@ -113,6 +115,7 @@ All writes go through `apps/core/services/` inside `transaction.atomic()`; signa
 - `titles.py` — `sync_title_bindings`, `resolve_title`, `rebuild_title_bindings`.
 - `moves.py` — `move_page` (rename, redirect, swap).
 - `parser.py` — the parser boundary: `parse_wikitext()` dispatches to the engine registered by `apps.parser` (ADR 0011).
+- `paragraphs.py` — pure paragraph segmentation + diff3 merge; `locks.py` — paragraph locks; `proposals.py` — paragraph edit submission, review and application (ADR 0013).
 - `apps/property/services/categories.py` — `sync_category_bindings`, registered into the `apps/core/projections.py` registry at startup; `rebuild_category_bindings`.
 
 Edits, moves, deletes, restores and protection changes require `base_revid`; a mismatch raises `EditConflict` and rolls back. Unchanged slots reuse the current `Content` row, so property edits do not duplicate text.

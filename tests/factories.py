@@ -81,10 +81,12 @@ def make_revision(page: Page, *, author=None, main: str | None = None, **kwargs:
     page.refresh_from_db(fields=["current_revision", "revision_count"])
     current = page.current_revision
     owner = author or (current.author if current is not None else None) or _default_author()
+    base_revid = page.current_revision_id
+    assert base_revid is not None, "factory pages always have a current revision"
     return edit_page(
         page_id=page.pk,
         author=owner,
-        base_revid=page.current_revision_id,
+        base_revid=base_revid,
         main=main,
         **kwargs,
     )

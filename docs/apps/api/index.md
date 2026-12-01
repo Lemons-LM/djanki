@@ -41,6 +41,15 @@ See [ADR 0006](../../arch/decisions/0006-drf-api-and-versioning.md).
 | GET | `/api/v1/blocks/ip/?ip=...` | Active blocks covering an IP |
 | GET | `/api/v1/revisions/{lookup}/diff/?against=...` | Slot-level comparison (default: parent) |
 | GET | `/api/v1/namespaces/` | Namespace registry: ids, names, case rules |
+| GET | `/api/v1/pages/{id}/paragraphs/?revid=...` | Paragraph list with per-paragraph locks |
+| POST | `/api/v1/pages/{id}/paragraphs/lock/` | Claim an exclusive paragraph lock |
+| DELETE | `/api/v1/pages/{id}/paragraphs/lock/{index}/` | Release the caller's lock |
+| POST | `/api/v1/pages/{id}/edit-paragraphs/` | Paragraph-level edit: revision or pending proposal |
+| GET | `/api/v1/pages/{id}/merge-proposals/?status=...` | Merge proposals for review |
+| GET | `/api/v1/pages/{id}/merge-proposals/{pid}/` | Proposal detail with per-paragraph state |
+| POST | `/api/v1/pages/{id}/merge-proposals/{pid}/decide/` | Adopt/reject paragraphs |
+| POST | `/api/v1/pages/{id}/merge-proposals/{pid}/apply/` | Land adopted paragraphs as a revision |
+| POST | `/api/v1/pages/{id}/merge-proposals/{pid}/withdraw/` | Withdraw a pending proposal |
 
 Page responses include:
 
@@ -110,6 +119,37 @@ blocks against deleted users return `400 invalid_block`.
 
 `expires_at` applies to every action in the request. Use level `open` to remove a
 protection. Every change appends a protection log row.
+
+## Paragraph editing
+
+See [ADR 0013](../../arch/decisions/0013-paragraph-locks-and-merge-proposals.md).
+
+```json
+{
+  "base_revid": 12,
+  "paragraphs": [{"index": 1, "text": "Rewritten paragraph"},
+                 {"index": 3, "text": "New paragraph", "insert": true},
+                 {"index": 4, "deleted": true}],
+  "comment": "Copy edit",
+  "apply": false
+}
+```
+
+- With a current `base_revid` the response is `{"result": "revision", ...}`.
+- With a stale base the service merges three-way: `apply: true` lands the merged
+  text when no paragraph conflicts (`"auto_merged": true`); otherwise the default is
+  `{"result": "proposal", ...}` — a pending review artifact. Later editors list
+  proposals, decide `adopted`/`rejected` per item, then `apply` lands the adopted
+  paragraphs as a new revision (response reports `overridden_indices` and
+  `skipped_indices`).
+- Paragraph locks: claim with `POST .../paragraphs/lock/`
+  (`{"paragraph_index": 1, "base_revid": 12, "ttl_seconds": 900}`), release with
+  `DELETE .../paragraphs/lock/1/`. A submitted change to a foreign-locked paragraph
+  returns `409 paragraph_locked`; lock anchors void automatically when the paragraph
+  text changes.
+
+Domain errors: 409 `paragraph_locked`, 404 `merge_proposal_not_found`, 409
+`invalid_merge_proposal_state`.
 
 ## MediaWiki compatibility
 

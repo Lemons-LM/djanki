@@ -26,6 +26,15 @@ See [API app](../apps/api/index.md) for request/response details.
 | POST | `/api/v1/blocks/lift` |
 | GET | `/api/v1/blocks/ip/?ip=...` |
 | GET | `/api/v1/revisions/{revid-or-slug}/diff/?against=...` |
+| GET | `/api/v1/pages/{id}/paragraphs/?revid=...` |
+| POST | `/api/v1/pages/{id}/paragraphs/lock/` |
+| DELETE | `/api/v1/pages/{id}/paragraphs/lock/{index}/` |
+| POST | `/api/v1/pages/{id}/edit-paragraphs/` |
+| GET | `/api/v1/pages/{id}/merge-proposals/?status=...` |
+| GET | `/api/v1/pages/{id}/merge-proposals/{pid}/` |
+| POST | `/api/v1/pages/{id}/merge-proposals/{pid}/decide/` |
+| POST | `/api/v1/pages/{id}/merge-proposals/{pid}/apply/` |
+| POST | `/api/v1/pages/{id}/merge-proposals/{pid}/withdraw/` |
 | GET | `/api/v1/namespaces/` |
 | GET | `/api/schema/`, `/api/docs/` |
 

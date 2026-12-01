@@ -16,6 +16,9 @@ and [ADR index](../../arch/decisions/index.md).
 | `ProtectionLog` | Append-only protection level change history |
 | `TitleBinding` | Rebuildable title projection with release history |
 | `SiteConfig` | Singleton for site name, anonymous read, site-level permissions |
+| `ParagraphLock` | Exclusive paragraph editing lock anchored to paragraph content |
+| `MergeProposal` | Auto-generated paragraph merge result pending editorial review |
+| `MergeProposalItem` | One paragraph change inside a proposal, with its review decision |
 
 A revision always has exactly two slots. Unchanged slots reuse the previous `Content`
 row, so a property edit does not duplicate text and a text edit does not duplicate the
@@ -31,6 +34,9 @@ properties JSON.
 | `services/protection.py` | `protect_page` (re-exported from `services.pages` for compatibility) |
 | `services/titles.py` | `sync_title_bindings`, `resolve_title`, `rebuild_title_bindings` |
 | `services/moves.py` | `move_page` (rename, redirect, swap) |
+| `services/paragraphs.py` | `split_paragraph_segments`, `join_segments`, `apply_paragraph_ops`, `three_way_merge`, `hunks_from_ops` |
+| `services/locks.py` | `claim_paragraph_lock`, `release_paragraph_lock`, `active_paragraph_locks`, `locked_paragraph_conflicts` |
+| `services/proposals.py` | `submit_paragraph_edit`, `decide_merge_proposal`, `apply_merge_proposal`, `withdraw_merge_proposal` |
 | `services/parser.py` | `parse_wikitext`, `WikitextParser` protocol — the parser boundary |
 | `projections.py` | `register_projection_sync`, `sync_projections` — projection registry |
 
@@ -78,6 +84,31 @@ data (`permissions.LEVEL_REQUIREMENTS`), not an inline branch.
 - `Revision.slug` — `p{page_id}-r{page_rev_number}` for readable permalinks.
 - `Revision.parse_slug()` parses the slug; lookups verify both fields.
 
+## Paragraph editing, locks and merge proposals
+
+Paragraph-level editing complements the full-page channel (see
+[ADR 0013](../arch/decisions/0013-paragraph-locks-and-merge-proposals.md)):
+
+- `services/paragraphs.py` is pure text machinery: lossless paragraph segmentation
+  (blank-line runs and heading lines split blocks), rebuild-from-ops, and a
+  paragraph-level diff3 (`three_way_merge`) that accepts the submitter's declared
+  hunks directly (`hunks_from_ops`) so independent adjacent changes never coalesce.
+- `services/locks.py` manages `ParagraphLock` rows: content-anchored (base revid +
+  paragraph SHA-1), TTL-capped, lazily voided when expired or when the paragraph text
+  changes. `submit_paragraph_edit` and `apply_merge_proposal` reject modify/delete
+  targets covered by someone else's live lock; insertions are never blocked.
+- `services/proposals.py` submits paragraph edits: a current base lands a revision
+  immediately, a stale base merges three-way into the current text and — by default —
+  stores the per-paragraph result as a pending `MergeProposal` for later editors to
+  adopt/reject per paragraph. `apply=True` with zero conflicts auto-merges instead.
+  Application re-anchors adopted paragraphs onto the current text by content,
+  reporting overrides (rewritten in place) and skips (paragraph deleted).
+- Paragraph operations apply to textual `main` slots only; the full-page
+  `edit_page` channel is not subject to paragraph locks.
+
+New domain errors: `paragraph_locked` (409), `merge_proposal_not_found` (404),
+`invalid_merge_proposal_state` (409).
+
 ## Management commands
 
 - `rebuild_title_bindings [--check]` — rebuild the title projection from current
@@ -94,4 +125,6 @@ uv run pytest apps/core/tests -q
 
 Tests cover slot invariants, content deduplication, stale `base_revid` rollback,
 titles/aliases and release history, moves/redirects/swaps, delete/restore, structured
-protection and expiry, blocked editors, and rebuild idempotency.
+protection and expiry, blocked editors, and rebuild idempotency. Paragraph machinery
+is covered by `test_paragraph_merge.py` (segmentation + diff3), `test_paragraph_locks.py`
+(lock lifecycle) and `test_merge_edits.py` (submission, review, application).
