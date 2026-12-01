@@ -26,7 +26,9 @@ def test_upload_stores_content_and_versions_existing_titles(user, tmp_path):
         first_key = first.storage_key
 
         updated = upload_file(
-            uploaded_file=SimpleUploadedFile("photo.png", b"second bytes", content_type="image/png"),
+            uploaded_file=SimpleUploadedFile(
+                "photo.png", b"second bytes", content_type="image/png"
+            ),
             title="Photo.png",
             author=user,
             base_revision=first_revision_id,

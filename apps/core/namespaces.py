@@ -62,9 +62,7 @@ def namespace_registry() -> dict[int, dict[str, str]]:
         namespace: {
             "name": name,
             "case": (
-                "first-letter"
-                if namespace in FIRST_LETTER_CASE_NAMESPACES
-                else "case-sensitive"
+                "first-letter" if namespace in FIRST_LETTER_CASE_NAMESPACES else "case-sensitive"
             ),
         }
         for namespace, name in NAMESPACE_NAMES.items()
@@ -91,8 +89,7 @@ def namespace_registry() -> dict[int, dict[str, str]]:
             or name != name.strip()
         ):
             raise ImproperlyConfigured(
-                f"DJANKI_NAMESPACES[{namespace}].name must be a non-empty, "
-                "trimmed string"
+                f"DJANKI_NAMESPACES[{namespace}].name must be a non-empty, " "trimmed string"
             )
         if ":" in name or any(ord(char) < 32 for char in name):
             raise ImproperlyConfigured(
@@ -100,8 +97,7 @@ def namespace_registry() -> dict[int, dict[str, str]]:
             )
         if not isinstance(case, str) or case not in {"first-letter", "case-sensitive"}:
             raise ImproperlyConfigured(
-                f"DJANKI_NAMESPACES[{namespace}].case must be 'first-letter' "
-                "or 'case-sensitive'"
+                f"DJANKI_NAMESPACES[{namespace}].case must be 'first-letter' " "or 'case-sensitive'"
             )
         if namespace == MAIN and name:
             raise ImproperlyConfigured("The main namespace name must be empty")

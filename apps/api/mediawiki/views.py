@@ -12,11 +12,8 @@ from apps.core.services.pages import edit_page
 from apps.core.services.revisions import get_revision_state
 from apps.core.services.titles import resolve_title
 
-
 NAMESPACE_IDS_BY_NAME = {
-    name.casefold(): namespace_id
-    for namespace_id, name in NAMESPACE_NAMES.items()
-    if name
+    name.casefold(): namespace_id for namespace_id, name in NAMESPACE_NAMES.items() if name
 }
 
 
@@ -122,8 +119,8 @@ class MediaWikiActionView(APIView):
 
     def _move(self, request, values: dict) -> Response:
         """Move a page using the core move service."""
-        source_title, namespace = _split_title(values["from"], values["namespace"])
-        destination_title, destination_namespace = _split_title(values["to"], namespace)
+        source_title, namespace = _split_title(values["from_title"], values["namespace"])
+        destination_title, destination_namespace = _split_title(values["to_title"], namespace)
         if destination_namespace != namespace:
             raise serializers.ValidationError("Namespace moves are not supported.")
         resolution = resolve_title(source_title, namespace)

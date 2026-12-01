@@ -52,7 +52,9 @@ def get_or_create_content(content_model: str, value) -> tuple[Content, bool]:
         ContentHashCollision: If an existing row with the same hash has different data.
     """
     if not isinstance(content_model, str) or not content_model.strip() or len(content_model) > 32:
-        raise ContentValidationError("content_model must be a non-empty identifier of 32 characters")
+        raise ContentValidationError(
+            "content_model must be a non-empty identifier of 32 characters"
+        )
     serialized = canonicalize(value, content_model)
     digest = content_sha1(serialized)
     size = len(serialized.encode("utf-8"))

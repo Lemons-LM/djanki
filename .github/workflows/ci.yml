@@ -35,6 +35,8 @@ jobs:
         run: uv run python manage.py makemigrations --check --dry-run
       - name: Type check
         run: uv run mypy apps config
+      - name: Compile message catalogs
+        run: uv run python manage.py compilemessages
       - name: Tests
         run: uv run pytest -q --cov=apps --cov=common --cov-report=term-missing --cov-fail-under=85
 
@@ -73,5 +75,7 @@ jobs:
         run: uv sync --extra dev --frozen
       - name: Django checks
         run: uv run python manage.py check
+      - name: Compile message catalogs
+        run: uv run python manage.py compilemessages
       - name: Tests
         run: uv run pytest -q --ds=config.settings.test

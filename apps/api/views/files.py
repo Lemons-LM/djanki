@@ -27,7 +27,9 @@ class FileUploadView(APIView):
 
     serializer_class = FileUploadSerializer
 
-    @extend_schema(operation_id="api_file_upload", request=FileUploadSerializer, responses=FileSerializer)
+    @extend_schema(
+        operation_id="api_file_upload", request=FileUploadSerializer, responses=FileSerializer
+    )
     def post(self, request):
         """Store an uploaded file and return its current metadata."""
         serializer = FileUploadSerializer(data=request.data)
@@ -67,7 +69,9 @@ class FileRevisionHistoryView(APIView):
         """Return paginated file revision metadata."""
         file_record = file_for_read(file_id=file_id, user=request.user)
         paginator = PageNumberPagination()
-        revisions = paginator.paginate_queryset(file_revision_history(file_record), request, view=self)
+        revisions = paginator.paginate_queryset(
+            file_revision_history(file_record), request, view=self
+        )
         return paginator.get_paginated_response(FileRevisionSerializer(revisions, many=True).data)
 
 

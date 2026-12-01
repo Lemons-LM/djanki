@@ -51,9 +51,7 @@ def revoke_bot_credential(*, credential_id, actor) -> BotCredential:
     require(actor, "change_user_rights")
     with transaction.atomic():
         try:
-            credential = BotCredential.objects.select_for_update().get(
-                credential_id=credential_id
-            )
+            credential = BotCredential.objects.select_for_update().get(credential_id=credential_id)
         except BotCredential.DoesNotExist as exc:
             raise BotCredentialNotFound(details={"credential_id": str(credential_id)}) from exc
         if credential.revoked_at is None:

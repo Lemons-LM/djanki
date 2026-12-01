@@ -65,9 +65,7 @@ class BotPasswordAuthentication(BaseAuthentication):
             raise AuthenticationFailed("Invalid bot credentials")
 
         credential = (
-            BotCredential.objects.select_related("user")
-            .filter(credential_id=parsed_id)
-            .first()
+            BotCredential.objects.select_related("user").filter(credential_id=parsed_id).first()
         )
         password_hash = credential.password_hash if credential else _DUMMY_PASSWORD_HASH
         secret_matches = check_password(secret, password_hash)

@@ -1,5 +1,7 @@
 """Input validation for the supported MediaWiki action API subset."""
 
+from collections.abc import Mapping
+
 from rest_framework import serializers
 
 
@@ -15,22 +17,37 @@ class MediaWikiActionSerializer(serializers.Serializer):
     comment = serializers.CharField(required=False, allow_blank=True, default="")
     minor = serializers.BooleanField(required=False, default=False)
     bot = serializers.BooleanField(required=False, default=False)
-    from_title = serializers.CharField(source="from", required=False)
-    to_title = serializers.CharField(source="to", required=False)
+    from_title = serializers.CharField(required=False)
+    to_title = serializers.CharField(required=False)
     noredirect = serializers.BooleanField(required=False, default=False)
+
+    def to_internal_value(self, data):
+        """Map the MediaWiki ``from``/``to`` request keys onto their field names.
+
+        ``from`` and ``to`` are Python keywords, so they cannot be field names, and
+        ``Field.get_value`` reads only ``field_name`` from input — ``source`` remaps
+        serialization output, not deserialization input.
+        """
+        if isinstance(data, Mapping) and ("from" in data or "to" in data):
+            # Index (not dict()) so QueryDict inputs keep their single-value form.
+            remapped = {key: data[key] for key in data}
+            if "from" in remapped:
+                remapped.setdefault("from_title", remapped.pop("from"))
+            if "to" in remapped:
+                remapped.setdefault("to_title", remapped.pop("to"))
+            data = remapped
+        return super().to_internal_value(data)
 
     def validate(self, attrs):
         """Require the parameters appropriate to the selected action."""
         allowed_parameters = {*self.fields, "from", "to"}
         unsupported = set(self.initial_data) - allowed_parameters
         if unsupported:
-            raise serializers.ValidationError(
-                {"unsupported_parameters": sorted(unsupported)}
-            )
+            raise serializers.ValidationError({"unsupported_parameters": sorted(unsupported)})
         required_fields = {
             "query": ("title",),
             "edit": ("title", "text", "baserevid"),
-            "move": ("from", "to", "baserevid"),
+            "move": ("from_title", "to_title", "baserevid"),
         }[attrs["action"]]
         missing = [field for field in required_fields if field not in attrs]
         if missing:

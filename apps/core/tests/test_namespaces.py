@@ -6,6 +6,7 @@ from django.test import override_settings
 from apps.core.exceptions import InvalidTitle
 from apps.core.namespaces import (
     CATEGORY,
+    USER,
     USER_TALK,
     is_known_namespace,
     namespaces_info,
@@ -77,6 +78,8 @@ def test_title_utf8_byte_limit():
     assert len(normalize_title(title_at_limit).key.encode("utf-8")) == 255
     with pytest.raises(InvalidTitle, match="UTF-8 bytes"):
         normalize_title("é" * 128)
+
+
 @override_settings(
     DJANKI_NAMESPACES={
         100: {"name": "Module", "case": "first-letter"},

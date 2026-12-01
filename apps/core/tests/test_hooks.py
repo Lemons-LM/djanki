@@ -21,7 +21,6 @@ def test_hooks_run_in_registration_order_and_replace_by_name():
         unregister_hook("page.created", "second")
 
 
-
 def test_hook_registry_rejects_undocumented_names():
     """Unknown hook points fail explicitly instead of becoming silent no-ops."""
     with pytest.raises(ValueError, match="Unknown hook"):

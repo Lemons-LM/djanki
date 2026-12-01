@@ -87,13 +87,12 @@ def test_template_bindings_follow_source_revisions_and_rebuild(user):
     assert rebuild_template_bindings(check_only=True) == 0
 
 
-def test_cascading_protection_applies_through_nested_templates_and_lifts_on_edit(
-    user, plain_user
-):
+def test_cascading_protection_applies_through_nested_templates_and_lifts_on_edit(user, plain_user):
     """Cascade enforcement traverses nested template references and updates on edit."""
-    protected = create_page(
-        title="Protected source",
-        main_content="{{Cascade middle}}",
+    leaf = create_page(
+        title="Cascade leaf",
+        namespace=10,
+        main_content="Leaf",
         author=user,
     ).value
     create_page(
@@ -102,10 +101,9 @@ def test_cascading_protection_applies_through_nested_templates_and_lifts_on_edit
         main_content="{{Cascade leaf}}",
         author=user,
     )
-    leaf = create_page(
-        title="Cascade leaf",
-        namespace=10,
-        main_content="Leaf",
+    protected = create_page(
+        title="Protected source",
+        main_content="{{Cascade middle}}",
         author=user,
     ).value
     permission = Permission.objects.get(content_type__app_label="core", codename="edit_page")
@@ -120,10 +118,12 @@ def test_cascading_protection_applies_through_nested_templates_and_lifts_on_edit
     )
     assert not can(plain_user, "edit", leaf)
 
+    base_revid = protected.current_revision_id
+    assert base_revid is not None
     edit_page(
         page_id=protected.pk,
         author=user,
-        base_revid=protected.current_revision_id,
+        base_revid=base_revid,
         main="No transclusions",
     )
     assert can(plain_user, "edit", leaf)
@@ -131,12 +131,14 @@ def test_cascading_protection_applies_through_nested_templates_and_lifts_on_edit
 
 def test_expired_cascading_protection_does_not_apply(user, plain_user):
     """An expired cascading protection is ignored by inherited permission checks."""
-    protected = create_page(title="Expiring source", main_content="{{Expiring template}}", author=user).value
     template = create_page(
         title="Expiring template",
         namespace=10,
         main_content="Template",
         author=user,
+    ).value
+    protected = create_page(
+        title="Expiring source", main_content="{{Expiring template}}", author=user
     ).value
     permission = Permission.objects.get(content_type__app_label="core", codename="edit_page")
     plain_user.user_permissions.add(permission)

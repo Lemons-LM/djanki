@@ -4,7 +4,6 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 from rest_framework.pagination import PageNumberPagination
-from rest_framework.response import Response
 from rest_framework.views import APIView
 from django.utils.translation import gettext_lazy as _
 
@@ -65,7 +64,7 @@ class OperationHistoryView(APIView):
     def get(self, request):
         """Return visible operation history."""
         if not can(request.user, "read"):
-            raise PermissionDenied(_("You may not read operation history"))
+            raise PermissionDenied(str(_("You may not read operation history")))
         filters = OperationFilterSerializer(data=request.query_params)
         filters.is_valid(raise_exception=True)
         data = filters.validated_data

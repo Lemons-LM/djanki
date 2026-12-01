@@ -183,7 +183,7 @@ def test_mediawiki_adapter_rejects_unimplemented_query_properties(api_client):
     )
 
     assert response.status_code == 400
-    assert "unsupported_parameters" in response.data
+    assert "unsupported_parameters" in response.data["error"]["details"]
 
 
 def test_rest_api_accepts_additional_revision_slots(api_client):

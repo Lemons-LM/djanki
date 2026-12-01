@@ -80,14 +80,18 @@ def test_additional_slot_roles_and_models_survive_complete_revisions(user):
         },
     ).value
 
-    first_state = get_revision_state(page.current_revision)
+    initial_revision = page.current_revision
+    assert initial_revision is not None
+    first_state = get_revision_state(initial_revision)
     assert first_state["footer"].text == "Footer text"
     assert first_state["metadata"].as_json() == {"version": 1}
 
+    base_revid = page.current_revision_id
+    assert base_revid is not None
     revision = edit_page(
         page_id=page.pk,
         author=user,
-        base_revid=page.current_revision_id,
+        base_revid=base_revid,
         main="Updated main",
         additional_slots={"footer": ("custom-text", "Updated footer")},
     ).value

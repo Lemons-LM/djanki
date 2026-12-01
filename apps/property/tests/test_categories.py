@@ -143,15 +143,19 @@ def test_moving_category_updates_member_properties_and_history(user):
         },
     ).value
 
+    category_base_revid = category_page.current_revision_id
+    assert category_base_revid is not None
     move_page(
         page_id=category_page.pk,
         new_title="New Category",
         author=user,
-        base_revid=category_page.current_revision_id,
+        base_revid=category_base_revid,
     )
 
     member.refresh_from_db()
-    properties_content = get_revision_state(member.current_revision)["properties"]
+    member_revision = member.current_revision
+    assert member_revision is not None
+    properties_content = get_revision_state(member_revision)["properties"]
     assert properties_content.as_json()["categories"] == ["Category:New Category"]
     old_binding = CategoryBinding.objects.get(
         page=member,
@@ -174,12 +178,12 @@ def test_swapping_category_pages_swaps_member_properties(user):
         author=user,
         namespace=14,
     ).value
-    second_category = create_page(
+    create_page(
         title="Second Category",
         main_content="",
         author=user,
         namespace=14,
-    ).value
+    )
     first_member = create_page(
         title="First Member",
         main_content="",
@@ -193,17 +197,23 @@ def test_swapping_category_pages_swaps_member_properties(user):
         properties=properties(["Category:Second Category"], title="Second Member"),
     ).value
 
+    swap_base_revid = first_category.current_revision_id
+    assert swap_base_revid is not None
     move_page(
         page_id=first_category.pk,
         new_title="Second Category",
         author=user,
-        base_revid=first_category.current_revision_id,
+        base_revid=swap_base_revid,
         conflict_policy="swap",
     )
 
     first_member.refresh_from_db()
     second_member.refresh_from_db()
-    first_properties = get_revision_state(first_member.current_revision)["properties"].as_json()
-    second_properties = get_revision_state(second_member.current_revision)["properties"].as_json()
+    first_revision = first_member.current_revision
+    second_revision = second_member.current_revision
+    assert first_revision is not None
+    assert second_revision is not None
+    first_properties = get_revision_state(first_revision)["properties"].as_json()
+    second_properties = get_revision_state(second_revision)["properties"].as_json()
     assert first_properties["categories"] == ["Category:Second Category"]
     assert second_properties["categories"] == ["Category:First Category"]

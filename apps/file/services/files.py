@@ -86,10 +86,7 @@ def upload_file(
                 )
                 revision_number = 1
             else:
-                if (
-                    base_revision is None
-                    or file_record.current_revision_id != base_revision
-                ):
+                if base_revision is None or file_record.current_revision_id != base_revision:
                     raise FileConflict(
                         details={
                             "base_revision": base_revision,
@@ -166,11 +163,15 @@ def move_file(*, file_id: int, new_title: str, author) -> WriteResult[File]:
                 file_record = File.objects.select_for_update().get(pk=file_id, is_deleted=False)
             except File.DoesNotExist as exc:
                 raise FileNotFound(details={"file_id": file_id}) from exc
-            if File.objects.filter(
-                namespace=FILE_NAMESPACE,
-                title=normalized.display,
-                is_deleted=False,
-            ).exclude(pk=file_record.pk).exists():
+            if (
+                File.objects.filter(
+                    namespace=FILE_NAMESPACE,
+                    title=normalized.display,
+                    is_deleted=False,
+                )
+                .exclude(pk=file_record.pk)
+                .exists()
+            ):
                 raise FileConflict(details={"title": normalized.full_title})
             old_title = file_record.title
             file_record.title = normalized.display

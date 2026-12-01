@@ -9,7 +9,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("core", "0003_remove_page_protection_pageprotection_protectionlog"),
+        ("core", "0004_pageprotection_cascade"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

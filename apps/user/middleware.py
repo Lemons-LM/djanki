@@ -28,8 +28,7 @@ class BlockedIpMiddleware:
         ip = request.META.get("REMOTE_ADDR")
         if ip:
             user = getattr(request, "user", None)
-            authenticated = user is not None and getattr(user, "is_authenticated", False)
-            if authenticated:
+            if user is not None and getattr(user, "is_authenticated", False):
                 user.record_last_used_ip(ip)
 
             safe_method = request.method in {"GET", "HEAD", "OPTIONS", "TRACE"}
@@ -37,9 +36,7 @@ class BlockedIpMiddleware:
             if not safe_method or not has_credentials:
                 blocks = Block.active_blocks_for_ip(ip)
                 soft_blocked = not safe_method and any(block.soft for block in blocks)
-                hard_blocked = not has_credentials and any(
-                    not block.soft for block in blocks
-                )
+                hard_blocked = not has_credentials and any(not block.soft for block in blocks)
                 if soft_blocked or hard_blocked:
                     error = IpBlocked(details={"ip": ip})
                     return JsonResponse({"error": error.as_dict()}, status=error.http_status)

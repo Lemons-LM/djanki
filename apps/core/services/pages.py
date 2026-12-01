@@ -284,9 +284,7 @@ def _release_active_projections(page: Page, revision) -> None:
     )
 
 
-def delete_page(
-    *, page_id: int, author, base_revid: int, reason: str = ""
-) -> WriteResult[None]:
+def delete_page(*, page_id: int, author, base_revid: int, reason: str = "") -> WriteResult[None]:
     """Soft-delete a page and release its titles."""
     if base_revid is None:
         raise ContentValidationError("base_revid is required")
@@ -315,9 +313,7 @@ def delete_page(
     return WriteResult(None)
 
 
-def restore_page(
-    *, page_id: int, author, base_revid: int, reason: str = ""
-) -> WriteResult[Page]:
+def restore_page(*, page_id: int, author, base_revid: int, reason: str = "") -> WriteResult[Page]:
     """Restore a soft-deleted page and rebuild its projections."""
     if base_revid is None:
         raise ContentValidationError("base_revid is required")
@@ -358,9 +354,7 @@ def restore_page(
         return WriteResult(page)
 
 
-def suppress_revision(
-    *, revision_id: int, author, suppressed: bool = True
-) -> WriteResult[None]:
+def suppress_revision(*, revision_id: int, author, suppressed: bool = True) -> WriteResult[None]:
     """Set or clear the suppression flag on a revision."""
     from apps.core.models.revision import Revision
 

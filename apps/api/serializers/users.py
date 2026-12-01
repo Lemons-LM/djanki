@@ -11,7 +11,9 @@ class BlockSerializer(serializers.ModelSerializer):
     target_username = serializers.CharField(source="target.username", read_only=True)
     target_label = serializers.CharField(read_only=True)
     is_active = serializers.BooleanField(read_only=True)
-    autoblock_source = serializers.PrimaryKeyRelatedField(read_only=True)
+    autoblock_source: serializers.PrimaryKeyRelatedField = serializers.PrimaryKeyRelatedField(
+        read_only=True
+    )
 
     class Meta:
         model = Block

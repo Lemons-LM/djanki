@@ -257,8 +257,7 @@ def move_page(
             base_revid=base_revid,
             properties=new_properties,
             comment=reason or f"Moved page to {new_norm.display}",
-        )
-        revision = revision.value
+        ).value
         page = revision.page
         page.refresh_from_db()
 
@@ -268,9 +267,10 @@ def move_page(
                 author=author,
             )
             page.refresh_from_db()
-            revision = page.current_revision
-            if revision is None:
+            refreshed_revision = page.current_revision
+            if refreshed_revision is None:
                 raise ContentValidationError("A category move lost its current revision")
+            revision = refreshed_revision
 
         redirect_page = None
         if create_redirect and new_norm.key != old_norm.key:

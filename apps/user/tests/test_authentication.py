@@ -58,10 +58,9 @@ def test_bot_password_rejects_invalid_secret(user, plain_user):
         )
 
 
-def test_oauth2_introspection_maps_only_active_existing_users(
-    user, monkeypatch
-):
+def test_oauth2_introspection_maps_only_active_existing_users(user, monkeypatch):
     """OAuth bearer tokens require an active introspection response and local user."""
+
     class FakeResponse:
         """Minimal context-managed OAuth provider response."""
 

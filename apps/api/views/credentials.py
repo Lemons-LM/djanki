@@ -52,7 +52,7 @@ class BotCredentialRevokeView(APIView):
 
     def delete(self, request, credential_id):
         """Disable a credential without revealing or changing its stored hash."""
-        credential = revoke_bot_credential(
+        revoke_bot_credential(
             credential_id=credential_id,
             actor=request.user,
         )

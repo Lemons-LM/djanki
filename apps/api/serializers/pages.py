@@ -122,9 +122,7 @@ class EditPageSerializer(serializers.Serializer):
     def validate(self, attrs):
         """Require at least one changed slot."""
         if not any(key in attrs for key in ("main", "properties", "additional_slots")):
-            raise serializers.ValidationError(
-                "Provide main, properties, or additional_slots"
-            )
+            raise serializers.ValidationError("Provide main, properties, or additional_slots")
         return attrs
 
 

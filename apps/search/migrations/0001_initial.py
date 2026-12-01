@@ -27,7 +27,10 @@ class Migration(migrations.Migration):
                 ("title", models.CharField(db_index=True, max_length=255)),
                 ("searchable_text", models.TextField()),
                 ("snippet_text", models.TextField(blank=True, default="")),
-                ("updated_at", models.DateTimeField(db_index=True, default=django.utils.timezone.now)),
+                (
+                    "updated_at",
+                    models.DateTimeField(db_index=True, default=django.utils.timezone.now),
+                ),
                 (
                     "page",
                     models.OneToOneField(

@@ -11,9 +11,7 @@ class OperationLog(models.Model):
 
     event = models.CharField(_("Event"), max_length=32, db_index=True)
     target_type = models.CharField(_("Target type"), max_length=32, db_index=True)
-    target_id = models.PositiveBigIntegerField(
-        _("Target ID"), null=True, blank=True, db_index=True
-    )
+    target_id = models.PositiveBigIntegerField(_("Target ID"), null=True, blank=True, db_index=True)
     target_title = models.CharField(
         _("Target title"), max_length=255, blank=True, default="", db_index=True
     )

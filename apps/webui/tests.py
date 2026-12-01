@@ -39,12 +39,14 @@ def test_alias_and_redirect_titles_permanently_redirect(user):
             "titles": {"primary": "Browser Main", "aliases": ["Browser Alias"]},
         },
     ).value
-    moved = move_page(
+    base_revid = page.current_revision_id
+    assert base_revid is not None
+    move_page(
         page_id=page.pk,
         new_title="Browser Target",
         author=user,
-        base_revid=page.current_revision_id,
-    ).value
+        base_revid=base_revid,
+    )
     client = Client()
     client.force_login(user)
 
@@ -75,7 +77,9 @@ def test_edit_view_creates_revision_and_redirects_to_page(user):
     page.refresh_from_db()
     assert response.status_code == 302
     assert response["Location"] == "/wiki/Editable%20Page"
-    assert get_revision_state(page.current_revision)[SlotRole.MAIN].text == "After"
+    current_revision = page.current_revision
+    assert current_revision is not None
+    assert get_revision_state(current_revision)[SlotRole.MAIN].text == "After"
     page_response = client.get("/wiki/Editable_Page")
     assert page_response.status_code == 200
     assert b'href="/wiki/Editable%20Page/edit"' in page_response.content
@@ -85,6 +89,7 @@ def test_edit_view_rejects_stale_revision_without_overwriting(user):
     """Stale browser submissions preserve the submitted draft and do not write."""
     page = create_page(title="Conflict Page", main_content="Original", author=user).value
     stale_revid = page.current_revision_id
+    assert stale_revid is not None
     edit_page(
         page_id=page.pk,
         author=user,
@@ -102,7 +107,9 @@ def test_edit_view_rejects_stale_revision_without_overwriting(user):
     page.refresh_from_db()
     assert response.status_code == 409
     assert b"My draft" in response.content
-    assert get_revision_state(page.current_revision)[SlotRole.MAIN].text == "Newer saved text"
+    current_revision = page.current_revision
+    assert current_revision is not None
+    assert get_revision_state(current_revision)[SlotRole.MAIN].text == "Newer saved text"
 
 
 def test_edit_view_forbids_user_without_edit_permission(plain_user, user):

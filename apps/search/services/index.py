@@ -60,8 +60,7 @@ def search_documents(*, query: str, user: object) -> QuerySet[SearchDocument]:
         .filter(page__is_deleted=False, page__is_suppressed=False)
         .filter(page__current_revision__suppressed=False)
         .filter(
-            Q(title__icontains=normalized_query)
-            | Q(searchable_text__icontains=normalized_query)
+            Q(title__icontains=normalized_query) | Q(searchable_text__icontains=normalized_query)
         )
         .order_by("-updated_at", "page_id")
     )
@@ -72,7 +71,11 @@ def search_snippet(document: SearchDocument, query: str, *, radius: int = 70) ->
     text = document.snippet_text or document.title
     match_at = text.casefold().find(query.casefold())
     if match_at < 0:
-        text = document.title if query.casefold() in document.title.casefold() else document.searchable_text
+        text = (
+            document.title
+            if query.casefold() in document.title.casefold()
+            else document.searchable_text
+        )
         match_at = text.casefold().find(query.casefold())
     if match_at < 0:
         return text[: radius * 2]
@@ -103,9 +106,7 @@ def rebuild_search_index(*, check_only: bool = False) -> int:
             properties = state[SlotRole.PROPERTIES].as_json()
             main_text = state[SlotRole.MAIN].text
             title = _primary_title(properties)
-            searchable_text = (
-                f"{title}\n{main_text}\n{json.dumps(properties, ensure_ascii=False, sort_keys=True)}"
-            )
+            searchable_text = f"{title}\n{main_text}\n{json.dumps(properties, ensure_ascii=False, sort_keys=True)}"
             expected.add((page.pk, revision.pk, title, searchable_text, main_text))
         actual = set(
             SearchDocument.objects.values_list(

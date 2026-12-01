@@ -1,7 +1,6 @@
 """Chronological API view for recent page revisions."""
 
 from rest_framework.pagination import PageNumberPagination
-from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.api.serializers import RevisionBriefSerializer
@@ -28,6 +27,4 @@ class RecentChangesView(APIView):
         )
         paginator = PageNumberPagination()
         revisions = paginator.paginate_queryset(queryset, request, view=self)
-        return paginator.get_paginated_response(
-            RevisionBriefSerializer(revisions, many=True).data
-        )
+        return paginator.get_paginated_response(RevisionBriefSerializer(revisions, many=True).data)
