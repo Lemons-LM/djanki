@@ -1,8 +1,11 @@
-"""Minimal namespace registry for the first model version.
+"""Built-in namespace definitions and the configurable namespace registry."""
 
-The registry is deliberately a Python mapping rather than a database table. A later
-migration can promote it to a ``Namespace`` model without changing title keys.
-"""
+from __future__ import annotations
+
+from collections.abc import Mapping
+
+from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 
 MAIN = 0
 TALK = 1
@@ -40,43 +43,112 @@ NAMESPACE_NAMES = {
     CATEGORY_TALK: "Category talk",
 }
 
-# Namespaces whose first letter is case-insensitive for lookup purposes.
+# Namespaces whose first letter is case-insensitive by default.
 FIRST_LETTER_CASE_NAMESPACES = {MAIN, PROJECT, TEMPLATE, HELP, CATEGORY}
+
+
+def namespace_registry() -> dict[int, dict[str, str]]:
+    """Return built-in namespace definitions merged with settings overrides.
+
+    ``DJANKI_NAMESPACES`` maps namespace IDs to ``{"name": ..., "case": ...}``
+    entries. It can add namespaces or override built-in definitions without changing
+    application code.
+
+    Raises:
+        ImproperlyConfigured: If a configured namespace entry is malformed or
+            conflicts with another namespace name.
+    """
+    registry = {
+        namespace: {
+            "name": name,
+            "case": (
+                "first-letter"
+                if namespace in FIRST_LETTER_CASE_NAMESPACES
+                else "case-sensitive"
+            ),
+        }
+        for namespace, name in NAMESPACE_NAMES.items()
+    }
+    configured = getattr(settings, "DJANKI_NAMESPACES", {})
+    if not isinstance(configured, Mapping):
+        raise ImproperlyConfigured("DJANKI_NAMESPACES must be a mapping")
+
+    for namespace, definition in configured.items():
+        if isinstance(namespace, bool) or not isinstance(namespace, int) or namespace < 0:
+            raise ImproperlyConfigured("DJANKI_NAMESPACES keys must be non-negative integers")
+        if not isinstance(definition, Mapping):
+            raise ImproperlyConfigured(f"DJANKI_NAMESPACES[{namespace}] must be a mapping")
+        if set(definition) != {"name", "case"}:
+            raise ImproperlyConfigured(
+                f"DJANKI_NAMESPACES[{namespace}] must define exactly 'name' and 'case'"
+            )
+
+        name = definition["name"]
+        case = definition["case"]
+        if (
+            not isinstance(name, str)
+            or (namespace != MAIN and not name.strip())
+            or name != name.strip()
+        ):
+            raise ImproperlyConfigured(
+                f"DJANKI_NAMESPACES[{namespace}].name must be a non-empty, "
+                "trimmed string"
+            )
+        if ":" in name or any(ord(char) < 32 for char in name):
+            raise ImproperlyConfigured(
+                f"DJANKI_NAMESPACES[{namespace}].name contains an invalid character"
+            )
+        if not isinstance(case, str) or case not in {"first-letter", "case-sensitive"}:
+            raise ImproperlyConfigured(
+                f"DJANKI_NAMESPACES[{namespace}].case must be 'first-letter' "
+                "or 'case-sensitive'"
+            )
+        if namespace == MAIN and name:
+            raise ImproperlyConfigured("The main namespace name must be empty")
+        registry[namespace] = {"name": name, "case": case}
+
+    names: set[str] = set()
+    for definition in registry.values():
+        name = definition["name"].casefold()
+        if name and name in names:
+            raise ImproperlyConfigured(
+                f"Namespace name {definition['name']!r} is configured more than once"
+            )
+        if name:
+            names.add(name)
+    return registry
 
 
 def namespace_name(namespace: int) -> str:
     """Return the display name for a namespace, or an empty string for main."""
-    return NAMESPACE_NAMES.get(namespace, "")
+    return namespace_registry().get(namespace, {}).get("name", "")
 
 
 def namespace_case(namespace: int) -> str:
     """Return the case rule for a namespace: ``first-letter`` or ``case-sensitive``."""
-    if namespace in FIRST_LETTER_CASE_NAMESPACES:
-        return "first-letter"
-    return "case-sensitive"
+    return namespace_registry().get(namespace, {}).get("case", "case-sensitive")
 
 
 def is_known_namespace(namespace: int) -> bool:
-    """Return whether ``namespace`` exists in the registry (main always does)."""
-    return namespace == MAIN or namespace in NAMESPACE_NAMES
+    """Return whether ``namespace`` exists in the configured registry."""
+    return namespace in namespace_registry()
 
 
 def namespaces_info() -> list[dict]:
-    """Return the registry as data for the API.
+    """Return registry entries for the API, including paired talk namespace IDs.
 
-    Each entry carries the id, display name (empty for main), the case rule and the
-    paired talk namespace id (``None`` when there is none). The registry is a Python
-    mapping today (ADR: promote to a model later without changing title keys); this
-    function is the single projection point for UI/API consumers.
+    Even namespace IDs are paired with the next odd ID when both entries are
+    registered.
     """
     entries: list[dict] = []
-    for namespace in sorted({*NAMESPACE_NAMES, MAIN}):
-        talk = namespace + 1 if namespace % 2 == 0 and (namespace + 1) in NAMESPACE_NAMES else None
+    registry = namespace_registry()
+    for namespace in sorted(registry):
+        talk = namespace + 1 if namespace % 2 == 0 and namespace + 1 in registry else None
         entries.append(
             {
                 "id": namespace,
-                "name": NAMESPACE_NAMES.get(namespace, ""),
-                "case": namespace_case(namespace),
+                "name": registry[namespace]["name"],
+                "case": registry[namespace]["case"],
                 "talk_namespace_id": talk,
             }
         )

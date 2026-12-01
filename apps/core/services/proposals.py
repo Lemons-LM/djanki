@@ -84,7 +84,7 @@ def _create_revision_with_main(
 ) -> Revision:
     """Land a new revision reusing the current properties slot."""
     main_content, _ = get_or_create_content(content_model, main_text)
-    return create_revision(
+    result = create_revision(
         page=page,
         author=author,
         main_content=main_content,
@@ -95,6 +95,7 @@ def _create_revision_with_main(
         base_revid=base_revid,
         ip=ip,
     )
+    return result.value
 
 
 def submit_paragraph_edit(

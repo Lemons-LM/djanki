@@ -66,7 +66,7 @@ def make_page(
         author=author or _default_author(),
         properties=properties,
         namespace=namespace,
-    )
+    ).value
 
 
 def make_revision(page: Page, *, author=None, main: str | None = None, **kwargs: Any):
@@ -89,7 +89,7 @@ def make_revision(page: Page, *, author=None, main: str | None = None, **kwargs:
         base_revid=base_revid,
         main=main,
         **kwargs,
-    )
+    ).value
 
 
 def make_content(content_model: str, data: str):

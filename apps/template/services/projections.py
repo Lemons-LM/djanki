@@ -1,0 +1,151 @@
+"""Template transclusion projections and cascade protection lookup."""
+
+from __future__ import annotations
+
+from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
+
+from apps.core.constants import ProtectionLevel, SlotRole
+from apps.core.exceptions import InvalidTitle, PageNotFound, RedirectLoop
+from apps.core.models.page import Page
+from apps.core.models.protection import PageProtection
+from apps.core.models.revision import Revision
+from apps.core.namespaces import TEMPLATE
+from apps.core.services.parser import parse_wikitext
+from apps.core.services.revisions import get_revision_state
+from apps.core.services.titles import resolve_title
+from apps.template.models import TemplateBinding
+
+
+def _resolved_templates(wikitext: str) -> dict[int, tuple[str, str]]:
+    """Resolve each distinct template target to its current page."""
+    desired: dict[int, tuple[str, str]] = {}
+    for raw_title in parse_wikitext(wikitext).template_targets:
+        try:
+            resolution = resolve_title(raw_title, TEMPLATE)
+        except (InvalidTitle, PageNotFound, RedirectLoop):
+            continue
+        desired[resolution.page.pk] = (
+            resolution.requested.key,
+            resolution.canonical_binding.display_title,
+        )
+    return desired
+
+
+def sync_template_bindings(
+    *,
+    page: Page,
+    revision: Revision,
+    properties: dict[str, object],
+) -> None:
+    """Reconcile a page's current template references inside its revision transaction."""
+    main_content = get_revision_state(revision)[SlotRole.MAIN]
+    desired = _resolved_templates(main_content.text)
+
+    current = TemplateBinding.objects.select_for_update().filter(source_page=page)
+    stale_ids = current.exclude(template_page_id__in=desired).values_list("pk", flat=True)
+    TemplateBinding.objects.filter(pk__in=stale_ids).delete()
+    for template_page_id, (normalized_title, display_title) in desired.items():
+        TemplateBinding.objects.update_or_create(
+            source_page=page,
+            template_page_id=template_page_id,
+            defaults={
+                "source_revision": revision,
+                "normalized_title": normalized_title,
+                "display_title": display_title,
+                "updated_at": timezone.now(),
+            },
+        )
+
+
+def cascading_protection_levels(*, page: Page, action: str) -> tuple[str, ...]:
+    """Find active cascading protection levels inherited through template nesting."""
+    if not page.pk:
+        return ()
+
+    visited = {page.pk}
+    frontier = {page.pk}
+    levels: set[str] = set()
+    now = timezone.now()
+    for _ in range(10):
+        parent_ids = set(
+            TemplateBinding.objects.filter(
+                template_page_id__in=frontier,
+                source_page__is_deleted=False,
+                source_page__is_suppressed=False,
+                source_page__current_revision__suppressed=False,
+            )
+            .exclude(source_page_id__in=visited)
+            .values_list("source_page_id", flat=True)
+        )
+        if not parent_ids:
+            break
+        levels.update(
+            PageProtection.objects.filter(
+                page_id__in=parent_ids,
+                action=action,
+                cascade=True,
+            )
+            .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
+            .exclude(level=ProtectionLevel.OPEN)
+            .values_list("level", flat=True)
+        )
+        visited.update(parent_ids)
+        frontier = parent_ids
+    return tuple(levels)
+
+
+def rebuild_template_bindings(*, check_only: bool = False) -> int:
+    """Rebuild current template references from live page revisions.
+
+    In check mode, returns the number of expected/actual binding pairs that differ
+    and makes no changes. Otherwise, returns the prior row count after replacing all
+    bindings atomically.
+    """
+    from apps.core.models.page import Page
+
+    pages = (
+        Page.objects.exclude(current_revision__isnull=True)
+        .select_related("current_revision")
+        .order_by("pk")
+    )
+    old_count = TemplateBinding.objects.count()
+    if check_only:
+        expected: set[tuple[int, int, int, str, str]] = set()
+        for page in pages.iterator():
+            revision = page.current_revision
+            if revision is None:
+                continue
+            main = get_revision_state(revision)[SlotRole.MAIN]
+            expected.update(
+                (
+                    page.pk,
+                    template_page_id,
+                    revision.pk,
+                    normalized_title,
+                    display_title,
+                )
+                for template_page_id, (normalized_title, display_title) in _resolved_templates(
+                    main.text
+                ).items()
+            )
+        actual = set(
+            TemplateBinding.objects.values_list(
+                "source_page_id",
+                "template_page_id",
+                "source_revision_id",
+                "normalized_title",
+                "display_title",
+            )
+        )
+        return len(expected.symmetric_difference(actual))
+
+    with transaction.atomic():
+        TemplateBinding.objects.all().delete()
+        for page in pages.iterator():
+            revision = page.current_revision
+            if revision is None:
+                continue
+            sync_template_bindings(page=page, revision=revision, properties={})
+    return old_count

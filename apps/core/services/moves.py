@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.constants import ContentModel
 from apps.core.exceptions import (
     ContentValidationError,
     EditConflict,
@@ -15,17 +16,21 @@ from apps.core.exceptions import (
     PermissionDenied,
     TitleConflict,
 )
+from apps.core.hooks import emit_operation
 from apps.core.models.page import Page
+from apps.core.models.revision import Revision
 from apps.core.models.title_binding import TitleBinding
+from apps.core.namespaces import CATEGORY
 from apps.core.permissions import require
+from apps.core.projections import notify_category_titles_changed
 from apps.core.services.content import (
     copy_properties,
     get_or_create_content,
 )
 from apps.core.services.pages import create_page, edit_page
+from apps.core.services.results import WriteResult
 from apps.core.services.revisions import create_revision, edit_conflict, get_revision_state
 from apps.core.titles import normalize_title
-from apps.core.constants import ContentModel
 
 
 @dataclass
@@ -33,12 +38,12 @@ class MoveResult:
     """The revisions and optional redirect produced by a move."""
 
     page: Page
-    revision: object
+    revision: Revision
     old_primary: str
     new_primary: str
     redirect_page: Page | None = None
     target_page: Page | None = None
-    target_revision: object | None = None
+    target_revision: Revision | None = None
 
 
 def _find_conflicting_binding(page: Page, key: str):
@@ -120,7 +125,7 @@ def _swap_titles(
         properties_content=moved_props_content,
         comment=reason,
         base_revid=moved.current_revision_id,
-    )
+    ).value
     target_revision = create_revision(
         page=target,
         author=author,
@@ -128,10 +133,44 @@ def _swap_titles(
         properties_content=target_props_content,
         comment=reason,
         base_revid=target.current_revision_id,
-    )
+    ).value
     moved.refresh_from_db()
     target.refresh_from_db()
+    if moved.namespace == CATEGORY:
+        notify_category_titles_changed(
+            title_map={
+                old_norm.display: new_norm.display,
+                target_primary.display: old_norm.display,
+            },
+            author=author,
+        )
+        moved.refresh_from_db()
+        target.refresh_from_db()
+        moved_revision_obj = moved.current_revision
+        target_revision_obj = target.current_revision
+        if moved_revision_obj is None or target_revision_obj is None:
+            raise ContentValidationError("A category swap lost its current revision")
+        moved_revision = moved_revision_obj
+        target_revision = target_revision_obj
 
+    emit_operation(
+        "page.moved",
+        target_type="page",
+        target_id=moved.pk,
+        actor=author,
+        target_title=new_norm.display,
+        reason=reason,
+        details={"old_title": old_norm.display, "new_title": new_norm.display, "swap": True},
+    )
+    emit_operation(
+        "page.moved",
+        target_type="page",
+        target_id=target.pk,
+        actor=author,
+        target_title=old_norm.display,
+        reason=reason,
+        details={"old_title": target_primary.display, "new_title": old_norm.display, "swap": True},
+    )
     return MoveResult(
         page=moved,
         revision=moved_revision,
@@ -151,7 +190,7 @@ def move_page(
     reason: str = "",
     create_redirect: bool = True,
     conflict_policy: str = "fail",
-) -> MoveResult:
+) -> WriteResult[MoveResult]:
     """Move a page to a new primary title.
 
     ``conflict_policy="fail"`` rejects an occupied title. ``"swap"`` exchanges the
@@ -192,13 +231,15 @@ def move_page(
         conflict = _find_conflicting_binding(page, new_norm.key)
         if conflict is not None:
             if conflict_policy == "swap":
-                return _swap_titles(
-                    moved_page=page,
-                    target_page=conflict.page,
-                    new_norm=new_norm,
-                    old_norm=old_norm,
-                    author=author,
-                    reason=reason or f"Swap titles with {conflict.page.primary_title}",
+                return WriteResult(
+                    _swap_titles(
+                        moved_page=page,
+                        target_page=conflict.page,
+                        new_norm=new_norm,
+                        old_norm=old_norm,
+                        author=author,
+                        reason=reason or f"Swap titles with {conflict.page.primary_title}",
+                    )
                 )
             raise TitleConflict(
                 details={
@@ -217,8 +258,19 @@ def move_page(
             properties=new_properties,
             comment=reason or f"Moved page to {new_norm.display}",
         )
+        revision = revision.value
         page = revision.page
         page.refresh_from_db()
+
+        if page.namespace == CATEGORY and old_norm.display != new_norm.display:
+            notify_category_titles_changed(
+                title_map={old_norm.display: new_norm.display},
+                author=author,
+            )
+            page.refresh_from_db()
+            revision = page.current_revision
+            if revision is None:
+                raise ContentValidationError("A category move lost its current revision")
 
         redirect_page = None
         if create_redirect and new_norm.key != old_norm.key:
@@ -236,12 +288,24 @@ def move_page(
                 properties=redirect_properties,
                 namespace=page.namespace,
                 comment=reason or f"Redirect from {old_norm.display}",
-            )
+            ).value
 
-        return MoveResult(
-            page=page,
-            revision=revision,
-            old_primary=old_norm.display,
-            new_primary=new_norm.display,
-            redirect_page=redirect_page,
+        emit_operation(
+            "page.moved",
+            target_type="page",
+            target_id=page.pk,
+            actor=author,
+            target_title=new_norm.display,
+            reason=reason,
+            details={"old_title": old_norm.display, "new_title": new_norm.display},
+        )
+
+        return WriteResult(
+            MoveResult(
+                page=page,
+                revision=revision,
+                old_primary=old_norm.display,
+                new_primary=new_norm.display,
+                redirect_page=redirect_page,
+            )
         )

@@ -39,10 +39,17 @@ properties JSON.
 | `services/proposals.py` | `submit_paragraph_edit`, `decide_merge_proposal`, `apply_merge_proposal`, `withdraw_merge_proposal` |
 | `services/parser.py` | `parse_wikitext`, `WikitextParser` protocol — the parser boundary |
 | `projections.py` | `register_projection_sync`, `sync_projections` — projection registry |
+| `hooks.py` | `register_hook`, `dispatch_hook`, `emit_operation` — synchronous event hooks |
 
 Every public service is atomic and permission-checked. `base_revid` is mandatory for
 edits, moves, deletes, restores and protection changes; a stale value raises the same
 `edit_conflict` payload shape everywhere (built by `edit_conflict()`).
+Successful core write commands return `WriteResult[T]`; expected failures continue to
+raise typed domain exceptions, and callers unwrap the command value explicitly.
+Revisions always contain `main` and `properties` slots, and may also include named
+additional slots with any non-empty content-model identifier. Unchanged additional
+slots are carried forward automatically; writes can create or replace them through
+the REST `additional_slots` map.
 
 `create_revision()` calls the projection registry (`projections.py`) so titles and all
 registered projections (categories today, search later) are derived from the same
@@ -50,10 +57,15 @@ properties object in one transaction. See
 [ADR 0011](../arch/decisions/0011-projection-registry-and-parser-boundary.md).
 Deleting a page releases both title and category bindings; restoring re-synchronizes
 them and fails with `TitleConflict` if a title was taken.
+Lifecycle hooks run synchronously inside the domain transaction; a hook failure
+rolls back the write. `apps.special` subscribes to the normalized `operation` event
+to persist the unified operation log.
 
 ## Structured protection
 
-`PageProtection` has one row per `(page, action)` and a nullable `expires_at`.
+`PageProtection` has one row per `(page, action)`, a nullable `expires_at`, and a
+`cascade` flag. Cascading protections propagate through the template app's
+`TemplateBinding` projection, including nested transclusions (bounded to ten hops).
 `Page.protection_level(action)` returns the active level or `open`.
 `ProtectionLog` records every level/expiry change with actor, reason and current
 revision. `services/protection.py::protect_page()` validates actions and levels,
@@ -76,7 +88,27 @@ data (`permissions.LEVEL_REQUIREMENTS`), not an inline branch.
 - Removing or changing a title releases the binding; it is never deleted. Query
   `TitleBinding` for the complete history.
 - Title normalization is Python-side: NFC, underscores/spaces, whitespace collapse,
-  first-letter case, `casefold()` uniqueness key, 255-character/byte limit.
+  the namespace's first-letter or case-sensitive rule, and a `casefold()` uniqueness
+  key limited to 255 characters and 255 UTF-8 bytes. The byte limit is checked
+  independently of the character limit.
+
+### Namespace registry
+
+Built-in namespaces can be extended or overridden in settings with
+`DJANKI_NAMESPACES`, keyed by non-negative namespace ID. Each entry must define a
+unique `name` and a `case` rule (`first-letter` or `case-sensitive`); even namespace
+IDs are paired with the next odd ID as their talk namespace when both are registered.
+For example:
+
+```python
+DJANKI_NAMESPACES = {
+    100: {"name": "Module", "case": "first-letter"},
+    101: {"name": "Module talk", "case": "case-sensitive"},
+}
+```
+
+The registry feeds title-prefix parsing, case normalization, namespace validation and
+`GET /api/v1/namespaces/`.
 
 ## Revision identity
 

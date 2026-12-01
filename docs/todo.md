@@ -1,8 +1,8 @@
 # Djanki TODO
 
-Status as of 2026-11-29 (updated after IP/range blocks). The original P0/P1 defect list has been resolved or superseded
-by the core refactor; this document tracks the remaining work. Development guides are
-in [development](development/index.md).
+Status as of 2026-11-30 (updated after title and operations follow-ups). The original
+P0/P1 defect list has been resolved or superseded by the core refactor; this document
+tracks the remaining work. Development guides are in [development](development/index.md).
 
 ## Completed
 
@@ -15,6 +15,9 @@ in [development](development/index.md).
   rebuild command.
 - Structured `PageProtection` + append-only `ProtectionLog`.
 - Append-only `Block` history with expiry, block/unblock services and API.
+- Autoblocks derived from a user's last-used IP; linked soft IP blocks reject writes
+  while allowing reads and are lifted with their source user block.
+- Core mutation services use a consistent `WriteResult[T]` success envelope.
 - Per-model permissions, `post_migrate` group seeding, object-level `can()`/`require()`.
 - DRF `/api/v1/`, OpenAPI, error envelope, anonymous-read policy.
 - SQLite test matrix, PostgreSQL CI job, pre-commit, mypy/django-stubs, LICENSE.
@@ -27,6 +30,8 @@ in [development](development/index.md).
   reclaimed bytes.
 - Category member/history selectors and `/api/v1/categories/{members,bindings}/`
   endpoints.
+- Category page moves and swaps update member properties in revisions and preserve
+  category binding release history atomically.
 - Protection service split into `services/protection.py`; `edit_conflict()` unifies
   conflict payloads; shared `common/utils.actor_name` and `common/admin` read-only
   base classes.
@@ -35,11 +40,45 @@ in [development](development/index.md).
   `/api/v1/blocks/` endpoints.
 - Revision comparison: `GET /api/v1/revisions/{lookup}/diff/` with unified text
   diffs and semantic property diffs; `GET /api/v1/namespaces/` exposes the registry.
+- Paginated `/api/v1/recent-changes/` feed for newest visible page revisions.
+- Revision API metadata includes parent, minor/bot flags, main-slot size and SHA-1;
+  slot-level diffs and revision comparisons are available.
+- The `/api.php` compatibility adapter supports thin `query`, `edit` and `move`
+  translations to the core services.
+- Revisions support additional named slot roles and content-model identifiers without
+  changing the `Revision` model; unchanged extension slots carry forward on edits.
+- Configurable namespace registry: built-in namespaces can be extended or overridden
+  through `DJANKI_NAMESPACES`; title parsing, case rules and the namespaces API use
+  the configured definitions.
 - Test factories (`tests/factories.py`), query-count regression tests for the hot
   read paths, pytest-cov at 85% in CI.
 - Production hardening: DRF throttling (anon 60/min, user 240/min) and
   `CSRF_TRUSTED_ORIGINS` from env in prod settings.
-- Scope docs for the `webui`, `search`, `special` and `extension` apps.
+- Static/media settings, production JSON logging and proxy SSL header configuration.
+- Initial `/wiki/{title}` rendering with read-permission checks and permanent
+  alias/redirect canonicalization.
+- Server-rendered main-slot editing at `/wiki/{title}/edit`, with service-level
+  permissions, optimistic revision checks, and conflict draft preservation.
+- Bounded template transclusion with positional/named parameters and cycle protection,
+  integrated with parser target extraction and browser rendering.
+- Template transclusion bindings and bounded cascading protection, synchronized on
+  revisions and rebuildable with `rebuild_template_bindings`.
+- Synchronous, named extension hooks and a unified operation log with target/time
+  filters at `/api/v1/operations/`.
+- English/Simplified Chinese locale negotiation and a gettext catalog workflow,
+  with translated operation-history labels and API messages.
+- Revision-synchronized current-page search with a rebuild/check command and
+  paginated read-permission-aware query endpoint.
+- Storage-backed file uploads and downloads with immutable file revision metadata,
+  optimistic replacement conflicts, and file move events.
+- Hashed, expiring/revocable bot passwords and OAuth2 bearer-token introspection
+  with production HTTPS configuration and local permission enforcement.
+- Title collation/limits: title character and UTF-8 byte limits are documented and
+  tested separately, along with namespace case rules.
+- First-release migration plan from the reset schema is documented in
+  `docs/development/migrations.md`.
+- Production `DJANGO_SECRET_KEY` storage and coordinated rotation guidance.
+- Scope docs for the `webui`, `parser`, `search`, `special` and `extension` apps.
 
 ## Remaining backlog
 
@@ -47,8 +86,6 @@ in [development](development/index.md).
 
 | Item | Location | Acceptance |
 | --- | --- | --- |
-| Autoblock triggers | `apps/user/models/block.py`, services | Blocking a user with `autoblock=True` derives a block for their last-used IP; soft (edit-only) IP blocks. |
-| Uniform service result types | `apps/core/services/*` | Write services return an explicit result/command object instead of a mix of model, `None` and exceptions. |
 
 ### P2 — MediaWiki compatibility and domain modelling
 
@@ -68,17 +105,6 @@ in [development](development/index.md).
 
 | Item | Location | Acceptance |
 | --- | --- | --- |
-| Coverage and factories | `pyproject.toml`, tests | `pytest-cov` threshold in CI; shared factories for pages/revisions/users. |
-| Static/media/logging config | `config/settings/base.py`, `prod.py` | `MEDIA_URL`, `STATICFILES_DIRS`, structured logging and proxy SSL header. |
-| Remaining app docs | `docs/apps/extension`, `parser`, `search`, `special`, `webui` | Each empty app doc has scope, interfaces and non-goals. |
-| Web UI | `apps/webui` | Title resolution → 301 alias/redirect semantics and page rendering are implemented. |
-| File upload/storage | `apps/file` | Storage backend, upload/download endpoints and file revisions/metadata. |
-| Search | `apps/search` | Index rebuild from revisions and a query API. |
-| Extension/hook system | `apps/extension` | Documented hook points and a safe extension registration API. |
-| Template support | `apps/template` | Template parsing/transclusion integrated with the parser. |
-| Production hardening | settings/API | OAuth/bot passwords, rate limiting, `CSRF_TRUSTED_ORIGINS`, secret rotation guidance. |
-| Performance regression tests | API/tests | Query-count assertions for page lists, revision history and title/category lookups. |
-| Production migration plan | docs/development/migrations.md | A migration path from the reset schema to a release deployment. |
 
 ## Historical note
 

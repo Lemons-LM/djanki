@@ -39,7 +39,7 @@ def test_delete_releases_titles_and_restore_rebinds(user, page):
         page_id=page.pk,
         author=user,
         base_revid=page.current_revision_id,
-    )
+    ).value
     assert restored.is_deleted is False
     assert resolve_title("Main Page").page.pk == page.pk
 

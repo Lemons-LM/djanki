@@ -2,21 +2,21 @@
 
 from __future__ import annotations
 
-from django.conf import settings
 from django.http import HttpRequest, HttpResponse, JsonResponse
+from rest_framework.authtoken.models import Token
 
 from apps.core.exceptions import IpBlocked
 from apps.user.models.block import Block
 
 
 class BlockedIpMiddleware:
-    """Reject anonymous requests from actively blocked IPs or ranges.
+    """Enforce hard anonymous IP blocks and soft edit-only IP blocks.
 
     Session-authenticated requests (``request.user`` is already populated by
     ``AuthenticationMiddleware``) are governed by the user-targeted block checks in
-    ``apps.core.permissions``. Token-authenticated requests only resolve their user
-    inside DRF, so they are recognized here by the ``Authorization`` header and also
-    skip the IP check. This middleware closes the gap for unauthenticated traffic.
+    ``apps.core.permissions``. Valid token-authenticated requests also skip hard IP
+    blocks; arbitrary authorization headers do not. Soft blocks still reject unsafe
+    methods for authenticated and anonymous clients while allowing safe reads.
     """
 
     def __init__(self, get_response):
@@ -24,13 +24,25 @@ class BlockedIpMiddleware:
         self.get_response = get_response
 
     def __call__(self, request: HttpRequest) -> HttpResponse:
-        """Enforce anonymous IP blocks, then hand off to the rest of the chain."""
-        if self._has_credentials(request):
-            return self.get_response(request)
+        """Record authenticated IPs and enforce hard/soft IP block semantics."""
         ip = request.META.get("REMOTE_ADDR")
-        if ip and Block.active_blocks_for_ip(ip):
-            error = IpBlocked(details={"ip": ip})
-            return JsonResponse({"error": error.as_dict()}, status=error.http_status)
+        if ip:
+            user = getattr(request, "user", None)
+            authenticated = user is not None and getattr(user, "is_authenticated", False)
+            if authenticated:
+                user.record_last_used_ip(ip)
+
+            safe_method = request.method in {"GET", "HEAD", "OPTIONS", "TRACE"}
+            has_credentials = self._has_credentials(request)
+            if not safe_method or not has_credentials:
+                blocks = Block.active_blocks_for_ip(ip)
+                soft_blocked = not safe_method and any(block.soft for block in blocks)
+                hard_blocked = not has_credentials and any(
+                    not block.soft for block in blocks
+                )
+                if soft_blocked or hard_blocked:
+                    error = IpBlocked(details={"ip": ip})
+                    return JsonResponse({"error": error.as_dict()}, status=error.http_status)
         return self.get_response(request)
 
     @staticmethod
@@ -39,9 +51,12 @@ class BlockedIpMiddleware:
         user = getattr(request, "user", None)
         if user is not None and getattr(user, "is_authenticated", False):
             return True
-        if "authorization" in request.headers:
-            return True
-        session = getattr(request, "session", None)
-        if session is not None and session.get("_auth_user_id"):
-            return True
-        return bool(request.COOKIES.get(settings.SESSION_COOKIE_NAME))
+        authorization = request.headers.get("Authorization", "")
+        scheme, _, token_key = authorization.partition(" ")
+        if scheme.casefold() == "token" and token_key:
+            return Token.objects.filter(
+                key=token_key,
+                user__is_active=True,
+                user__is_deleted=False,
+            ).exists()
+        return False

@@ -15,6 +15,8 @@ class FileAdmin(admin.ModelAdmin):
         "original_name",
         "mime_type",
         "size",
+        "revision_count",
+        "current_revision",
         "uploaded_by",
         "is_deleted",
         "created_at",

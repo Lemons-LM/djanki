@@ -11,6 +11,14 @@ class UserNotFound(DomainError):
     default_message = "User not found"
 
 
+class BotCredentialNotFound(DomainError):
+    """The requested bot credential does not exist."""
+
+    code = "bot_credential_not_found"
+    http_status = 404
+    default_message = "Bot credential not found"
+
+
 class InvalidBlock(DomainError):
     """A block request is invalid."""
 

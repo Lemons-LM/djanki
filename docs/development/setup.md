@@ -31,6 +31,11 @@ uv sync --extra dev --system-certs
 `manage.py` defaults to `config.settings.dev`. pytest is configured to use it as
 well.
 
+Production collects static assets under `STATIC_ROOT`, reads media from `MEDIA_ROOT`,
+and emits one JSON log object per line to stdout. Configure a reverse proxy to provide
+`X-Forwarded-Proto` only when it removes untrusted client-supplied copies; production
+uses this header to determine whether a request is secure.
+
 ## Environment variables
 
 Development:
@@ -42,9 +47,21 @@ Production (`config.settings.prod`):
 - `DJANGO_SECRET_KEY` — required; startup fails if missing
 - `DB_NAME`, `DB_USER`, `DB_PASSWORD` — required
 - `DB_HOST` (default `127.0.0.1`), `DB_PORT` (default `5432`)
+- `CSRF_TRUSTED_ORIGINS` — comma-separated HTTPS origins trusted for session-authenticated
+  admin/API requests
 
 PostgreSQL CI (`config.settings.test`): the same `DB_*` variables; defaults are
 `djanki/djanki/djanki` on `127.0.0.1:5432`.
+
+### Secret-key rotation
+
+Keep `DJANGO_SECRET_KEY` in the deployment secret manager; never commit it or put it
+in logs. Changing it invalidates existing Django sessions and signed values, so
+coordinate the new value across every application instance and expect users to sign
+in again. Rotate by staging the new secret, validating it in a deployment environment,
+then updating all production instances together and restarting them; retain the old
+secret only in the secret manager's protected rollback history. Database-backed DRF
+API tokens are separate from Django's signing key.
 
 ## Database
 

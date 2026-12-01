@@ -35,6 +35,24 @@ def test_block_then_unblock(user, target):
     assert target.is_currently_blocked is False
 
 
+def test_autoblock_creates_soft_ip_block_and_lifts_it_with_user_block(user, target):
+    """Autoblock derives a linked edit-only IP block from the user's latest IP."""
+    target.last_used_ip = "203.0.113.42"
+    target.save(update_fields=["last_used_ip"])
+
+    block = block_user(target=target, blocked_by=user, autoblock=True, reason="abuse")
+    derived = Block.objects.get(autoblock_source=block)
+
+    assert derived.target_ip == "203.0.113.42"
+    assert derived.autoblock is True
+    assert derived.soft is True
+    assert Block.active_blocks_for_ip("203.0.113.42") == [derived]
+    assert unblock_user(target=target, unblocked_by=user) == 2
+    derived.refresh_from_db()
+    assert derived.unblocked_at is not None
+    assert Block.active_blocks_for_ip("203.0.113.42") == []
+
+
 def test_expired_block_is_inactive(user, target):
     """A block whose expiry is in the past does not apply."""
     now = timezone.now()

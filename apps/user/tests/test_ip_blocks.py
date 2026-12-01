@@ -1,8 +1,12 @@
 """Tests for IP and range blocks, their services and the middleware."""
 
+from datetime import timedelta
+
 import pytest
 from django.db import IntegrityError
 from django.test import Client
+from django.utils import timezone
+from rest_framework.authtoken.models import Token
 
 from apps.user.exceptions import InvalidBlock
 from apps.user.models import Block
@@ -51,6 +55,21 @@ def test_unblock_ip_lifts_matching_rows(user):
     assert len(Block.active_blocks_for_ip("198.51.100.4")) == 1
 
 
+def test_unblock_ip_leaves_expired_history_untouched(user):
+    """Lifting an IP block changes active rows but preserves expired history."""
+    expired = Block.objects.create(
+        target_ip="203.0.113.9",
+        blocked_by=user,
+        start_at=timezone.now() - timedelta(days=2),
+        expires_at=timezone.now() - timedelta(days=1),
+    )
+
+    assert unblock_ip(unblocked_by=user, ip="203.0.113.9") == 0
+
+    expired.refresh_from_db()
+    assert expired.unblocked_at is None
+
+
 def test_user_blocks_are_not_ip_blocks(user, django_user_model):
     """User-targeted blocks never match IP lookups."""
     other = django_user_model.objects.create_user(username="bob", password="x")
@@ -86,6 +105,29 @@ def test_middleware_allows_other_ips(user):
     assert response.status_code == 200
 
 
+def test_soft_ip_block_allows_reads_and_rejects_writes(user):
+    """Soft IP blocks allow safe reads but reject anonymous edit requests."""
+    block_ip(blocked_by=user, ip="127.0.0.1", soft=True)
+    client = Client()
+
+    assert client.get("/api/v1/pages/", REMOTE_ADDR="127.0.0.1").status_code == 200
+    response = client.post("/api/v1/pages/", {}, REMOTE_ADDR="127.0.0.1")
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "ip_blocked"
+
+
+def test_soft_ip_block_rejects_authenticated_writes(user):
+    """Soft blocks restrict writes even when the request has a logged-in user."""
+    block_ip(blocked_by=user, ip="127.0.0.1", soft=True)
+    client = Client()
+    client.force_login(user)
+
+    response = client.post("/api/v1/pages/", {}, REMOTE_ADDR="127.0.0.1")
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "ip_blocked"
+
+
 def test_middleware_ignores_session_authenticated_traffic(user):
     """Session-authenticated traffic is governed by user-block checks, not this middleware."""
     block_ip(blocked_by=user, ip="127.0.0.1")
@@ -93,10 +135,12 @@ def test_middleware_ignores_session_authenticated_traffic(user):
     client.force_login(user)
     response = client.get("/api/v1/pages/", REMOTE_ADDR="127.0.0.1")
     assert response.status_code == 200
+    user.refresh_from_db()
+    assert user.last_used_ip == "127.0.0.1"
 
 
-def test_middleware_ignores_token_header(user):
-    """Requests carrying an Authorization header skip the anonymous IP check."""
+def test_middleware_rejects_invalid_token_from_blocked_ip(user):
+    """An invalid token cannot bypass a hard IP block."""
     block_ip(blocked_by=user, ip="127.0.0.1")
     client = Client()
     response = client.get(
@@ -104,10 +148,42 @@ def test_middleware_ignores_token_header(user):
         REMOTE_ADDR="127.0.0.1",
         HTTP_AUTHORIZATION="Token sometoken",
     )
-    # The bogus token fails DRF auth, but the middleware itself let it through:
-    # anonymous fallback applies only when no credentials are presented.
     assert response.status_code == 403
-    assert response.json()["error"]["code"] != "ip_blocked"
+    assert response.json()["error"]["code"] == "ip_blocked"
+
+
+def test_valid_token_from_blocked_ip_is_authenticated(user):
+    """A valid token preserves authenticated-user treatment for hard IP blocks."""
+    token = Token.objects.create(user=user)
+    block_ip(blocked_by=user, ip="127.0.0.1")
+    client = Client()
+
+    response = client.get(
+        "/api/v1/pages/",
+        REMOTE_ADDR="127.0.0.1",
+        HTTP_AUTHORIZATION=f"Token {token.key}",
+    )
+
+    assert response.status_code == 200
+    user.refresh_from_db()
+    assert user.last_used_ip == "127.0.0.1"
+
+
+def test_token_authenticated_request_records_last_used_ip(django_user_model):
+    """Successful DRF token authentication records the request's client address."""
+    user = django_user_model.objects.create_user(username="token-user", password="x")
+    token = Token.objects.create(user=user)
+    client = Client()
+
+    response = client.get(
+        "/api/v1/pages/",
+        REMOTE_ADDR="198.51.100.10",
+        HTTP_AUTHORIZATION=f"Token {token.key}",
+    )
+
+    assert response.status_code == 200
+    user.refresh_from_db()
+    assert user.last_used_ip == "198.51.100.10"
 
 
 def test_blocks_api_roundtrip(api_client, django_user_model):
@@ -124,11 +200,12 @@ def test_blocks_api_roundtrip(api_client, django_user_model):
 
     ip_block = api_client.post(
         "/api/v1/blocks/",
-        {"target_ip": "203.0.113.9"},
+        {"target_ip": "203.0.113.9", "soft": True},
         format="json",
     )
     assert ip_block.status_code == 201
     assert ip_block.data["target_ip"] == "203.0.113.9"
+    assert ip_block.data["soft"] is True
 
     listed = api_client.get("/api/v1/blocks/ip/?ip=203.0.113.9")
     assert listed.status_code == 200

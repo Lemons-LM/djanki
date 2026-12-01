@@ -34,6 +34,13 @@ class Block(models.Model):
     )
     target_ip = models.GenericIPAddressField(null=True, blank=True, db_index=True)
     target_range = models.CharField(max_length=50, blank=True, default="", db_index=True)
+    autoblock_source = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="derived_ip_blocks",
+    )
     blocked_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,
@@ -60,6 +67,7 @@ class Block(models.Model):
     unblock_reason = models.CharField(max_length=500, blank=True, default="")
 
     autoblock = models.BooleanField(default=False)
+    soft = models.BooleanField(default=False)
     no_create = models.BooleanField(default=False)
     is_deleted = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)

@@ -36,6 +36,9 @@ category, so uniqueness is per page/category, not global.
   projection registry (`apps.core.projections`) at startup, so every revision syncs
   categories without `core` importing this app. See
   [ADR 0011](../arch/decisions/0011-projection-registry-and-parser-boundary.md).
+- Moving or swapping category page titles revises member properties through the
+  category-rename handler; category binding release history stays aligned with those
+  revisions. The whole operation is atomic with the category page move.
 - `rebuild_category_bindings(check_only=False)` — reconciles every live page from its
   current revision.
 - `selectors.category_members(normalized_title, namespace=14, include_deleted_pages=False)`

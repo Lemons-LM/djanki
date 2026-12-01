@@ -105,9 +105,9 @@ class PlaceBlockView(APIView):
         if data["target_kind"] == "user":
             block = block_user(target=get_user_or_404(data["target_user_id"]), **kwargs)
         elif data["target_kind"] == "ip":
-            block = block_ip(ip=data["target_ip"], **kwargs)
+            block = block_ip(ip=data["target_ip"], soft=data.get("soft", False), **kwargs)
         else:
-            block = block_ip(range=data["target_range"], **kwargs)
+            block = block_ip(range=data["target_range"], soft=data.get("soft", False), **kwargs)
         return Response(BlockSerializer(block).data, status=status.HTTP_201_CREATED)
 
 
