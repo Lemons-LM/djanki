@@ -8,10 +8,20 @@ the [ADR index](decisions/index.md).
 Djanki is a MediaWiki rewrite in Django. The design aims to keep MediaWiki semantics
 at the edges while using a cleaner internal model:
 
-- Python instead of PHP.
+- Django/Python for the transactional core instead of PHP.
 - Everything is content/property, including titles.
 - MediaWiki tools remain usable through a compatibility adapter.
 - A versioned REST API instead of `api.php?action=...`.
+
+## Component boundaries
+
+Components are language-neutral behind versioned contracts (ADR 0014). The
+transactional core is a single component and keeps its consistency boundary; its
+implementation language may change, but it does not split across processes without a
+new ADR. Parser and search have first in-process implementations and are targeted to
+become Rust services. The stateless read/gateway tier is the natural place for Go
+when it is built. See [Components](components.md) for the catalog, contracts and the
+replaceability checklist.
 
 ## Core model
 
@@ -107,5 +117,7 @@ structured protection and protection logs, block history and expiry, permission 
 and object checks, REST API, admin read-only views, SQLite/PostgreSQL CI, mypy, tests
 and fresh-database verification.
 
-Not yet implemented: web UI, parser, search, file upload/storage, full MediaWiki action
-API adapter, IP/range blocks, cascading protection, category pages/member listings.
+Not yet implemented: web UI, file upload/storage, full MediaWiki action API adapter,
+IP/range blocks, cascading protection, category pages/member listings. Parser and
+search exist as first in-process implementations; their production targets are Rust
+services behind the contracts in [Components](components.md).

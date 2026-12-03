@@ -17,5 +17,6 @@ This index lists the architecture decisions that shape Djanki's core model and A
 | [0011](0011-projection-registry-and-parser-boundary.md) | Projection registry and parser boundary | Accepted |
 | [0012](0012-ip-and-range-blocks.md) | IP and range blocks | Accepted |
 | [0013](0013-paragraph-locks-and-merge-proposals.md) | Paragraph locks and merge proposals | Accepted |
+| [0014](0014-replaceable-components-and-language-neutrality.md) | Replaceable components and language neutrality | Accepted |
 
 Each ADR follows the same structure: status, context, decision, consequences, rejected alternatives and follow-up work.

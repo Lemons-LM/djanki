@@ -8,10 +8,29 @@ WARNING: If you write a code, you MUST write arch in the specific doc file in th
 
 ## New Architech
 
-1. It's Python, not PHP.
+1. It's Django/Python for the transactional core, not PHP. Other components are
+   language-neutral behind versioned contracts (ADR 0014).
 2. All things are properties, even titles, and of core categories. So easy to update.
 3. We want all MediaWiki tools, even functions, could be used on Djanki.
 4. RESTful API. Not `api.php?action=xxx`.
+5. Every component is replaceable behind a versioned contract. Parser and search are
+   Rust-first; the stateless read/gateway tier may use Go. The core consistency
+   boundary does not split without a new ADR.
+
+## Language-neutral components
+
+[ADR 0014](decisions/0014-replaceable-components-and-language-neutrality.md) defines
+the boundary rule. Every component must expose a versioned contract, own its data,
+talk to other components only over the network or a message bus, deploy
+independently and pass a conformance suite that a stub implementation can also pass.
+Language is an implementation detail behind that contract.
+
+The transactional core remains one component: its language may change, but its
+consistency boundary does not split without a new ADR. Parser and search are the
+first production components that leave Python; both are Rust services. The stateless
+read/gateway tier is the natural place for Go when it is built. The operational
+component catalog, contracts and checklist are in
+[Components](components.md).
 
 ## Implemented design choices
 

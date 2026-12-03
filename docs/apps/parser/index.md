@@ -21,6 +21,17 @@ Not implemented yet (tracked in `docs/todo.md`): full template grammar,
 categories-in-wikitext, section structure. These extend `ParsedWikitext` without
 changing call sites.
 
+## Component boundary and target language
+
+[ADR 0014](../../arch/decisions/0014-replaceable-components-and-language-neutrality.md)
+makes the parser a replaceable component. The in-process `WikitextParser`
+protocol and `parse_wikitext()` stay as the development and test fallback. The
+production target is a stateless Rust service behind the contract
+`POST /internal/v1/parse`, taking wikitext plus parse options and returning HTML plus
+metadata (redirect target, links, templates). The contract does not name the engine,
+so the Rust implementation can replace the regex engine without changing callers.
+The service must pass the same conformance tests as the in-process implementation.
+
 ## Usage
 
 ```python

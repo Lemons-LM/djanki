@@ -63,6 +63,10 @@ Run a one-off command against another settings module with `DJANGO_SETTINGS_MODU
 
 ## Architecture
 
+### Component language boundaries
+
+Components are language-neutral behind versioned contracts (ADR 0014, `docs/arch/components.md`). The transactional core is one component: its implementation language may change, but its consistency boundary does not split without a new ADR. Parser and search are Rust-first services; the stateless read/gateway tier may use Go. Contract-first rules: OpenAPI for public HTTP, versioned JSON under `/internal/v1/` for internal calls, a versioned event envelope delivered through a transactional outbox, and one writing component per table.
+
 ### App layout
 
 Apps live under `apps/<name>` and are registered as `apps.<name>` in `INSTALLED_APPS`, so their Django app labels are the short names (`core`, `user`, `property`, ...). Each app follows the same package shape: `models/`, `views/`, `migrations/`, plus `apps.py`, `admin.py`, and a `tests/` package (or `tests.py`).
@@ -75,8 +79,8 @@ Domain responsibilities (from `docs/arch/apps.md`):
 | `user` | Users, groups, permissions, block history, login/logout |
 | `api` | DRF REST API and future MediaWiki compatibility adapter |
 | `webui` | Browser-facing presentation (not implemented) |
-| `parser` | Djanki wikitext parser (not implemented) |
-| `search` | Search (not implemented) |
+| `parser` | Wikitext parser; first in-process engine, target Rust service |
+| `search` | Search; first in-process index, target Rust indexer/query service |
 | `special` | Special pages / wiki management (not implemented) |
 | `file` | File metadata + permissions; upload/storage not implemented |
 | `property` | `CategoryBinding` projection and rebuild services |
