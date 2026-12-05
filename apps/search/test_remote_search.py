@@ -64,9 +64,9 @@ def search_service():
                 {
                     "results": [
                         {
-                            "page_id": 1,
+                            "page_id": state.get("hit_page_id", 1),
                             "revision_id": 10,
-                            "title": "Remote Page",
+                            "title": state.get("hit_title", "Remote Page"),
                             "snippet": "…lighthouse…",
                         }
                     ]
@@ -120,6 +120,10 @@ def test_document_payload_skips_hidden_pages(user):
     page.refresh_from_db()
     assert document_payload(page) is None
 
+    page.is_suppressed = True
+    page.save(update_fields=["is_suppressed"])
+    assert document_payload(page) is None
+
 
 def test_push_event_indexes_and_removes(search_service, user):
     """The outbox sink upserts revisions and removes deleted pages."""
@@ -153,9 +157,17 @@ def test_rebuild_resets_and_pushes_visible_pages(search_service, user):
 
 
 def test_internal_search_proxies_to_the_service(search_service, user):
-    """The internal endpoint returns Rust results when a URL is configured."""
-    url, _ = search_service
-    with override_settings(DJANKI_SEARCH_SERVICE_URL=url, DJANKI_INTERNAL_TOKEN=TOKEN):
+    """The internal endpoint returns Rust results when a URL and sink are configured."""
+    url, state = search_service
+    page = make_page(title="Remote Hit", main="Body", author=user)
+    state["hit_page_id"] = page.pk
+    state["hit_title"] = "Remote Hit"
+
+    with override_settings(
+        DJANKI_SEARCH_SERVICE_URL=url,
+        DJANKI_INTERNAL_TOKEN=TOKEN,
+        DJANKI_OUTBOX_SINK="apps.search.services.remote.push_event",
+    ):
         response = APIClient().get(
             "/internal/v1/search",
             {"q": "lighthouse"},
@@ -164,7 +176,50 @@ def test_internal_search_proxies_to_the_service(search_service, user):
 
     assert response.status_code == 200
     assert response["X-Djanki-Contract"] == "search/1"
-    assert response.data["results"][0]["title"] == "Remote Page"
+    assert response.data["results"][0]["title"] == "Remote Hit"
+
+
+def test_internal_search_drops_hits_hidden_in_the_database(search_service, user):
+    """A stale index cannot return a deleted page through the proxy."""
+    url, state = search_service
+    page = make_page(title="Hidden Remote Hit", main="Body", author=user)
+    state["hit_page_id"] = page.pk
+    page.is_deleted = True
+    page.save(update_fields=["is_deleted"])
+
+    with override_settings(
+        DJANKI_SEARCH_SERVICE_URL=url,
+        DJANKI_INTERNAL_TOKEN=TOKEN,
+        DJANKI_OUTBOX_SINK="apps.search.services.remote.push_event",
+    ):
+        response = APIClient().get(
+            "/internal/v1/search",
+            {"q": "lighthouse"},
+            HTTP_X_DJANKI_INTERNAL_TOKEN=TOKEN,
+        )
+
+    assert response.status_code == 200
+    assert response.data["results"] == []
+
+
+def test_internal_search_uses_database_without_the_remote_sink(search_service, user):
+    """An unmaintained remote index is not trusted as the query authority."""
+    url, state = search_service
+
+    with override_settings(
+        DJANKI_SEARCH_SERVICE_URL=url,
+        DJANKI_INTERNAL_TOKEN=TOKEN,
+        DJANKI_OUTBOX_SINK="apps.core.services.outbox.log_sink",
+    ):
+        response = APIClient().get(
+            "/internal/v1/search",
+            {"q": "lighthouse"},
+            HTTP_X_DJANKI_INTERNAL_TOKEN=TOKEN,
+        )
+
+    assert response.status_code == 200
+    assert response.data["results"] == []
+    assert not any(request[0] == "GET" for request in state["requests"])
 
 
 def test_internal_search_proxy_still_enforces_read(search_service, user):
@@ -175,7 +230,11 @@ def test_internal_search_proxy_still_enforces_read(search_service, user):
     config.anonymous_read = False
     config.save(update_fields=["anonymous_read"])
 
-    with override_settings(DJANKI_SEARCH_SERVICE_URL=url, DJANKI_INTERNAL_TOKEN=TOKEN):
+    with override_settings(
+        DJANKI_SEARCH_SERVICE_URL=url,
+        DJANKI_INTERNAL_TOKEN=TOKEN,
+        DJANKI_OUTBOX_SINK="apps.search.services.remote.push_event",
+    ):
         response = APIClient().get(
             "/internal/v1/search",
             {"q": "secret"},

@@ -112,7 +112,7 @@ def get_client() -> RemoteSearchClient | None:
 def document_payload(page: Page) -> dict | None:
     """Build the index document for a page's visible current revision."""
     revision = page.current_revision
-    if revision is None or page.is_deleted or revision.suppressed:
+    if revision is None or page.is_deleted or page.is_suppressed or revision.suppressed:
         return None
     state = get_revision_state(revision)
     properties = state[SlotRole.PROPERTIES].as_json()
@@ -166,7 +166,7 @@ def rebuild_remote_search_index() -> int:
     client.reset()
     pushed = 0
     pages = (
-        Page.objects.filter(is_deleted=False)
+        Page.objects.filter(is_deleted=False, is_suppressed=False)
         .exclude(current_revision__isnull=True)
         .select_related("current_revision")
         .order_by("pk")

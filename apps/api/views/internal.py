@@ -20,6 +20,7 @@ from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.models.page import Page
 from apps.core.permissions import can
 from apps.core.services.parser import (
     PARSER_CONTRACT_NAME,
@@ -105,16 +106,16 @@ class InternalSearchView(APIView):
         if not can(actor, "read"):
             raise PermissionDenied("You may not search this wiki")
         client = get_client()
-        if client is not None:
-            response = Response(
-                {
-                    "results": client.search(
-                        params["q"],
-                        limit=params["limit"],
-                        offset=params["offset"],
-                    )
-                }
+        sink = getattr(settings, "DJANKI_OUTBOX_SINK", "")
+        if client is not None and sink == "apps.search.services.remote.push_event":
+            results = _visible_remote_hits(
+                client.search(
+                    params["q"],
+                    limit=params["limit"],
+                    offset=params["offset"],
+                )
             )
+            response = Response({"results": results})
             response["X-Djanki-Contract"] = f"{SEARCH_CONTRACT_NAME}/{SEARCH_CONTRACT_VERSION}"
             return response
         documents = list(
@@ -137,6 +138,27 @@ class InternalSearchView(APIView):
         )
         response["X-Djanki-Contract"] = f"{SEARCH_CONTRACT_NAME}/{SEARCH_CONTRACT_VERSION}"
         return response
+
+
+def _visible_remote_hits(results: list[dict]) -> list[dict]:
+    """Re-apply database visibility to remote hits so a stale index cannot leak."""
+    page_ids: list[int] = []
+    for result in results:
+        if isinstance(result, dict) and isinstance(result.get("page_id"), int):
+            page_ids.append(result["page_id"])
+    visible = set(
+        Page.objects.filter(
+            pk__in=page_ids,
+            is_deleted=False,
+            is_suppressed=False,
+            current_revision__suppressed=False,
+        ).values_list("pk", flat=True)
+    )
+    return [
+        result
+        for result in results
+        if isinstance(result, dict) and result.get("page_id") in visible
+    ]
 
 
 def _resolve_actor(username: str | None):

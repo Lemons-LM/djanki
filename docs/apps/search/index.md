@@ -42,7 +42,10 @@ makes search replaceable. Two implementations satisfy search-v1:
   query path for the public REST API and the web UI.
 
 Django switches the internal search endpoint to the Rust service when
-`DJANKI_SEARCH_SERVICE_URL` is set. Index maintenance is driven by the outbox:
+`DJANKI_SEARCH_SERVICE_URL` is set **and** `DJANKI_OUTBOX_SINK` points at
+`apps.search.services.remote.push_event`; otherwise it stays on the database path
+(fail closed). Remote hits are re-checked against the database visibility rules
+before they are returned, so a stale index cannot leak deleted or suppressed pages. Index maintenance is driven by the outbox:
 
 ```bash
 # keep the Rust index in step with revision/page events
@@ -58,9 +61,9 @@ uv run python manage.py push_search_index
 ```
 
 The sink upserts the current document on `revision.created/deleted/restored` and
-`page.restored`, and removes it on `page.deleted`. Documents are only indexed when
-the page is live and its current revision is not suppressed. Full rebuilds reset
-the index and push every visible current page.
+`page.restored`, and removes it on `page.deleted`. Documents are only indexed when the page is live and not page-suppressed and its
+current revision is not suppressed. Full rebuilds reset the index and push every
+visible current page.
 
 ## Limitations
 
