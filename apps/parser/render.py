@@ -125,12 +125,17 @@ def render_wikitext_html(
             flush_list()
             flush_definitions()
             table_lines = [line]
+            depth = 1
             while index < len(lines):
                 table_lines.append(lines[index])
-                if lines[index].strip().startswith("|}"):
-                    index += 1
-                    break
+                stripped_line = lines[index].strip()
+                if stripped_line.startswith("{|"):
+                    depth += 1
+                elif stripped_line.startswith("|}"):
+                    depth -= 1
                 index += 1
+                if depth == 0:
+                    break
             blocks.append(_render_table(table_lines, link_prefix, image_map))
             continue
 
@@ -171,22 +176,51 @@ def render_wikitext_html(
 
 
 def _render_table(lines: list[str], link_prefix: str, image_map: Mapping[str, str]) -> str:
-    """Render a minimal ``{| ... |}`` table.
+    """Render a minimal ``{| ... |}`` table, including nested tables.
 
     Supports ``|-`` rows, ``!`` header and ``|`` data cells split by ``!!``/``||``,
-    ``|+`` captions, and ``class="..."`` on the table and on cells. Other
-    attributes are ignored.
+    ``|+`` captions, ``class``/``id`` attributes, and nested ``{| ... |}`` blocks
+    inside the current cell.
     """
     rows: list[list[tuple[str, str | None, str]]] = []
     caption: str | None = None
     table_class: str | None = None
+    table_id: str | None = None
+    nested_tables: list[str] = []
     current: list[tuple[str, str | None, str]] | None = None
-    for raw in lines:
-        stripped = raw.strip()
-        if not stripped or stripped.startswith("|}"):
-            continue
+    index = 0
+    while index < len(lines):
+        stripped = lines[index].strip()
+        position = index
+        index += 1
         if stripped.startswith("{|"):
-            table_class = _class_attribute(stripped[2:])
+            if position == 0:
+                table_class, table_id = _table_attributes(stripped[2:])
+                continue
+            block: list[str] = []
+            depth = 0
+            while position < len(lines):
+                block.append(lines[position])
+                inner = lines[position].strip()
+                if inner.startswith("{|"):
+                    depth += 1
+                elif inner.startswith("|}"):
+                    depth -= 1
+                position += 1
+                if depth == 0:
+                    break
+            index = position
+            if current is None:
+                current = []
+                rows.append(current)
+            if not current:
+                current.append(("td", None, ""))
+            kind, cell_class, text = current[-1]
+            token = f"\x00TABLE{len(nested_tables)}\x00"
+            current[-1] = (kind, cell_class, f"{text} {token}".strip())
+            nested_tables.append(_render_table(block, link_prefix, image_map))
+            continue
+        if not stripped or stripped.startswith("|}"):
             continue
         if stripped.startswith("|+"):
             caption = stripped[2:].strip()
@@ -211,7 +245,12 @@ def _render_table(lines: list[str], link_prefix: str, image_map: Mapping[str, st
             kind, cell_class, text = current[-1]
             current[-1] = (kind, cell_class, f"{text} {stripped}".strip())
 
-    opening = '<table class="{}">'.format(escape(table_class)) if table_class else "<table>"
+    attributes = []
+    if table_class:
+        attributes.append(f'class="{escape(table_class)}"')
+    if table_id:
+        attributes.append(f'id="{escape(table_id)}"')
+    opening = f"<table {' '.join(attributes)}>" if attributes else "<table>"
     parts = [opening]
     if caption:
         parts.append(f"<caption>{_render_inline(caption, link_prefix, image_map)}</caption>")
@@ -220,13 +259,25 @@ def _render_table(lines: list[str], link_prefix: str, image_map: Mapping[str, st
             continue
         parts.append("<tr>")
         for kind, cell_class, text in row:
+            rendered = _render_inline(text, link_prefix, image_map)
+            for nested_index, nested_html in enumerate(nested_tables):
+                rendered = rendered.replace(f"\x00TABLE{nested_index}\x00", nested_html)
             attribute = f' class="{escape(cell_class)}"' if cell_class else ""
-            parts.append(
-                f"<{kind}{attribute}>{_render_inline(text, link_prefix, image_map)}</{kind}>"
-            )
+            parts.append(f"<{kind}{attribute}>{rendered}</{kind}>")
         parts.append("</tr>")
     parts.append("</table>")
     return "".join(parts)
+
+
+def _table_attributes(fragment: str) -> tuple[str | None, str | None]:
+    """Return ``(class, id)`` from a table attribute fragment."""
+    return _class_attribute(fragment), _id_attribute(fragment)
+
+
+def _id_attribute(fragment: str) -> str | None:
+    """Return the value of an ``id="..."`` fragment, if present."""
+    match = re.search(r"\bid\s*=\s*[\"']([^\"']*)[\"']", fragment, re.IGNORECASE)
+    return match.group(1) if match is not None else None
 
 
 def _class_attribute(fragment: str) -> str | None:

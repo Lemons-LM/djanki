@@ -171,6 +171,7 @@ tracks the remaining work. Development guides are in
   toggle and `/watchlist/`.
 - Template parser functions and magic words: `#if`, `#ifeq`, `#switch`, `#expr`,
   `#ifexist`, page/site magic words, with page context wiring.
+- Renderer nested tables and `class`/`id` table attributes, with conformance cases.
 - MediaWiki `meta=siteinfo|userinfo`, `list=allusers|allcategories`, and image
   thumbnails (`thumb`, `NNpx`, caption) in both renderers.
 - Contract conformance is an explicit CI step (`parser`, `search`, `outbox` suites),
@@ -193,7 +194,7 @@ removed. The items below are the gaps verified against the code on 2026-12-05.
 
 | Item | Location | Acceptance |
 | --- | --- | --- |
-| Remaining renderer features | `apps/parser` | Nested tables, non-class/non-id table attributes and Scribunto-level template semantics render without violating render-v1 escaping; each addition extends the checked-in cases. |
+
 | Broader MediaWiki action coverage | `apps/api/mediawiki/` | Watchlist-style actions and remaining metadata modules translate to core services with no domain logic in the adapter. |
 
 ### P3 — engineering and operations

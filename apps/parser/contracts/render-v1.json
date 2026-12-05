@@ -192,6 +192,16 @@
       "name": "table-and-cell-classes",
       "wikitext": "{| class=\"wikitable\"\n|-\n| class=\"hl\" | Value\n|}",
       "html": "<table class=\"wikitable\"><tr><td class=\"hl\">Value</td></tr></table>"
+    },
+    {
+      "name": "nested-table",
+      "wikitext": "{|\n|-\n| Outer\n{|\n|-\n| Inner\n|}\n|}",
+      "html": "<table><tr><td>Outer <table><tr><td>Inner</td></tr></table></td></tr></table>"
+    },
+    {
+      "name": "table-id-attribute",
+      "wikitext": "{| id=\"t1\"\n|-\n| A\n|}",
+      "html": "<table id=\"t1\"><tr><td>A</td></tr></table>"
     }
   ]
 }

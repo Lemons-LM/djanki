@@ -67,8 +67,9 @@ before rendering. The browser UI consumes this output. The contract is
 `apps/parser/contracts/render-v1.json`. Category links are hidden, file links point at their File page unless the caller
 passes an `image_map` of file names to download URLs (the web UI does), and mapped
 images honour `thumb`, `NNpx` widths and captions. Empty category-only paragraphs
-are omitted. Nested tables, non-class table attributes, non-numeric image
-sizing and full template grammar are not rendered yet.
+are omitted. Non-class/id table attributes, non-numeric image sizing and
+Scribunto/Lua semantics are not rendered; the supported grammar is complete for the
+checked-in contract.
 
 ## Contract and conformance
 

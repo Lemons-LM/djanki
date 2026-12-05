@@ -35,11 +35,17 @@ pub fn render_html(wikitext: &str, link_prefix: &str, images: &BTreeMap<String, 
             flush_list(&mut list_lines, link_prefix, images, &mut blocks);
             flush_definitions(&mut definition_lines, link_prefix, images, &mut blocks);
             let mut table_lines = vec![line];
+            let mut depth = 1;
             while index < lines.len() {
                 table_lines.push(lines[index]);
-                let closing = lines[index].trim_start().starts_with("|}");
+                let stripped_line = lines[index].trim_start();
+                if stripped_line.starts_with("{|") {
+                    depth += 1;
+                } else if stripped_line.starts_with("|}") {
+                    depth -= 1;
+                }
                 index += 1;
-                if closing {
+                if depth == 0 {
                     break;
                 }
             }
@@ -238,14 +244,57 @@ fn render_table(lines: &[&str], link_prefix: &str, images: &BTreeMap<String, Str
     let mut rows: Vec<Vec<(&'static str, Option<String>, String)>> = Vec::new();
     let mut caption: Option<String> = None;
     let mut table_class: Option<String> = None;
+    let mut table_id: Option<String> = None;
+    let mut nested_tables: Vec<String> = Vec::new();
     let mut current: Option<usize> = None;
-    for raw in lines {
-        let stripped = raw.trim();
-        if stripped.is_empty() || stripped.starts_with("|}") {
+    let mut index = 0;
+    while index < lines.len() {
+        let stripped = lines[index].trim();
+        let position = index;
+        index += 1;
+        if stripped.starts_with("{|") {
+            if position == 0 {
+                let (class, id) = table_attributes(&stripped[2..]);
+                table_class = class;
+                table_id = id;
+                continue;
+            }
+            let mut block: Vec<&str> = Vec::new();
+            let mut depth = 0;
+            let mut cursor = position;
+            while cursor < lines.len() {
+                block.push(lines[cursor]);
+                let inner = lines[cursor].trim();
+                if inner.starts_with("{|") {
+                    depth += 1;
+                } else if inner.starts_with("|}") {
+                    depth -= 1;
+                }
+                cursor += 1;
+                if depth == 0 {
+                    break;
+                }
+            }
+            index = cursor;
+            if current.is_none() {
+                rows.push(Vec::new());
+                current = Some(rows.len() - 1);
+            }
+            let row = current.unwrap();
+            if rows[row].is_empty() {
+                rows[row].push(("td", None, String::new()));
+            }
+            let token = format!("\u{0}TABLE{}\u{0}", nested_tables.len());
+            if let Some((_, _, text)) = rows[row].last_mut() {
+                if !text.is_empty() {
+                    text.push(' ');
+                }
+                text.push_str(&token);
+            }
+            nested_tables.push(render_table(&block, link_prefix, images));
             continue;
         }
-        if let Some(header) = stripped.strip_prefix("{|") {
-            table_class = class_attribute(header);
+        if stripped.is_empty() || stripped.starts_with("|}") {
             continue;
         }
         if let Some(text) = stripped.strip_prefix("|+") {
@@ -264,7 +313,7 @@ fn render_table(lines: &[&str], link_prefix: &str, images: &BTreeMap<String, Str
         } else {
             if let Some(position) = current {
                 if let Some((_, _, text)) = rows[position].last_mut() {
-                    *text = format!("{text} {}", stripped);
+                    *text = format!("{text} {}", stripped).trim().to_string();
                 }
             }
             continue;
@@ -284,9 +333,17 @@ fn render_table(lines: &[&str], link_prefix: &str, images: &BTreeMap<String, Str
         }
     }
 
-    let opening = match table_class {
-        Some(class) => format!("<table class=\"{}\">", escape_html(&class)),
-        None => "<table>".to_string(),
+    let mut attributes = Vec::new();
+    if let Some(class) = table_class {
+        attributes.push(format!("class=\"{}\"", escape_html(&class)));
+    }
+    if let Some(id) = table_id {
+        attributes.push(format!("id=\"{}\"", escape_html(&id)));
+    }
+    let opening = if attributes.is_empty() {
+        "<table>".to_string()
+    } else {
+        format!("<table {}>", attributes.join(" "))
     };
     let mut html = opening;
     if let Some(caption) = caption {
@@ -300,19 +357,37 @@ fn render_table(lines: &[&str], link_prefix: &str, images: &BTreeMap<String, Str
         }
         html.push_str("<tr>");
         for (kind, class, text) in row {
+            let mut rendered = render_inline(&text, link_prefix, images);
+            for (nested_index, nested_html) in nested_tables.iter().enumerate() {
+                rendered = rendered.replace(&format!("\u{0}TABLE{nested_index}\u{0}"), nested_html);
+            }
             let attribute = match class {
                 Some(class) => format!(" class=\"{}\"", escape_html(&class)),
                 None => String::new(),
             };
-            html.push_str(&format!(
-                "<{kind}{attribute}>{}</{kind}>",
-                render_inline(&text, link_prefix, images)
-            ));
+            html.push_str(&format!("<{kind}{attribute}>{rendered}</{kind}>"));
         }
         html.push_str("</tr>");
     }
     html.push_str("</table>");
     html
+}
+
+fn table_attributes(fragment: &str) -> (Option<String>, Option<String>) {
+    (class_attribute(fragment), id_attribute(fragment))
+}
+
+fn id_attribute(fragment: &str) -> Option<String> {
+    let lower = fragment.to_lowercase();
+    let position = lower.find("id")?;
+    let rest = fragment[position + 2..].trim_start();
+    let rest = rest.strip_prefix('=')?.trim_start();
+    let quote = rest.chars().next()?;
+    if quote != '"' && quote != '\'' {
+        return None;
+    }
+    let end = rest[1..].find(quote)?;
+    Some(rest[1..1 + end].to_string())
 }
 
 fn class_attribute(fragment: &str) -> Option<String> {
