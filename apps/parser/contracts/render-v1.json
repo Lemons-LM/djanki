@@ -172,6 +172,21 @@
       "name": "image-alias-renders-as-file-page-link",
       "wikitext": "[[Image:Other.png]]",
       "html": "<p><a class=\"file\" href=\"/wiki/Image%3AOther.png\">Other.png</a></p>"
+    },
+    {
+      "name": "definition-on-one-line",
+      "wikitext": "; Term : Definition",
+      "html": "<dl><dt>Term</dt><dd>Definition</dd></dl>"
+    },
+    {
+      "name": "definition-on-split-lines",
+      "wikitext": "; Term\n: Definition",
+      "html": "<dl><dt>Term</dt><dd>Definition</dd></dl>"
+    },
+    {
+      "name": "indented-definition",
+      "wikitext": ": Indented",
+      "html": "<dl><dd>Indented</dd></dl>"
     }
   ]
 }

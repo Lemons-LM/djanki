@@ -28,7 +28,7 @@ Escaped HTML as a string:
 ### Tag and escaping rules fixed by v1
 
 - The renderer generates only `p`, `h1`–`h6`, `ul`, `ol`, `li`, `a`, `strong`,
-  `em`, `table`, `tr`, `th`, `td` and `caption`. Every other character from the
+  `em`, `table`, `tr`, `th`, `td`, `caption`, `dl`, `dt` and `dd`. Every other character from the
   source is HTML-escaped; raw HTML is never passed through, including inside link
   captions and headings.
 - `== heading ==` through `====== heading ======` become `h2`–`h6`; a leading or
@@ -49,6 +49,8 @@ Escaped HTML as a string:
 - `[https://url label]` becomes `<a href="url" rel="nofollow">label</a>`; without a
   label the URL is the label. Only `http` and `https` URLs are linked; any other
   bracketed text stays escaped plain text.
+- Consecutive `;`/`:` lines form a `dl`; `; term : definition` splits into
+  `dt`/`dd`, and a `:` line alone becomes `dd`.
 - `'''text'''` becomes `strong`; `''text''` becomes `em`, including inside link
   captions.
 - `{| ... |}` becomes a `table`. `|-` starts a row, `!` cells (split by `!!`)
@@ -58,8 +60,8 @@ Escaped HTML as a string:
 
 ### Not fixed by v1
 
-Table attributes and nested tables, embedded image rendering, definitions,
-section transclusion and full template grammar are not rendered. Each is additive work under
+Table attributes and nested tables, embedded image rendering, section
+transclusion and full template grammar are not rendered. Each is additive work under
 the same tag/escaping rules and requires new conformance cases or a new version.
 
 ## Conformance suite

@@ -148,6 +148,8 @@ tracks the remaining work. Development guides are in
   download link, making rendered file links reachable.
 - Web UI revision diffs: `?diff=prev&oldid=` and `?diff=N&oldid=M` render unified
   main-slot diffs with page, suppression and parent checks.
+- Renderer definition lists: `;`/`:` lines become `dl`/`dt`/`dd`, including the
+  same-line `; term : definition` form.
 - Contract conformance is an explicit CI step (`parser`, `search`, `outbox` suites),
   and `docs/common/index.md` now documents the real `common/` helpers and the
   intentional `infrastructure/` placeholder.
@@ -168,7 +170,7 @@ removed. The items below are the gaps verified against the code on 2026-12-05.
 
 | Item | Location | Acceptance |
 | --- | --- | --- |
-| Remaining renderer features | `apps/parser` | Table attributes/nesting, embedded images, definitions and full template grammar render without violating render-v1 escaping; each addition extends the checked-in cases. |
+| Remaining renderer features | `apps/parser` | Table attributes/nesting, embedded images and full template grammar render without violating render-v1 escaping; each addition extends the checked-in cases. |
 | Broader MediaWiki action coverage | `apps/api/mediawiki/` | `prop=fileusage` and watchlist-style actions translate to core services with no domain logic in the adapter. |
 
 ### P3 — engineering and operations

@@ -21,6 +21,7 @@ from django.utils.html import escape
 from apps.core.namespaces import namespace_name
 
 _LIST_RE = re.compile(r"^(?P<marks>[*#]+)\s*(?P<text>.*)$")
+_DEFINITION_RE = re.compile(r"^(?P<mark>[;:])\s*(?P<text>.*)$")
 _INLINE_LINK_RE = re.compile(
     r"\[\[(?P<target>[^\[\]|]+)(?:\|(?P<label>[^\[\]]*))?\]\]"
     r"|\[(?P<url>https?://[^\s\]]+)(?:\s+(?P<external_label>[^\]]+))?\]"
@@ -80,6 +81,7 @@ def render_wikitext_html(wikitext: str, *, link_prefix: str = "/wiki/") -> str:
     blocks: list[str] = []
     paragraph: list[str] = []
     list_lines: list[tuple[str, str]] = []
+    definition_lines: list[tuple[str, str]] = []
 
     def flush_paragraph() -> None:
         if paragraph:
@@ -93,6 +95,11 @@ def render_wikitext_html(wikitext: str, *, link_prefix: str = "/wiki/") -> str:
             blocks.append(_render_list(list_lines, link_prefix))
             list_lines.clear()
 
+    def flush_definitions() -> None:
+        if definition_lines:
+            blocks.append(_render_definitions(definition_lines, link_prefix))
+            definition_lines.clear()
+
     lines = text.split("\n")
     index = 0
     while index < len(lines):
@@ -101,11 +108,13 @@ def render_wikitext_html(wikitext: str, *, link_prefix: str = "/wiki/") -> str:
         if not line.strip():
             flush_paragraph()
             flush_list()
+            flush_definitions()
             continue
 
         if line.strip().startswith("{|"):
             flush_paragraph()
             flush_list()
+            flush_definitions()
             table_lines = [line]
             while index < len(lines):
                 table_lines.append(lines[index])
@@ -120,6 +129,7 @@ def render_wikitext_html(wikitext: str, *, link_prefix: str = "/wiki/") -> str:
         if heading is not None:
             flush_paragraph()
             flush_list()
+            flush_definitions()
             level, heading_text = heading
             body = _render_inline(heading_text, link_prefix)
             blocks.append(f"<h{level}>{body}</h{level}>")
@@ -128,14 +138,26 @@ def render_wikitext_html(wikitext: str, *, link_prefix: str = "/wiki/") -> str:
         list_match = _LIST_RE.match(line)
         if list_match is not None:
             flush_paragraph()
+            flush_definitions()
             list_lines.append((list_match.group("marks"), list_match.group("text")))
             continue
 
+        definition_match = _DEFINITION_RE.match(line)
+        if definition_match is not None:
+            flush_paragraph()
+            flush_list()
+            definition_lines.append(
+                (definition_match.group("mark"), definition_match.group("text"))
+            )
+            continue
+
         flush_list()
+        flush_definitions()
         paragraph.append(line.strip())
 
     flush_paragraph()
     flush_list()
+    flush_definitions()
     return "\n".join(blocks)
 
 
@@ -185,6 +207,21 @@ def _render_table(lines: list[str], link_prefix: str) -> str:
         parts.extend(f"<{kind}>{_render_inline(text, link_prefix)}</{kind}>" for kind, text in row)
         parts.append("</tr>")
     parts.append("</table>")
+    return "".join(parts)
+
+
+def _render_definitions(lines: list[tuple[str, str]], link_prefix: str) -> str:
+    """Render consecutive ``;``/``:`` lines as a definition list."""
+    parts = ["<dl>"]
+    for mark, text in lines:
+        if mark == ";":
+            term, separator, definition = text.partition(":")
+            parts.append(f"<dt>{_render_inline(term.strip(), link_prefix)}</dt>")
+            if separator:
+                parts.append(f"<dd>{_render_inline(definition.strip(), link_prefix)}</dd>")
+        else:
+            parts.append(f"<dd>{_render_inline(text.strip(), link_prefix)}</dd>")
+    parts.append("</dl>")
     return "".join(parts)
 
 

@@ -39,7 +39,7 @@ The service must pass the same conformance tests as the in-process implementatio
 
 `render.RegexWikitextParser.render_html` (reached through
 `apps.core.services.parser.render_wikitext`) renders headings, internal and
-`[https://…]` external links, nested `ul`/`ol` lists, `{| ... |}` tables and
+`[https://…]` external links, nested `ul`/`ol` lists, `{| ... |}` tables, `;`/`:` definition lists and
 `'''bold'''`/`''italic''` to escaped HTML. Raw HTML is always
 escaped, including in link captions. Templates are expanded by `apps.template`
 before rendering. The browser UI consumes this output. The contract is
