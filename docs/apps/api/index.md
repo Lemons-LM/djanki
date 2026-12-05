@@ -222,10 +222,12 @@ key back (including `continue`) to fetch the next page. `allpages`/`prefixsearch
 tokens are title keys, while `search`/`recentchanges`/`logevents` tokens are offsets.
 An exhausted module omits `continue`.
 
-`action=query` supports `prop=info|revisions|categories|links|images`. `categories` reads
+`action=query` supports `prop=info|revisions|categories|links|images|imageinfo`. `categories` reads
 the properties slot and emits registered category-namespace titles; `links` uses the
 parser's link extraction, strips fragments, deduplicates and resolves namespace
-prefixes; `images` lists unique file links as File-namespace titles. With
+prefixes; `images` lists unique file links as File-namespace titles; `imageinfo` on a
+File title returns local metadata (`url`, `size`, `sha1`, `mime`, `timestamp`,
+`user`) or the MediaWiki `missing` marker. With
 `prop=revisions`, `rvlimit`
 (1–500, default 10) and `rvprop=ids|timestamp|user|comment|size|flags|content`
 select the returned fields; revisions are newest first, suppressed revisions are

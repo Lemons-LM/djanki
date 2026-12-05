@@ -463,6 +463,42 @@ def test_mediawiki_query_categories_and_links(api_client):
     ]
 
 
+def test_mediawiki_prop_imageinfo(user, api_client, settings, tmp_path):
+    """``prop=imageinfo`` returns File metadata and a missing marker."""
+    settings.MEDIA_ROOT = str(tmp_path)
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from apps.file.services.files import upload_file
+
+    upload_file(
+        uploaded_file=SimpleUploadedFile("Info.txt", b"metadata"),
+        author=user,
+    )
+
+    response = api_client.get(
+        "/api.php",
+        {"action": "query", "title": "File:Info.txt", "prop": "imageinfo"},
+    )
+    missing = api_client.get(
+        "/api.php",
+        {"action": "query", "title": "File:Missing.png", "prop": "imageinfo"},
+    )
+
+    assert response.status_code == 200
+    page = next(iter(response.data["query"]["pages"].values()))
+    assert page["title"] == "File:Info.txt"
+    assert page["imagerepository"] == "local"
+    info = page["imageinfo"][0]
+    assert info["size"] == len(b"metadata")
+    assert info["mime"] == "text/plain"
+    assert info["sha1"]
+    assert info["url"].startswith("/api/v1/files/")
+
+    assert missing.status_code == 200
+    missing_page = missing.data["query"]["pages"]["-1"]
+    assert missing_page["missing"] == ""
+
+
 def test_mediawiki_list_allimages(user, api_client, settings, tmp_path):
     """``list=allimages`` lists file records with continuation."""
     settings.MEDIA_ROOT = str(tmp_path)

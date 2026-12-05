@@ -112,6 +112,10 @@ class MediaWikiActionView(APIView):
     def _query(self, request, values: dict) -> Response:
         """Return page metadata and, when requested, revision history."""
         title, namespace = _split_title(values["title"], values["namespace"])
+        props = values.get("prop_set", set())
+        file_namespace = NAMESPACE_IDS_BY_NAME.get("file", 6)
+        if "imageinfo" in props and namespace == file_namespace:
+            return self._image_info(request, title, file_namespace)
         resolution = resolve_title(title, namespace)
         page = resolution.page
         require(request.user, "read", page)
@@ -137,6 +141,57 @@ class MediaWikiActionView(APIView):
         if "images" in props:
             page_payload["images"] = self._image_rows(main_content.text)
         return Response({"query": {"pages": {str(page.pk): page_payload}}})
+
+    def _image_info(self, request, title: str, file_namespace: int) -> Response:
+        """Return metadata for a File-namespace title."""
+        from apps.file.models import File
+
+        require(request.user, "read")
+        normalized = normalize_title(title, file_namespace)
+        full_title = _full_title(normalized.display, file_namespace)
+        file_record = File.objects.filter(
+            namespace=file_namespace,
+            title=normalized.display,
+            is_deleted=False,
+        ).first()
+        if file_record is None:
+            return Response(
+                {
+                    "query": {
+                        "pages": {"-1": {"ns": file_namespace, "title": full_title, "missing": ""}}
+                    }
+                }
+            )
+        return Response(
+            {
+                "query": {
+                    "pages": {
+                        str(file_record.pk): {
+                            "ns": file_namespace,
+                            "title": full_title,
+                            "imagerepository": "local",
+                            "imageinfo": [
+                                {
+                                    "url": reverse(
+                                        "api-file-download",
+                                        kwargs={"file_id": file_record.pk},
+                                    ),
+                                    "size": file_record.size,
+                                    "sha1": file_record.sha1,
+                                    "mime": file_record.mime_type,
+                                    "timestamp": file_record.created_at.isoformat(),
+                                    "user": (
+                                        file_record.uploaded_by.username
+                                        if file_record.uploaded_by
+                                        else ""
+                                    ),
+                                }
+                            ],
+                        }
+                    }
+                }
+            }
+        )
 
     def _image_rows(self, text: str) -> list[dict]:
         """Return unique file links as File-namespace titles."""
