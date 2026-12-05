@@ -32,6 +32,16 @@ metadata (redirect target, links, templates). The contract does not name the eng
 so the Rust implementation can replace the regex engine without changing callers.
 The service must pass the same conformance tests as the in-process implementation.
 
+## Contract and conformance
+
+The versioned, engine-neutral contract is [parse-v1](../../contracts/parse-v1.md).
+Its canonical cases are `apps/parser/contracts/parse-v1.json`; the Python adapter
+`apps.parser.conformance` runs them. `check_parser_conformance()` returns failure
+lines (an empty list means pass) and `assert_parser_conformance()` raises on any
+failure. The tests run the suite against the regex engine, a stub replacement and
+two deliberately broken implementations, so the suite cannot pass vacuously. A new
+engine is replaceable only when this suite still passes (ADR 0014).
+
 ## Usage
 
 ```python

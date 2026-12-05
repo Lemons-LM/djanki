@@ -1,0 +1,23 @@
+# Component Contracts
+
+Versioned, implementation-neutral contracts between Djanki components, as required
+by [ADR 0014](../arch/decisions/0014-replaceable-components-and-language-neutrality.md).
+Each contract names its version, its request and response shapes, and the
+conformance fixture that every implementation must pass.
+
+| Contract | Version | Contract file | Conformance fixture | Python adapter |
+| --- | --- | --- | --- | --- |
+| Wikitext parser | 1 | [parse-v1.md](parse-v1.md) | `apps/parser/contracts/parse-v1.json` | `apps.parser.conformance` |
+
+The public REST API contract is generated from OpenAPI at `/api/schema/` and is
+described in [API docs](../apps/api/index.md); it is not duplicated here. Internal
+synchronous contracts live under `/internal/v1/`, and asynchronous events use the
+versioned envelope described in [components](../arch/components.md).
+
+## Adding a contract
+
+1. Write the page here and bump/declare the version.
+2. Check the canonical fixture into the owning app (JSON, not prose-only).
+3. Add conformance tests in CI, including a stub implementation that passes and a
+   deliberately broken implementation that fails.
+4. Link the contract from the owning app's `docs/apps/<app>/index.md`.

@@ -43,6 +43,20 @@ an implementation detail behind that contract.
 The catalog is intentionally small. Splitting a row into several services requires a
 new ADR that names the consistency boundary and the failure model.
 
+## Current contract status
+
+| Component | Versioned contract | Conformance tests |
+| --- | --- | --- |
+| Parser | [parse-v1](../contracts/parse-v1.md), fixture `apps/parser/contracts/parse-v1.json` | `apps/parser/tests.py` — reference engine, stub replacement, and deliberately broken parsers |
+| Public API | OpenAPI 3 at `/api/schema/` | `apps/api/tests/` |
+| Core write service | Not yet written as `/internal/v1/` contract; covered by service tests | `apps/core/tests/` |
+| Search | Not yet written | Not yet |
+| Events / outbox | Not yet written | Not yet |
+
+Phase 0 is therefore partially complete: the parser is the first component with a
+checked-in contract and a conformance suite that a different implementation can
+pass. Search and the outbox contracts are the next phase-0 work.
+
 ## Contracts
 
 ### Public HTTP API

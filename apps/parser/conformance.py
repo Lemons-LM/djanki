@@ -1,0 +1,116 @@
+"""Engine-neutral conformance suite for the v1 wikitext parser contract.
+
+The canonical cases live in ``contracts/parse-v1.json`` instead of in Python, so
+the future Rust service (and any other implementation) can run exactly the same
+suite. This module only adapts the checked-in fixture to the
+:class:`apps.core.services.parser.WikitextParser` protocol.
+
+The contract is behavioral: implementations may use regexes, a lexer, or an
+external process, but they must return the same :class:`ParsedWikitext` values.
+A component counts as replaceable only when a different implementation passes
+these cases (ADR 0014).
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Iterable
+
+from apps.core.services.parser import ParsedWikitext, WikitextParser
+
+CONTRACT_NAME = "wikitext-parser"
+CONTRACT_VERSION = 1
+"""Version of the checked-in parser contract. Bump it for breaking changes."""
+
+CASES_PATH = Path(__file__).parent / "contracts" / "parse-v1.json"
+"""Path to the canonical v1 conformance cases."""
+
+
+@dataclass(frozen=True)
+class ConformanceCase:
+    """One input document and the exact result every implementation must return."""
+
+    name: str
+    wikitext: str
+    expected: ParsedWikitext
+
+
+def load_conformance_cases(path: Path = CASES_PATH) -> list[ConformanceCase]:
+    """Load and validate the checked-in conformance cases.
+
+    Raises:
+        ValueError: If the file names another contract, another version, or a
+            case is missing a required field.
+    """
+    payload: Any = json.loads(path.read_text(encoding="utf-8"))
+    if payload.get("contract") != CONTRACT_NAME:
+        raise ValueError(f"expected contract {CONTRACT_NAME!r}, got {payload.get('contract')!r}")
+    if payload.get("version") != CONTRACT_VERSION:
+        raise ValueError(
+            f"expected contract version {CONTRACT_VERSION}, got {payload.get('version')!r}"
+        )
+
+    cases: list[ConformanceCase] = []
+    for raw in payload["cases"]:
+        cases.append(
+            ConformanceCase(
+                name=raw["name"],
+                wikitext=raw["wikitext"],
+                expected=ParsedWikitext(
+                    redirect_target=raw["expected"]["redirect_target"],
+                    link_targets=list(raw["expected"]["link_targets"]),
+                    template_targets=list(raw["expected"]["template_targets"]),
+                ),
+            )
+        )
+    return cases
+
+
+def check_parser_conformance(
+    parser: WikitextParser, cases: Iterable[ConformanceCase] | None = None
+) -> list[str]:
+    """Run the conformance cases against ``parser``.
+
+    Returns:
+        Human-readable failure lines, one per differing field. An empty list
+        means the implementation satisfies the v1 contract.
+    """
+    failures: list[str] = []
+    for case in load_conformance_cases() if cases is None else cases:
+        try:
+            actual = parser.parse(case.wikitext)
+        except Exception as exc:  # noqa: BLE001 - one bad case must not hide the rest
+            failures.append(f"{case.name}: raised {type(exc).__name__}: {exc}")
+            continue
+        if actual.redirect_target != case.expected.redirect_target:
+            failures.append(
+                f"{case.name}: redirect_target {actual.redirect_target!r} != "
+                f"{case.expected.redirect_target!r}"
+            )
+        if actual.link_targets != case.expected.link_targets:
+            failures.append(
+                f"{case.name}: link_targets {actual.link_targets!r} != "
+                f"{case.expected.link_targets!r}"
+            )
+        if actual.template_targets != case.expected.template_targets:
+            failures.append(
+                f"{case.name}: template_targets {actual.template_targets!r} != "
+                f"{case.expected.template_targets!r}"
+            )
+    return failures
+
+
+def assert_parser_conformance(
+    parser: WikitextParser, cases: Iterable[ConformanceCase] | None = None
+) -> None:
+    """Assert that ``parser`` satisfies every conformance case.
+
+    Raises:
+        AssertionError: Listing every failure when the implementation does not
+            satisfy the contract.
+    """
+    failures = check_parser_conformance(parser, cases)
+    if failures:
+        raise AssertionError("parser conformance failures:\n" + "\n".join(failures))

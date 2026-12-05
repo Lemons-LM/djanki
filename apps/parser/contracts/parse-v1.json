@@ -1,0 +1,115 @@
+{
+  "contract": "wikitext-parser",
+  "version": 1,
+  "description": "Engine-neutral conformance cases for the Djanki parser contract. Every parser implementation, in any language, must return exactly these results for the given wikitext.",
+  "cases": [
+    {
+      "name": "empty-document",
+      "wikitext": "",
+      "expected": {
+        "redirect_target": null,
+        "link_targets": [],
+        "template_targets": []
+      }
+    },
+    {
+      "name": "plain-text",
+      "wikitext": "Plain text without any wiki markup.",
+      "expected": {
+        "redirect_target": null,
+        "link_targets": [],
+        "template_targets": []
+      }
+    },
+    {
+      "name": "redirect-english",
+      "wikitext": "#REDIRECT [[Foo]]",
+      "expected": {
+        "redirect_target": "Foo",
+        "link_targets": ["Foo"],
+        "template_targets": []
+      }
+    },
+    {
+      "name": "redirect-case-and-colon",
+      "wikitext": "#redirect: [[Foo Bar]]",
+      "expected": {
+        "redirect_target": "Foo Bar",
+        "link_targets": ["Foo Bar"],
+        "template_targets": []
+      }
+    },
+    {
+      "name": "redirect-chinese-alias",
+      "wikitext": "#重定向 [[中文]]",
+      "expected": {
+        "redirect_target": "中文",
+        "link_targets": ["中文"],
+        "template_targets": []
+      }
+    },
+    {
+      "name": "redirect-must-start-the-document",
+      "wikitext": "Intro\n#REDIRECT [[Foo]]",
+      "expected": {
+        "redirect_target": null,
+        "link_targets": ["Foo"],
+        "template_targets": []
+      }
+    },
+    {
+      "name": "links-with-captions-and-whitespace",
+      "wikitext": "See [[Foo]] and [[Bar|the bar]] then [[ Baz ]]",
+      "expected": {
+        "redirect_target": null,
+        "link_targets": ["Foo", "Bar", "Baz"],
+        "template_targets": []
+      }
+    },
+    {
+      "name": "adjacent-links-keep-order",
+      "wikitext": "[[A]][[B]]",
+      "expected": {
+        "redirect_target": null,
+        "link_targets": ["A", "B"],
+        "template_targets": []
+      }
+    },
+    {
+      "name": "transclusion-targets",
+      "wikitext": "{{Greeting|name=World}} and {{:Shared}}",
+      "expected": {
+        "redirect_target": null,
+        "link_targets": [],
+        "template_targets": ["Greeting", ":Shared"]
+      }
+    },
+    {
+      "name": "template-parameters-are-not-transclusions",
+      "wikitext": "{{{name|World}}}",
+      "expected": {
+        "redirect_target": null,
+        "link_targets": [],
+        "template_targets": []
+      }
+    },
+    {
+      "name": "nested-templates-and-parameters",
+      "wikitext": "{{Wrapper|{{Greeting|{{{name|World}}}}}}} and {{{fallback|{{Default}}}}}",
+      "expected": {
+        "redirect_target": null,
+        "link_targets": [],
+        "template_targets": ["Wrapper", "Greeting", "Default"]
+      }
+    },
+    {
+      "name": "incomplete-template-is-ignored",
+      "wikitext": "{{ Incomplete | arg",
+      "expected": {
+        "redirect_target": null,
+        "link_targets": [],
+        "template_targets": []
+      }
+    }
+  ]
+}
