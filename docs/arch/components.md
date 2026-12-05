@@ -32,7 +32,7 @@ an implementation detail behind that contract.
 | --- | --- | --- | --- | --- | --- |
 | Core write service (`core`) | Pages, revisions, slots, content, titles, protection, permissions, blocks | `/internal/v1/...` + outbox events | Django/Python | Django/Python | Write throughput or a team boundary (unlikely) |
 | Public API (`api`) | MediaWiki-compatible REST surface | OpenAPI 3 at `/api/schema/` | DRF/Python | DRF/Python, optionally fronted by a Go gateway | Origin read QPS, auth or rate-limit needs |
-| Parser (`parser`) | Stateless wikitext to HTML/metadata conversion | `POST /internal/v1/parse` | Python regex engine (ADR 0011) | Rust service | Decided: first production implementation is Rust |
+| Parser (`parser`) | Stateless wikitext facts and HTML conversion | `POST /internal/v1/parse` (parse-v1), render-v1 | Rust service `services/parser` + Python regex fallback | Rust renderer (parse-v1 delivered) | Decided: first production implementation is Rust |
 | Search indexer (`search`) | Search index state derived from changes | Event consumer for `revision.*` | Database `icontains` projection | Rust + tantivy | Search feature and index scale |
 | Search query (`search`) | Query results and snippets | `GET /internal/v1/search` | Database `icontains` | Rust + tantivy, or OpenSearch | Search relevance and scale |
 | Read API / gateway (to build) | Stateless reads, auth, aggregation, rate limiting | Public OpenAPI | Not implemented | Go | Web UI work or read-scale profiling |
@@ -47,7 +47,7 @@ new ADR that names the consistency boundary and the failure model.
 
 | Component | Versioned contract | Conformance tests |
 | --- | --- | --- |
-| Parser | [parse-v1](../contracts/parse-v1.md) and [render-v1](../contracts/render-v1.md), fixtures under `apps/parser/contracts/` | `apps/parser/tests.py` — reference engine, stub replacements and deliberately broken implementations for both contracts |
+| Parser | [parse-v1](../contracts/parse-v1.md) and [render-v1](../contracts/render-v1.md), fixtures under `apps/parser/contracts/` | `apps/parser/tests.py` (Python reference, stub and broken implementations) and `services/parser` `cargo test` (Rust parse-v1) |
 | Public API | OpenAPI 3 at `/api/schema/` | `apps/api/tests/` |
 | Core write service | Not yet written as `/internal/v1/` contract; covered by service tests | `apps/core/tests/` |
 | Internal endpoints | [parse-v1](../contracts/parse-v1.md) over `POST /internal/v1/parse`; [search-v1](../contracts/search-v1.md) over `GET /internal/v1/search`; shared-token gated | `apps/api/tests/test_internal_api.py` |
@@ -56,10 +56,11 @@ new ADR that names the consistency boundary and the failure model.
 
 Phase 0 is now largely complete: parser (facts and rendering), search and the event
 envelope have checked-in contracts and tests that a different implementation can
-pass, and CI runs those suites as an explicit contract-conformance step. The internal
-parse/search endpoints consume them. The remaining phase-0 work is a written
-`/internal/v1/` request contract for the core write service itself; the search
-indexer is still an in-process projection rather than an event consumer.
+pass, and CI runs those suites as an explicit contract-conformance step. Phase 1 is
+delivered for parse-v1: the Rust service in `services/parser` passes the same
+conformance fixture, and Django can call it through `DJANKI_PARSER_SERVICE_URL`. The
+Rust renderer and the outbox-driven search indexer remain; the core write service
+still lacks a written `/internal/v1/` request contract.
 
 ## Contracts
 
@@ -133,14 +134,15 @@ A component is replaceable only when every box is checked:
 | Phase | Work | Exit criterion |
 | --- | --- | --- |
 | 0 | Keep the modular monolith; define contracts and the catalog | Contracts and tests are checked in |
-| 1 | Rust parser service | Parser conformance tests pass; Django calls the service |
+| 1 | Rust parser service | Delivered for parse-v1: `services/parser` passes the fixture and Django can call it; Rust rendering remains |
 | 2 | Transactional outbox and event envelope | Events are delivered at least once; replay works |
 | 3 | Rust search indexer and query service | Index/query conformance tests pass; full rebuild works |
 | 4 | Go read/gateway tier | Read p95 and cost targets are met |
 | 5 | Core implementation-language change (optional) | New ADR with migration and rollback plan |
 
-Phase 0 costs nothing beyond writing the contracts. Phases 1 to 3 are the planned
-Rust work. Phase 4 happens only when measurements justify it. Phase 5 is not planned.
+Phase 0 costs nothing beyond writing the contracts. Phase 1's parse half is done;
+the Rust renderer and phases 2–3 are the remaining planned Rust work. Phase 4 happens
+only when measurements justify it. Phase 5 is not planned.
 
 ## Non-goals
 

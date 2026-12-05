@@ -29,6 +29,18 @@ curl -X POST http://127.0.0.1:8000/internal/v1/parse \
 - The route is excluded from the public OpenAPI document; deployments must also keep
   `/internal/` out of the public ingress.
 
+There are two implementations of this contract:
+
+- the Django route above (`apps/api/views/internal.py`), backed by the registered
+  in-process engine;
+- the Rust service in `services/parser`, which passes the same
+  `parse-v1.json` fixture under `cargo test` and serves the same route on
+  `DJANKI_PARSER_BIND` (default `127.0.0.1:8787`).
+
+Set `DJANKI_PARSER_SERVICE_URL` to make Django's parser boundary call the Rust
+service (`apps/parser/remote.py`). The client verifies `X-Djanki-Contract` and raises
+`parser_service_error` (HTTP 502) on failure or drift.
+
 ## Request
 
 The semantic input is one wikitext document:

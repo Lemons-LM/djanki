@@ -2,7 +2,7 @@
 
 ## GitHub Actions
 
-`.github/workflows/ci.yml` has two jobs.
+`.github/workflows/ci.yml` has three jobs: `sqlite`, `rust-parser` and `postgres`.
 
 ### `sqlite` — Python 3.12 and 3.13
 
@@ -17,6 +17,18 @@
 9. Contract conformance: `pytest apps/parser/tests.py apps/search/tests.py apps/core/tests/test_outbox.py` — the parser, search and outbox suites are the replaceability gate from ADR 0014.
 
 The matrix catches syntax and typing differences between supported Python versions.
+
+### `rust-parser`
+
+Builds `services/parser` with `cargo build --release` and runs
+`cargo test --manifest-path services/parser/Cargo.toml`, which executes the
+checked-in parse-v1 conformance fixture against the Rust implementation.
+
+Run it locally with:
+
+```bash
+cargo test --manifest-path services/parser/Cargo.toml
+```
 
 ### `postgres`
 

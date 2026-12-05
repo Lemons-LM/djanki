@@ -1,7 +1,12 @@
 """Tests for the wikitext engine, the parser boundary and the v1 contract."""
 
+import json
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
 import pytest
 
+from apps.core.exceptions import ParserServiceError
 from apps.core.services.parser import (
     ParsedWikitext,
     parser_is_configured,
@@ -18,7 +23,9 @@ from apps.parser.conformance import (
     load_conformance_cases,
     load_render_cases,
 )
+from apps.parser.apps import create_parser
 from apps.parser.engine import RegexWikitextParser
+from apps.parser.remote import RemoteWikitextParser
 
 
 def test_redirect_extraction_variants():
@@ -227,3 +234,89 @@ def test_boundary_renders_through_registered_parser():
     """core's render_wikitext dispatches to the parser app implementation."""
     assert render_wikitext("== Heading ==") == "<h2>Heading</h2>"
     assert render_wikitext("[[Foo]]", link_prefix="/p/") == '<p><a href="/p/Foo">Foo</a></p>'
+
+
+@pytest.fixture
+def parser_service():
+    """Run a stub parse-v1 HTTP service and expose its URL and captured state."""
+    state: dict[str, object] = {}
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):  # noqa: N802 - http.server API
+            length = int(self.headers.get("Content-Length", "0"))
+            body = json.loads(self.rfile.read(length))
+            state["token"] = self.headers.get("X-Djanki-Internal-Token")
+            state["wikitext"] = body.get("wikitext")
+            if state.get("fail"):
+                self.send_response(500)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            payload = json.dumps(
+                {
+                    "redirect_target": None,
+                    "link_targets": ["Foo"],
+                    "template_targets": [],
+                    "sections": [],
+                    "categories": [],
+                    "images": [],
+                }
+            ).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header(
+                "X-Djanki-Contract",
+                "wrong/9" if state.get("bad_contract") else "wikitext-parser/1",
+            )
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}", state
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_remote_parser_uses_the_service_and_token(parser_service):
+    """Facts come from the service; rendering stays local."""
+    url, state = parser_service
+    parser = RemoteWikitextParser(url, token="secret")
+
+    parsed = parser.parse("See [[Foo]]")
+
+    assert parsed.link_targets == ["Foo"]
+    assert state["token"] == "secret"
+    assert state["wikitext"] == "See [[Foo]]"
+    assert parser.render_html("== Heading ==") == "<h2>Heading</h2>"
+
+
+def test_remote_parser_reports_http_failures(parser_service):
+    """A non-200 service response becomes a domain parser error."""
+    url, state = parser_service
+    state["fail"] = True
+
+    with pytest.raises(ParserServiceError, match="HTTP 500"):
+        RemoteWikitextParser(url).parse("Text")
+
+
+def test_remote_parser_rejects_a_contract_mismatch(parser_service):
+    """A different contract version is rejected instead of trusted."""
+    url, state = parser_service
+    state["bad_contract"] = True
+
+    with pytest.raises(ParserServiceError, match="contract"):
+        RemoteWikitextParser(url).parse("Text")
+
+
+def test_create_parser_selects_service_or_fallback():
+    """The URL setting switches between the Rust client and the local engine."""
+    assert isinstance(create_parser("http://parser.internal"), RemoteWikitextParser)
+    assert isinstance(create_parser(""), RegexWikitextParser)

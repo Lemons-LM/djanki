@@ -124,6 +124,8 @@ DJANKI_INTERNAL_TOKEN = os.environ.get("DJANKI_INTERNAL_TOKEN", "")
 """Shared token for ``/internal/v1/`` service calls; empty disables the routes."""
 DJANKI_OUTBOX_SINK = os.environ.get("DJANKI_OUTBOX_SINK", "apps.core.services.outbox.log_sink")
 """Dotted path to the callable that receives delivered outbox envelopes."""
+DJANKI_PARSER_SERVICE_URL = os.environ.get("DJANKI_PARSER_SERVICE_URL", "")
+"""Base URL of the Rust parse-v1 service; empty keeps the in-process parser."""
 OAUTH2_INTROSPECTION_URL = os.environ.get("DJANKI_OAUTH2_INTROSPECTION_URL", "")
 OAUTH2_CLIENT_ID = os.environ.get("DJANKI_OAUTH2_CLIENT_ID", "")
 OAUTH2_CLIENT_SECRET = os.environ.get("DJANKI_OAUTH2_CLIENT_SECRET", "")

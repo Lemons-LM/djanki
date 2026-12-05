@@ -42,6 +42,17 @@ jobs:
       - name: Contract conformance
         run: uv run pytest -q apps/parser/tests.py apps/search/tests.py apps/core/tests/test_outbox.py
 
+  rust-parser:
+    name: Rust parser contract
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build
+        run: cargo build --release --manifest-path services/parser/Cargo.toml
+      - name: Conformance tests
+        run: cargo test --manifest-path services/parser/Cargo.toml
+
   postgres:
     name: PostgreSQL
     runs-on: ubuntu-latest

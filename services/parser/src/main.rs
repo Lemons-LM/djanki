@@ -1,0 +1,283 @@
+//! The Djanki parser service: `POST /internal/v1/parse` implementing parse-v1.
+//!
+//! Configuration comes from the environment:
+//! - `DJANKI_PARSER_BIND` (default `127.0.0.1:8787`)
+//! - `DJANKI_INTERNAL_TOKEN` (empty disables `/internal/v1/parse`, matching Django)
+//! - `DJANKI_CATEGORY_NAMESPACE` / `DJANKI_FILE_NAMESPACE` (default Category/File)
+//!
+//! The service has no dependencies and speaks plain HTTP/1.1 with `Connection:
+//! close`, so it builds and runs anywhere a Rust toolchain exists.
+
+use std::env;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::thread;
+
+use djanki_parser::json;
+use djanki_parser::parser::{parse, ParsedWikitext};
+
+const MAX_BODY_BYTES: usize = 1_000_000;
+const MAX_HEADER_BYTES: usize = 64 * 1024;
+
+#[derive(Clone)]
+struct Config {
+    token: String,
+    bind: String,
+}
+
+fn main() {
+    let config = Config {
+        token: env::var("DJANKI_INTERNAL_TOKEN").unwrap_or_default(),
+        bind: env::var("DJANKI_PARSER_BIND").unwrap_or_else(|_| "127.0.0.1:8787".into()),
+    };
+    let listener = match TcpListener::bind(&config.bind) {
+        Ok(listener) => listener,
+        Err(error) => {
+            eprintln!("cannot bind {}: {error}", config.bind);
+            std::process::exit(1);
+        }
+    };
+    eprintln!(
+        "djanki-parser listening on {} (internal token: {})",
+        config.bind,
+        if config.token.is_empty() {
+            "disabled"
+        } else {
+            "configured"
+        }
+    );
+    for stream in listener.incoming() {
+        match stream {
+            Ok(stream) => {
+                let config = config.clone();
+                thread::spawn(move || {
+                    if let Err(error) = handle(stream, &config) {
+                        eprintln!("request failed: {error}");
+                    }
+                });
+            }
+            Err(error) => eprintln!("accept failed: {error}"),
+        }
+    }
+}
+
+fn handle(stream: TcpStream, config: &Config) -> std::io::Result<()> {
+    let mut writer = stream.try_clone()?;
+    let mut reader = BufReader::new(stream);
+
+    let mut request_line = String::new();
+    if reader.read_line(&mut request_line)? == 0 {
+        return Ok(());
+    }
+    let mut parts = request_line.split_whitespace();
+    let method = parts.next().unwrap_or("");
+    let path = parts.next().unwrap_or("").split('?').next().unwrap_or("");
+
+    let mut content_length = 0usize;
+    let mut token = String::new();
+    let mut header_bytes = 0usize;
+    loop {
+        let mut line = String::new();
+        let read = reader.read_line(&mut line)?;
+        if read == 0 {
+            break;
+        }
+        header_bytes += read;
+        if header_bytes > MAX_HEADER_BYTES {
+            return respond(
+                &mut writer,
+                "431 Request Header Fields Too Large",
+                "text/plain",
+                "headers too large\n",
+                None,
+            );
+        }
+        let line = line.trim_end();
+        if line.is_empty() {
+            break;
+        }
+        if let Some((name, value)) = line.split_once(':') {
+            let name = name.trim();
+            let value = value.trim();
+            if name.eq_ignore_ascii_case("content-length") {
+                content_length = value.parse().unwrap_or(0);
+            } else if name.eq_ignore_ascii_case("x-djanki-internal-token") {
+                token = value.to_string();
+            }
+        }
+    }
+
+    if content_length > MAX_BODY_BYTES {
+        return respond(
+            &mut writer,
+            "413 Payload Too Large",
+            "application/json",
+            "{\"error\":{\"code\":\"payload_too_large\",\"message\":\"Body exceeds 1000000 bytes\",\"details\":{}}}",
+            None,
+        );
+    }
+    let mut body = vec![0u8; content_length];
+    if content_length > 0 {
+        reader.read_exact(&mut body)?;
+    }
+
+    match (method, path) {
+        ("GET", "/healthz") | ("GET", "/readyz") => {
+            respond(&mut writer, "200 OK", "text/plain", "ok\n", None)
+        }
+        ("POST", "/internal/v1/parse") => handle_parse(&mut writer, config, &token, &body),
+        (_, "/internal/v1/parse") => respond(
+            &mut writer,
+            "405 Method Not Allowed",
+            "application/json",
+            "{\"error\":{\"code\":\"method_not_allowed\",\"message\":\"Use POST\",\"details\":{}}}",
+            None,
+        ),
+        _ => respond(
+            &mut writer,
+            "404 Not Found",
+            "text/plain",
+            "not found\n",
+            None,
+        ),
+    }
+}
+
+fn handle_parse(
+    writer: &mut TcpStream,
+    config: &Config,
+    token: &str,
+    body: &[u8],
+) -> std::io::Result<()> {
+    if config.token.is_empty() {
+        return respond(writer, "404 Not Found", "text/plain", "not found\n", None);
+    }
+    if !tokens_equal(token, &config.token) {
+        return respond(
+            writer,
+            "403 Forbidden",
+            "application/json",
+            "{\"error\":{\"code\":\"permission_denied\",\"message\":\"A valid internal token is required\",\"details\":{}}}",
+            None,
+        );
+    }
+    let Ok(text) = std::str::from_utf8(body) else {
+        return respond(
+            writer,
+            "400 Bad Request",
+            "application/json",
+            "{\"error\":{\"code\":\"validation_error\",\"message\":\"Request body must be UTF-8 JSON\",\"details\":{}}}",
+            None,
+        );
+    };
+    let value = match json::parse(text) {
+        Ok(value) => value,
+        Err(error) => {
+            let message = format!("Invalid JSON: {error}");
+            return respond_json_error(writer, "400 Bad Request", "validation_error", &message);
+        }
+    };
+    let Some(wikitext) = value.get("wikitext").and_then(|value| value.as_str()) else {
+        return respond_json_error(
+            writer,
+            "400 Bad Request",
+            "validation_error",
+            "wikitext is required",
+        );
+    };
+    if wikitext.chars().count() > MAX_BODY_BYTES {
+        return respond_json_error(
+            writer,
+            "400 Bad Request",
+            "validation_error",
+            "wikitext exceeds 1000000 characters",
+        );
+    }
+    let facts = parse(wikitext);
+    respond(
+        writer,
+        "200 OK",
+        "application/json",
+        &facts_json(&facts),
+        Some("wikitext-parser/1"),
+    )
+}
+
+fn tokens_equal(left: &str, right: &str) -> bool {
+    if left.len() != right.len() {
+        return false;
+    }
+    let mut difference = 0u8;
+    for (a, b) in left.bytes().zip(right.bytes()) {
+        difference |= a ^ b;
+    }
+    difference == 0
+}
+
+fn respond_json_error(
+    writer: &mut TcpStream,
+    status: &str,
+    code: &str,
+    message: &str,
+) -> std::io::Result<()> {
+    let body = format!(
+        "{{\"error\":{{\"code\":\"{}\",\"message\":\"{}\",\"details\":{{}}}}}}",
+        json::escape(code),
+        json::escape(message)
+    );
+    respond(writer, status, "application/json", &body, None)
+}
+
+fn respond(
+    writer: &mut TcpStream,
+    status: &str,
+    content_type: &str,
+    body: &str,
+    contract: Option<&str>,
+) -> std::io::Result<()> {
+    let mut headers = format!(
+        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\n",
+        body.len()
+    );
+    if let Some(contract) = contract {
+        headers.push_str(&format!("X-Djanki-Contract: {contract}\r\n"));
+    }
+    headers.push_str("\r\n");
+    writer.write_all(headers.as_bytes())?;
+    writer.write_all(body.as_bytes())?;
+    writer.flush()
+}
+
+fn facts_json(facts: &ParsedWikitext) -> String {
+    let mut out = String::from("{\"redirect_target\":");
+    match &facts.redirect_target {
+        Some(target) => {
+            out.push('"');
+            out.push_str(&json::escape(target));
+            out.push('"');
+        }
+        None => out.push_str("null"),
+    }
+    push_string_array(&mut out, "link_targets", &facts.link_targets);
+    push_string_array(&mut out, "template_targets", &facts.template_targets);
+    push_string_array(&mut out, "sections", &facts.sections);
+    push_string_array(&mut out, "categories", &facts.categories);
+    push_string_array(&mut out, "images", &facts.images);
+    out.push('}');
+    out
+}
+
+fn push_string_array(out: &mut String, name: &str, values: &[String]) {
+    out.push_str(",\"");
+    out.push_str(name);
+    out.push_str("\":[");
+    for (index, value) in values.iter().enumerate() {
+        if index > 0 {
+            out.push(',');
+        }
+        out.push('"');
+        out.push_str(&json::escape(value));
+        out.push('"');
+    }
+    out.push(']');
+}

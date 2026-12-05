@@ -120,6 +120,14 @@ class ParserNotConfigured(DomainError):
     default_message = "No wikitext parser is installed"
 
 
+class ParserServiceError(DomainError):
+    """The remote parser service failed or broke its contract."""
+
+    code = "parser_service_error"
+    http_status = 502
+    default_message = "The wikitext parser service failed"
+
+
 class IpBlocked(DomainError):
     """The request originates from an actively blocked IP or range."""
 

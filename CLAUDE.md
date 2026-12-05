@@ -11,7 +11,7 @@ Djanki is a MediaWiki rewrite in Django (Python >=3.12, Django >=6.0.3, GPL-3.0)
 3. MediaWiki tools/functions should remain usable on Djanki.
 4. RESTful API instead of `api.php?action=...`.
 
-The core write path, `user`, the REST API, the MediaWiki `query/edit/move` adapter, server-rendered web UI, revision-synchronized search, file upload/download, operation log, extension hooks, template transclusion, paragraph locks/merge proposals and the transactional outbox are implemented. Remaining gaps are tracked in `docs/todo.md` (remaining renderer features, search relevance, broader navigation).
+The core write path, `user`, the REST API, the MediaWiki compatibility adapter, server-rendered web UI, revision-synchronized search, file upload/download, operation log, extension hooks, template transclusion, paragraph locks/merge proposals, the transactional outbox and the Rust parse-v1 service are implemented. Remaining gaps are tracked in `docs/todo.md` (remaining renderer features, search relevance, broader navigation).
 
 ## Commands
 
@@ -26,6 +26,9 @@ uv run python manage.py seed_groups  # idempotent group/permission seeding
 uv run python manage.py rebuild_title_bindings --check
 uv run python manage.py rebuild_category_bindings --check
 uv run python manage.py relay_outbox        # deliver pending outbox events
+
+cargo test --manifest-path services/parser/Cargo.toml   # Rust parse-v1 contract
+cargo run --release --manifest-path services/parser/Cargo.toml
 uv run python manage.py shell
 
 uv run pytest                                    # all tests
@@ -80,7 +83,7 @@ Domain responsibilities (from `docs/arch/apps.md`):
 | `user` | Users, groups, permissions, block history, login/logout |
 | `api` | DRF REST API and the MediaWiki `query/edit/move` compatibility adapter |
 | `webui` | Server-rendered read/edit/history/revision/recent-changes/search/file-description routes, canonicalization, template transclusion and wikitext HTML rendering |
-| `parser` | Wikitext facts parser behind the v1 contract; target Rust service |
+| `parser` | Rust parse-v1 service (`services/parser`) with a Python fallback; render-v1 renderer |
 | `search` | Revision-synchronized search index and query endpoint; target Rust indexer/query service |
 | `special` | Operation log storage and query |
 | `file` | File metadata, uploads/downloads, permissions and move events |
@@ -200,5 +203,5 @@ The old `Category`/`CategoryLog` raw-ID tables were removed.
 - Content is stored as canonical text, not `JSONField`. Do not rely on ORM JSON key lookups; use projections (`TitleBinding`, `CategoryBinding`).
 - Autoblock triggers (deriving IP blocks from user blocks) and soft edit-only IP blocks are follow-ups (ADR 0012).
 - Protection has no cascading-transclusion or dedicated log-search UI yet.
-- The web UI applies template transclusion and renders headings, internal links, lists and emphasis through the render-v1 contract; embedded images are not rendered. History, revision permalinks, revision diffs (`?diff=prev&oldid=`), recent changes and search are available under `/wiki/{title}/history`, `/r/{lookup}`, `/recent-changes/` and `/search/`. The parser is deliberately small (redirect/link/template/section/category/image extraction plus render-v1 HTML) and is pinned by engine-neutral contracts in `docs/contracts/`; its production target is a Rust service on `POST /internal/v1/parse`. Remaining renderer work is table attributes/nesting, embedded images and full template grammar (`docs/todo.md`).
+- The web UI applies template transclusion and renders headings, internal links, lists and emphasis through the render-v1 contract; embedded images are not rendered. History, revision permalinks, revision diffs (`?diff=prev&oldid=`), recent changes and search are available under `/wiki/{title}/history`, `/r/{lookup}`, `/recent-changes/` and `/search/`. The parser is deliberately small (redirect/link/template/section/category/image extraction plus render-v1 HTML) and is pinned by engine-neutral contracts in `docs/contracts/`; the Rust service in `services/parser` serves `POST /internal/v1/parse` and Django switches to it via `DJANKI_PARSER_SERVICE_URL`. Remaining renderer work is table attributes/nesting, embedded images and full template grammar (`docs/todo.md`).
 - A prioritized historical defect list and status update lives in `docs/todo.md`; development guides live in `docs/development/`.

@@ -1,0 +1,18 @@
+[package]
+name = "djanki-parser"
+version = "0.1.0"
+edition = "2021"
+description = "Djanki wikitext parse-v1 service (zero dependencies)"
+license = "GPL-3.0-only"
+
+[lib]
+name = "djanki_parser"
+path = "src/lib.rs"
+
+[[bin]]
+name = "djanki-parser"
+path = "src/main.rs"
+
+[profile.release]
+lto = true
+strip = true

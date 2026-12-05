@@ -152,6 +152,9 @@ tracks the remaining work. Development guides are in
   same-line `; term : definition` form.
 - MediaWiki `prop=info&inprop=url|protection`: page/edit URLs and active
   protection rows with explicit validation for unknown inprops.
+- Rust parse-v1 service (`services/parser`, zero dependencies): passes the checked-in
+  conformance fixture under `cargo test`, serves `/internal/v1/parse`, and Django
+  switches to it via `DJANKI_PARSER_SERVICE_URL` with contract-version checks.
 - Contract conformance is an explicit CI step (`parser`, `search`, `outbox` suites),
   and `docs/common/index.md` now documents the real `common/` helpers and the
   intentional `infrastructure/` placeholder.
@@ -180,7 +183,6 @@ removed. The items below are the gaps verified against the code on 2026-12-05.
 | Item | Location | Acceptance |
 | --- | --- | --- |
 | Go read/gateway tier | `infrastructure/` | Extracted only after profiling shows origin read QPS or framework CPU justifies it (ADR 0014 phase 4). |
-| Rust parser service | `apps/parser` boundary | The service passes `docs/contracts/parse-v1.md` unchanged and Django calls it over `/internal/v1/parse` (phase 1). |
 
 ## Historical note
 
