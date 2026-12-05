@@ -486,3 +486,34 @@ def test_category_page_lists_visible_members(user):
     assert b"Pages in this category" in response.content
     assert b"Member Page" in response.content
     assert b"Edit category description" in response.content
+
+
+def test_upload_view_stores_a_file_and_redirects(user, settings, tmp_path):
+    """The browser upload form stores the file and opens its description page."""
+    settings.MEDIA_ROOT = str(tmp_path)
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    client = Client()
+    client.force_login(user)
+
+    response = client.post(
+        "/upload/",
+        {
+            "file": SimpleUploadedFile("Browser.txt", b"content"),
+            "title": "Browser Upload.txt",
+            "comment": "from browser",
+        },
+    )
+
+    assert response.status_code == 302
+    assert response["Location"].startswith("/wiki/File")
+    from apps.file.models import File
+
+    assert File.objects.filter(title="Browser Upload.txt").exists()
+
+
+def test_upload_view_requires_permission(plain_user):
+    """Anonymous and unprivileged users cannot upload."""
+    response = Client().get("/upload/")
+
+    assert response.status_code == 403

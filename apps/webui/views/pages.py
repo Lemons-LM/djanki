@@ -31,12 +31,13 @@ from apps.core.services.parser import render_markdown_text, render_wikitext
 from apps.core.services.revisions import get_revision_state, resolve_revision
 from apps.core.services.titles import resolve_title
 from apps.core.titles import normalize_title
-from apps.file.services.files import image_url_map
+from apps.file.exceptions import FileConflict
+from apps.file.services.files import image_url_map, upload_file
 from apps.property.selectors import category_members
 from apps.user.services.watchlist import is_watching, unwatch_page, watch_page
 from apps.template.services.transclusion import expand_templates
 
-from apps.webui.forms import EditPageForm
+from apps.webui.forms import EditPageForm, UploadFileForm
 
 
 def page_view(request, title: str) -> HttpResponse:
@@ -375,3 +376,34 @@ def _missing_edit_view(request, title: str) -> HttpResponse:
     except PermissionDenied:
         return HttpResponseForbidden("You do not have permission to create pages.")
     return HttpResponseRedirect(reverse("wiki-page", kwargs={"title": normalized.full_title}))
+
+
+def upload_view(request) -> HttpResponse:
+    """Render an upload form and store the submitted file."""
+    if request.method not in ("GET", "POST"):
+        return HttpResponseNotAllowed(["GET", "POST"])
+    if not request.user.is_authenticated or not can(request.user, "upload"):
+        return HttpResponseForbidden("You do not have permission to upload files.")
+
+    if request.method == "GET":
+        return render(request, "webui/upload.html", {"form": UploadFileForm()})
+
+    form = UploadFileForm(request.POST, request.FILES)
+    if not form.is_valid():
+        return render(request, "webui/upload.html", {"form": form}, status=400)
+    try:
+        file_record = upload_file(
+            uploaded_file=form.cleaned_data["file"],
+            author=request.user,
+            title=form.cleaned_data["title"] or None,
+            comment=form.cleaned_data["comment"],
+        ).value
+    except (FileConflict, ContentValidationError, InvalidTitle) as exc:
+        form.add_error(None, exc.message if hasattr(exc, "message") else str(exc))
+        return render(request, "webui/upload.html", {"form": form}, status=400)
+    return HttpResponseRedirect(
+        reverse(
+            "wiki-page",
+            kwargs={"title": _full_title(FILE, file_record.title)},
+        )
+    )

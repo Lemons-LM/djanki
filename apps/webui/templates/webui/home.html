@@ -8,7 +8,8 @@
   <body>
     <main>
       <nav>
-        <a href="{% url 'wiki-search' %}">Search</a> ·
+        <a href="{% url 'wiki-search' %}">Search</a>{% if user.is_authenticated %} ·
+        <a href="{% url 'wiki-upload' %}">Upload</a>{% endif %} ·
         <a href="{% url 'wiki-recent-changes' %}">Recent changes</a>
       </nav>
       <h1>Pages</h1>

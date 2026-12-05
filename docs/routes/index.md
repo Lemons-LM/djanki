@@ -59,6 +59,7 @@ See [API app](../apps/api/index.md) for request/response details.
 | GET | `/r/{revid-or-slug}` |
 | GET | `/recent-changes/?page=...` |
 | GET | `/watchlist/` |
+| GET/POST | `/upload/` |
 | GET | `/wiki/Category:{name}` |
 | GET | `/search/?q=...` |
 | GET | `/api/schema/`, `/api/docs/` |

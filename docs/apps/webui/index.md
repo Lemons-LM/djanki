@@ -25,6 +25,7 @@ before rendering. Linked uploaded files render through an image map, including `
 | `/recent-changes/` | `navigation.recent_changes_view` | Newest visible revisions across the wiki |
 | `/search/` | `navigation.search_view` | Search form and paginated current-revision results |
 | `/watchlist/` | `navigation.watchlist_view` | The signed-in user's watched pages |
+| `/upload/` | `pages.upload_view` | Upload a file and open its description page |
 | `/wiki/Category:{name}` | `navigation.category_view` | Category description and visible member pages |
 | `/wiki/{title}/watch` | `pages.watch_view` | POST: add/remove the page from the watchlist |
 

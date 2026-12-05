@@ -14,3 +14,11 @@ class EditPageForm(forms.Form):
     )
     base_revid = forms.IntegerField(min_value=0, widget=forms.HiddenInput)
     comment = forms.CharField(label="Edit summary", required=False, max_length=500)
+
+
+class UploadFileForm(forms.Form):
+    """Upload one file and optionally choose its File-namespace title."""
+
+    file = forms.FileField(label="File")
+    title = forms.CharField(label="File name", required=False, max_length=255)
+    comment = forms.CharField(label="Comment", required=False, max_length=500)
