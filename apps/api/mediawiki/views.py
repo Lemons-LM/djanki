@@ -291,14 +291,14 @@ class MediaWikiActionView(APIView):
         bindings = list(
             queryset.values("normalized_title", "display_title").order_by("normalized_title")
         )
-        unique: list[dict] = []
+        unique: list[dict[str, object]] = []
         seen: set[str] = set()
         for binding in bindings:
             key = binding["normalized_title"]
             if key in seen:
                 continue
             seen.add(key)
-            unique.append(binding)
+            unique.append(dict(binding))
             if len(unique) > limit:
                 break
         has_more = len(unique) > limit
