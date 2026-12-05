@@ -26,6 +26,14 @@
         {% endif %}
       </p>
       <div class="wikitext">{{ content|safe }}</div>
+      {% if category_rows %}
+        <h2>Pages in this category</h2>
+        <ul>
+          {% for row in category_rows %}
+            <li><a href="{{ row.page_url }}">{{ row.title }}</a></li>
+          {% endfor %}
+        </ul>
+      {% endif %}
     </main>
   </body>
 </html>

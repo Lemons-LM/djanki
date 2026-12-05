@@ -462,3 +462,27 @@ def test_anonymous_cannot_create_pages(user):
     )
 
     assert response.status_code == 403
+
+
+def test_category_page_lists_visible_members(user):
+    """A category page lists member pages even without a description page."""
+    create_page(
+        title="Member Page",
+        main_content="Text",
+        author=user,
+        properties={
+            "schema": 1,
+            "titles": {"primary": "Member Page", "aliases": []},
+            "categories": ["Test Category"],
+            "infobox": {},
+        },
+    )
+    client = Client()
+    client.force_login(user)
+
+    response = client.get("/wiki/Category:Test_Category")
+
+    assert response.status_code == 200
+    assert b"Pages in this category" in response.content
+    assert b"Member Page" in response.content
+    assert b"Edit category description" in response.content

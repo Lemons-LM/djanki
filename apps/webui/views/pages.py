@@ -23,7 +23,7 @@ from apps.core.exceptions import (
     RevisionNotFound,
     TitleConflict,
 )
-from apps.core.namespaces import FILE, namespace_name
+from apps.core.namespaces import CATEGORY, FILE, namespace_name
 from apps.core.permissions import can, can_review_suppressed
 from apps.core.services.diff import diff_revisions
 from apps.core.services.pages import create_page, edit_page
@@ -32,6 +32,7 @@ from apps.core.services.revisions import get_revision_state, resolve_revision
 from apps.core.services.titles import resolve_title
 from apps.core.titles import normalize_title
 from apps.file.services.files import image_url_map
+from apps.property.selectors import category_members
 from apps.user.services.watchlist import is_watching, unwatch_page, watch_page
 from apps.template.services.transclusion import expand_templates
 
@@ -52,6 +53,10 @@ def page_view(request, title: str) -> HttpResponse:
             raise Http404 from exc
         if normalized.namespace == FILE or not can(request.user, "read"):
             raise Http404 from exc
+        if normalized.namespace == CATEGORY:
+            from apps.webui.views.navigation import category_view
+
+            return category_view(request, normalized)
         return render(
             request,
             "webui/missing.html",
@@ -116,6 +121,28 @@ def page_view(request, title: str) -> HttpResponse:
     else:
         content = render_wikitext(main_text, image_map=images)
     watching = is_watching(user=request.user, page=page)
+    category_rows = []
+    if page.namespace == CATEGORY and page.primary_title:
+        normalized_page_title = normalize_title(page.primary_title, CATEGORY)
+        category_rows = [
+            {
+                "page_url": reverse(
+                    "wiki-page",
+                    kwargs={
+                        "title": _full_title(
+                            binding.page.namespace,
+                            binding.page.primary_title or f"Page {binding.page_id}",
+                        )
+                    },
+                ),
+                "title": binding.page.primary_title or f"Page {binding.page_id}",
+            }
+            for binding in category_members(
+                normalized_page_title.key,
+                namespace=CATEGORY,
+                hide_suppressed_revisions=not can_review_suppressed(request.user),
+            )
+        ]
     return render(
         request,
         "webui/page.html",
@@ -125,6 +152,7 @@ def page_view(request, title: str) -> HttpResponse:
                 resolution.canonical_binding.display_title,
             ),
             "content": content,
+            "category_rows": category_rows,
             "watching": watching,
             "watch_action": "unwatch" if watching else "watch",
             "watch_label": "Unwatch" if watching else "Watch",

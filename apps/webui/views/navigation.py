@@ -24,11 +24,13 @@ from apps.core.exceptions import (
 )
 from apps.core.models.revision import Revision
 from apps.core.permissions import can, can_review_suppressed
+from apps.core.namespaces import CATEGORY
 from apps.core.selectors import page_history, visible_pages
 from apps.core.services.parser import render_markdown_text, render_wikitext
 from apps.core.services.revisions import get_revision_state, resolve_revision
 from apps.core.services.titles import resolve_title
 from apps.file.services.files import image_url_map
+from apps.property.selectors import category_members
 from apps.user.services.watchlist import watchlist_pages
 from apps.search.services.index import search_documents, search_snippet
 from apps.template.services.transclusion import expand_templates
@@ -168,23 +170,25 @@ def search_view(request) -> HttpResponse:
     """Render the search form and, when ``q`` is present, the result list."""
     query = (request.GET.get("q") or "").strip()
     results = []
+    page_obj = None
     if query:
         try:
-            documents = list(search_documents(query=query, user=request.user)[:50])
+            documents = search_documents(query=query, user=request.user)
         except CorePermissionDenied:
             return HttpResponseForbidden("You do not have permission to search this wiki.")
+        page_obj = Paginator(documents, 50).get_page(request.GET.get("page"))
         results = [
             {
                 "document": document,
                 "snippet": search_snippet(document, query),
                 "page_url": reverse("wiki-page", kwargs={"title": document.title}),
             }
-            for document in documents
+            for document in page_obj
         ]
     return render(
         request,
         "webui/search.html",
-        {"query": query, "results": results},
+        {"query": query, "results": results, "page_obj": page_obj},
     )
 
 
@@ -218,4 +222,29 @@ def watchlist_view(request) -> HttpResponse:
         request,
         "webui/watchlist.html",
         {"rows": rows, "page_obj": page_obj},
+    )
+
+
+def category_view(request, normalized) -> HttpResponse:
+    """Render a category page with its visible members."""
+    bindings = category_members(
+        normalized.key,
+        namespace=CATEGORY,
+        hide_suppressed_revisions=not can_review_suppressed(request.user),
+    )
+    rows = [
+        {
+            "page_url": _page_url(binding.page),
+            "title": binding.page.primary_title or f"Page {binding.page_id}",
+        }
+        for binding in bindings
+    ]
+    return render(
+        request,
+        "webui/category.html",
+        {
+            "title": normalized.full_title,
+            "rows": rows,
+            "edit_url": reverse("wiki-edit", kwargs={"title": normalized.full_title}),
+        },
     )
