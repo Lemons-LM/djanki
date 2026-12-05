@@ -175,15 +175,88 @@ def test_mediawiki_title_prefix_resolves_registered_namespace(api_client):
     assert page["title"] == "User:Compat User Page"
 
 
-def test_mediawiki_adapter_rejects_unimplemented_query_properties(api_client):
-    """Unsupported MediaWiki properties fail explicitly instead of being ignored."""
+def test_mediawiki_query_revisions_returns_history(api_client):
+    """``prop=revisions`` returns the requested revision properties, newest first."""
+    created = api_client.post(
+        "/api/v1/pages/",
+        {"title": "Compat History", "main": "One"},
+        format="json",
+    )
+    first_revid = created.data["current_revision"]["revid"]
+    edited = api_client.post(
+        "/api.php",
+        {
+            "action": "edit",
+            "title": "Compat History",
+            "text": "Two",
+            "baserevid": first_revid,
+            "comment": "second edit",
+        },
+        format="json",
+    )
+    second_revid = edited.data["edit"]["newrevid"]
+
     response = api_client.get(
         "/api.php",
-        {"action": "query", "title": "Main Page", "prop": "revisions"},
+        {
+            "action": "query",
+            "title": "Compat History",
+            "prop": "info|revisions",
+            "rvlimit": 2,
+            "rvprop": "ids|timestamp|user|comment|size|flags|content",
+        },
     )
 
-    assert response.status_code == 400
-    assert "unsupported_parameters" in response.data["error"]["details"]
+    assert response.status_code == 200
+    page = response.data["query"]["pages"][str(created.data["id"])]
+    revisions = page["revisions"]
+    assert [row["revid"] for row in revisions] == [second_revid, first_revid]
+    assert revisions[0]["parentid"] == first_revid
+    assert revisions[0]["comment"] == "second edit"
+    assert revisions[0]["*"] == "Two"
+    assert revisions[0]["size"] == len("Two")
+    assert revisions[0]["timestamp"]
+    assert "user" in revisions[0]
+
+
+def test_mediawiki_query_revisions_honours_rvprop_selection(api_client):
+    """A narrow ``rvprop`` returns only the requested fields."""
+    api_client.post(
+        "/api/v1/pages/",
+        {"title": "Compat Narrow", "main": "Text"},
+        format="json",
+    )
+
+    response = api_client.get(
+        "/api.php",
+        {
+            "action": "query",
+            "title": "Compat Narrow",
+            "prop": "revisions",
+            "rvprop": "ids",
+        },
+    )
+
+    assert response.status_code == 200
+    row = response.data["query"]["pages"][list(response.data["query"]["pages"])[0]]["revisions"][0]
+    assert set(row) == {"revid", "parentid"}
+
+
+def test_mediawiki_adapter_rejects_unimplemented_query_properties(api_client):
+    """Unsupported MediaWiki properties fail explicitly instead of being ignored."""
+    bad_prop = api_client.get(
+        "/api.php",
+        {"action": "query", "title": "Main Page", "prop": "categories"},
+    )
+    bad_parameter = api_client.get(
+        "/api.php",
+        {"action": "query", "title": "Main Page", "rvdir": "older"},
+    )
+
+    assert bad_prop.status_code == 400
+    assert "prop" in bad_prop.data["error"]["details"]
+    assert bad_parameter.status_code == 400
+    assert "unsupported_parameters" in bad_parameter.data["error"]["details"]
 
 
 def test_rest_api_accepts_additional_revision_slots(api_client):

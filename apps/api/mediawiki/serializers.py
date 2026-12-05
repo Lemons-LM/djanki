@@ -20,6 +20,12 @@ class MediaWikiActionSerializer(serializers.Serializer):
     from_title = serializers.CharField(required=False)
     to_title = serializers.CharField(required=False)
     noredirect = serializers.BooleanField(required=False, default=False)
+    prop = serializers.CharField(required=False, default="info")
+    rvlimit = serializers.IntegerField(required=False, default=10, min_value=1, max_value=500)
+    rvprop = serializers.CharField(
+        required=False,
+        default="ids|timestamp|user|comment|size|flags",
+    )
 
     def to_internal_value(self, data):
         """Map the MediaWiki ``from``/``to`` request keys onto their field names.
@@ -38,6 +44,16 @@ class MediaWikiActionSerializer(serializers.Serializer):
             data = remapped
         return super().to_internal_value(data)
 
+    SUPPORTED_PROPS = frozenset({"info", "revisions"})
+    SUPPORTED_RVPROPS = frozenset(
+        {"ids", "timestamp", "user", "comment", "size", "flags", "content"}
+    )
+
+    def _csv_set(self, raw: str) -> set[str]:
+        """Split a pipe- or comma-separated MediaWiki parameter value."""
+        tokens = raw.replace("|", ",").split(",")
+        return {token.strip() for token in tokens if token.strip()}
+
     def validate(self, attrs):
         """Require the parameters appropriate to the selected action."""
         allowed_parameters = {*self.fields, "from", "to"}
@@ -54,4 +70,15 @@ class MediaWikiActionSerializer(serializers.Serializer):
             raise serializers.ValidationError(
                 {field: "This field is required for this action." for field in missing}
             )
+        if attrs["action"] == "query":
+            props = self._csv_set(attrs["prop"])
+            unknown_props = props - self.SUPPORTED_PROPS
+            if unknown_props:
+                raise serializers.ValidationError({"prop": sorted(unknown_props)})
+            rvprops = self._csv_set(attrs["rvprop"])
+            unknown_rvprops = rvprops - self.SUPPORTED_RVPROPS
+            if unknown_rvprops:
+                raise serializers.ValidationError({"rvprop": sorted(unknown_rvprops)})
+            attrs["prop_set"] = props
+            attrs["rvprop_set"] = rvprops
         return attrs

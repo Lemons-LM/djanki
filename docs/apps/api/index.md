@@ -185,6 +185,13 @@ services as REST; unsupported actions and properties are not emulated. Success u
 MediaWiki-style response objects, while errors keep Djanki's standard error envelope.
 The domain model remains independent of MediaWiki response shapes.
 
+`action=query` supports `prop=info|revisions`. With `prop=revisions`, `rvlimit`
+(1–500, default 10) and `rvprop=ids|timestamp|user|comment|size|flags|content`
+select the returned fields; revisions are newest first, suppressed revisions are
+hidden without the delete/suppress review rights, and `content` is returned under
+the classic `"*"` key. Unknown props or rvprops are a `400` instead of being
+ignored.
+
 ## Tests
 
 ```bash

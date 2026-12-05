@@ -6,7 +6,7 @@ from rest_framework.views import APIView
 
 from apps.api.mediawiki.serializers import MediaWikiActionSerializer
 from apps.core.namespaces import NAMESPACE_NAMES, namespace_name
-from apps.core.permissions import require
+from apps.core.permissions import can_view_deleted, require
 from apps.core.services.moves import move_page
 from apps.core.services.pages import edit_page
 from apps.core.services.revisions import get_revision_state
@@ -62,7 +62,7 @@ class MediaWikiActionView(APIView):
         return self._move(request, values)
 
     def _query(self, request, values: dict) -> Response:
-        """Return basic page metadata for a resolved title."""
+        """Return page metadata and, when requested, revision history."""
         title, namespace = _split_title(values["title"], values["namespace"])
         resolution = resolve_title(title, namespace)
         page = resolution.page
@@ -72,21 +72,50 @@ class MediaWikiActionView(APIView):
             raise serializers.ValidationError("The page has no current revision.")
         slots = get_revision_state(revision)
         main_content = slots["main"]
-        return Response(
-            {
-                "query": {
-                    "pages": {
-                        str(page.pk): {
-                            "pageid": page.pk,
-                            "ns": page.namespace,
-                            "title": _full_title(page.primary_title, page.namespace),
-                            "lastrevid": revision.pk,
-                            "length": main_content.size,
-                        }
-                    }
-                }
-            }
-        )
+        page_payload: dict = {
+            "pageid": page.pk,
+            "ns": page.namespace,
+            "title": _full_title(page.primary_title, page.namespace),
+            "lastrevid": revision.pk,
+            "length": main_content.size,
+        }
+        if "revisions" in values.get("prop_set", set()):
+            page_payload["revisions"] = self._revisions(request, page, values)
+        return Response({"query": {"pages": {str(page.pk): page_payload}}})
+
+    def _revisions(self, request, page, values: dict) -> list[dict]:
+        """Return the requested revision properties, newest first."""
+        rvprops = values.get("rvprop_set", set())
+        revisions = page.revisions.filter(deleted=False).select_related("author")
+        if not can_view_deleted(request.user):
+            revisions = revisions.exclude(suppressed=True)
+        revisions = revisions.prefetch_related("slots__content").order_by("-page_rev_number")[
+            : values["rvlimit"]
+        ]
+        rows: list[dict] = []
+        for revision in revisions:
+            main = next((slot for slot in revision.slots.all() if slot.role == "main"), None)
+            row: dict = {}
+            if "ids" in rvprops:
+                row["revid"] = revision.pk
+                row["parentid"] = revision.parent_revision_id
+            if "timestamp" in rvprops:
+                row["timestamp"] = revision.created_at.isoformat()
+            if "user" in rvprops:
+                row["user"] = revision.author_name
+            if "comment" in rvprops:
+                row["comment"] = revision.comment
+            if "size" in rvprops:
+                row["size"] = main.content.size if main is not None else 0
+            if "flags" in rvprops:
+                if revision.minor:
+                    row["minor"] = ""
+                if revision.bot:
+                    row["bot"] = ""
+            if "content" in rvprops:
+                row["*"] = main.content.data if main is not None else ""
+            rows.append(row)
+        return rows
 
     def _edit(self, request, values: dict) -> Response:
         """Create a revision using the core edit service."""
