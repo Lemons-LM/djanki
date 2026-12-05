@@ -95,12 +95,13 @@ fn redirect_target(chars: &[char]) -> Option<String> {
 fn link_targets(chars: &[char]) -> Vec<String> {
     let mut targets = Vec::new();
     let mut index = 0;
+    let mut budget = chars.len().saturating_mul(4).saturating_add(1024);
     while index + 1 < chars.len() {
         if !(chars[index] == '[' && chars[index + 1] == '[') {
             index += 1;
             continue;
         }
-        let Some(end) = find_close(chars, index + 2) else {
+        let Some(end) = find_close(chars, index + 2, &mut budget) else {
             break;
         };
         let inner = &chars[index + 2..end];
@@ -130,9 +131,13 @@ fn link_targets(chars: &[char]) -> Vec<String> {
     targets
 }
 
-fn find_close(chars: &[char], start: usize) -> Option<usize> {
+fn find_close(chars: &[char], start: usize, budget: &mut usize) -> Option<usize> {
     let mut index = start;
     while index + 1 < chars.len() {
+        if *budget == 0 {
+            return None;
+        }
+        *budget -= 1;
         if chars[index] == ']' && chars[index + 1] == ']' {
             return Some(index);
         }
@@ -144,6 +149,7 @@ fn find_close(chars: &[char], start: usize) -> Option<usize> {
 fn template_targets(chars: &[char]) -> Vec<String> {
     let mut targets = Vec::new();
     let mut index = 0;
+    let mut budget = chars.len().saturating_mul(4).saturating_add(1024);
     while index + 1 < chars.len() {
         if starts_with_at(chars, index, "{{{") {
             index += 3;
@@ -153,7 +159,7 @@ fn template_targets(chars: &[char]) -> Vec<String> {
             index += 1;
             continue;
         }
-        if let Some(end) = find_template_end(chars, index) {
+        if let Some(end) = find_template_end(chars, index, &mut budget) {
             let body: String = chars[index + 2..end - 2].iter().collect();
             let target = body.split('|').next().unwrap_or("").trim();
             if !target.is_empty() {
@@ -165,11 +171,15 @@ fn template_targets(chars: &[char]) -> Vec<String> {
     targets
 }
 
-fn find_template_end(chars: &[char], start: usize) -> Option<usize> {
+fn find_template_end(chars: &[char], start: usize, budget: &mut usize) -> Option<usize> {
     // 0 = template, 1 = parameter.
     let mut stack = vec![0u8];
     let mut index = start + 2;
     while index < chars.len() {
+        if *budget == 0 {
+            return None;
+        }
+        *budget -= 1;
         if starts_with_at(chars, index, "{{{") {
             stack.push(1);
             index += 3;
@@ -254,6 +264,7 @@ pub fn parse_heading(line: &str) -> Option<(usize, String)> {
 }
 
 fn namespace_link_targets(chars: &[char], names: &[&str]) -> Vec<String> {
+    let mut budget = chars.len().saturating_mul(4).saturating_add(1024);
     let names: Vec<String> = names
         .iter()
         .map(|name| name.replace('_', " ").to_lowercase())
@@ -265,7 +276,7 @@ fn namespace_link_targets(chars: &[char], names: &[&str]) -> Vec<String> {
             index += 1;
             continue;
         }
-        let Some(end) = find_close(chars, index + 2) else {
+        let Some(end) = find_close(chars, index + 2, &mut budget) else {
             break;
         };
         let inner = &chars[index + 2..end];

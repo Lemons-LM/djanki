@@ -64,6 +64,23 @@ Table attributes and nested tables, embedded image rendering, section
 transclusion and full template grammar are not rendered. Each is additive work under
 the same tag/escaping rules and requires new conformance cases or a new version.
 
+## Service endpoint
+
+The Rust service in `services/parser` implements this contract at
+`POST /internal/v1/render`:
+
+```bash
+curl -X POST http://127.0.0.1:8787/internal/v1/render \
+  -H 'Content-Type: application/json' \
+  -H "X-Djanki-Internal-Token: $DJANKI_INTERNAL_TOKEN" \
+  -d '{"wikitext": "== History ==", "link_prefix": "/wiki/"}'
+```
+
+It returns `{"html": "..."}` with `X-Djanki-Contract: wikitext-renderer/1` and the
+same token/body-size rules as the parse endpoint. Set `DJANKI_PARSER_SERVICE_URL`
+and Django's `RemoteWikitextParser.render_html` calls it; a different contract
+version or a transport failure raises `parser_service_error` (HTTP 502).
+
 ## Conformance suite
 
 The canonical cases are checked in at

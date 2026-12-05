@@ -12,9 +12,11 @@ use std::env;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::thread;
+use std::time::Duration;
 
 use djanki_parser::json;
 use djanki_parser::parser::{parse, ParsedWikitext};
+use djanki_parser::render::render_html;
 
 const MAX_BODY_BYTES: usize = 1_000_000;
 const MAX_HEADER_BYTES: usize = 64 * 1024;
@@ -62,13 +64,26 @@ fn main() {
 }
 
 fn handle(stream: TcpStream, config: &Config) -> std::io::Result<()> {
+    stream.set_read_timeout(Some(Duration::from_secs(10)))?;
+    stream.set_write_timeout(Some(Duration::from_secs(10)))?;
     let mut writer = stream.try_clone()?;
     let mut reader = BufReader::new(stream);
 
-    let mut request_line = String::new();
-    if reader.read_line(&mut request_line)? == 0 {
-        return Ok(());
-    }
+    let mut header_bytes = 0usize;
+    let request_line = match read_line_bounded(&mut reader, MAX_HEADER_BYTES, &mut header_bytes) {
+        Ok(Some(line)) => line,
+        Ok(None) => return Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::InvalidData => {
+            return respond(
+                &mut writer,
+                "431 Request Header Fields Too Large",
+                "text/plain",
+                "headers too large\n",
+                None,
+            );
+        }
+        Err(error) => return Err(error),
+    };
     let mut parts = request_line.split_whitespace();
     let method = parts.next().unwrap_or("");
     let path = parts.next().unwrap_or("").split('?').next().unwrap_or("");
@@ -126,6 +141,7 @@ fn handle(stream: TcpStream, config: &Config) -> std::io::Result<()> {
             respond(&mut writer, "200 OK", "text/plain", "ok\n", None)
         }
         ("POST", "/internal/v1/parse") => handle_parse(&mut writer, config, &token, &body),
+        ("POST", "/internal/v1/render") => handle_render(&mut writer, config, &token, &body),
         (_, "/internal/v1/parse") => respond(
             &mut writer,
             "405 Method Not Allowed",
@@ -200,6 +216,96 @@ fn handle_parse(
         "application/json",
         &facts_json(&facts),
         Some("wikitext-parser/1"),
+    )
+}
+
+fn read_line_bounded<R: BufRead>(
+    reader: &mut R,
+    max_total: usize,
+    used: &mut usize,
+) -> std::io::Result<Option<String>> {
+    let mut bytes: Vec<u8> = Vec::new();
+    loop {
+        if *used >= max_total || bytes.len() >= 8192 {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "header line too large",
+            ));
+        }
+        let mut byte = [0u8; 1];
+        if reader.read(&mut byte)? == 0 {
+            if bytes.is_empty() {
+                return Ok(None);
+            }
+            break;
+        }
+        *used += 1;
+        if byte[0] == b'\n' {
+            break;
+        }
+        bytes.push(byte[0]);
+    }
+    Ok(Some(
+        String::from_utf8_lossy(&bytes)
+            .trim_end_matches('\r')
+            .to_string(),
+    ))
+}
+
+fn handle_render(
+    writer: &mut TcpStream,
+    config: &Config,
+    token: &str,
+    body: &[u8],
+) -> std::io::Result<()> {
+    if config.token.is_empty() {
+        return respond(writer, "404 Not Found", "text/plain", "not found\n", None);
+    }
+    if !tokens_equal(token, &config.token) {
+        return respond(
+            writer,
+            "403 Forbidden",
+            "application/json",
+            "{\"error\":{\"code\":\"permission_denied\",\"message\":\"A valid internal token is required\",\"details\":{}}}",
+            None,
+        );
+    }
+    let Ok(text) = std::str::from_utf8(body) else {
+        return respond(
+            writer,
+            "400 Bad Request",
+            "application/json",
+            "{\"error\":{\"code\":\"validation_error\",\"message\":\"Request body must be UTF-8 JSON\",\"details\":{}}}",
+            None,
+        );
+    };
+    let value = match json::parse(text) {
+        Ok(value) => value,
+        Err(error) => {
+            let message = format!("Invalid JSON: {error}");
+            return respond_json_error(writer, "400 Bad Request", "validation_error", &message);
+        }
+    };
+    let Some(wikitext) = value.get("wikitext").and_then(|value| value.as_str()) else {
+        return respond_json_error(
+            writer,
+            "400 Bad Request",
+            "validation_error",
+            "wikitext is required",
+        );
+    };
+    let link_prefix = value
+        .get("link_prefix")
+        .and_then(|value| value.as_str())
+        .unwrap_or("/wiki/");
+    let html = render_html(wikitext, link_prefix);
+    let response = format!("{{\"html\":\"{}\"}}", json::escape(&html));
+    respond(
+        writer,
+        "200 OK",
+        "application/json",
+        &response,
+        Some("wikitext-renderer/1"),
     )
 }
 

@@ -38,9 +38,8 @@ makes the parser a replaceable component. Two implementations satisfy parse-v1:
 
 Django selects the implementation at startup: when `DJANKI_PARSER_SERVICE_URL` is
 set, the boundary registers `remote.RemoteWikitextParser`, which calls the Rust
-service over HTTP; otherwise it registers the in-process engine. Facts come from the
-selected implementation. HTML rendering still runs through the local render-v1
-implementation until the Rust renderer lands.
+service over HTTP for both parse-v1 and render-v1 (`/internal/v1/parse` and
+`/internal/v1/render`); otherwise it registers the in-process engine and renderer.
 
 ```bash
 cargo test --manifest-path services/parser/Cargo.toml   # contract tests
@@ -51,9 +50,9 @@ DJANKI_PARSER_SERVICE_URL=http://127.0.0.1:8787 \
 uv run python manage.py runserver
 ```
 
-The Rust service returns the same parse-v1 shape and `X-Djanki-Contract:
-wikitext-parser/1`; the client rejects a different contract version instead of
-trusting it. Service failures surface as the `parser_service_error` domain error
+The Rust service returns the parse-v1/render-v1 shapes with
+`X-Djanki-Contract` headers; the client rejects a different contract version instead
+of trusting it. Service failures surface as the `parser_service_error` domain error
 (HTTP 502).
 
 ## Rendering

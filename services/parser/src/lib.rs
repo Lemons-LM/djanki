@@ -7,5 +7,7 @@
 
 pub mod json;
 pub mod parser;
+pub mod render;
 
 pub use parser::{parse, ParsedWikitext};
+pub use render::render_html;

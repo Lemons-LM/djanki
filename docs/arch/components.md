@@ -32,7 +32,7 @@ an implementation detail behind that contract.
 | --- | --- | --- | --- | --- | --- |
 | Core write service (`core`) | Pages, revisions, slots, content, titles, protection, permissions, blocks | `/internal/v1/...` + outbox events | Django/Python | Django/Python | Write throughput or a team boundary (unlikely) |
 | Public API (`api`) | MediaWiki-compatible REST surface | OpenAPI 3 at `/api/schema/` | DRF/Python | DRF/Python, optionally fronted by a Go gateway | Origin read QPS, auth or rate-limit needs |
-| Parser (`parser`) | Stateless wikitext facts and HTML conversion | `POST /internal/v1/parse` (parse-v1), render-v1 | Rust service `services/parser` + Python regex fallback | Rust renderer (parse-v1 delivered) | Decided: first production implementation is Rust |
+| Parser (`parser`) | Stateless wikitext facts and HTML conversion | `POST /internal/v1/parse` (parse-v1), render-v1 | Rust service `services/parser` + Python fallback | Rust renderer (parse-v1 and render-v1 delivered) | Decided: first production implementation is Rust |
 | Search indexer (`search`) | Search index state derived from changes | Event consumer for `revision.*` | Database `icontains` projection | Rust + tantivy | Search feature and index scale |
 | Search query (`search`) | Query results and snippets | `GET /internal/v1/search` | Database `icontains` | Rust + tantivy, or OpenSearch | Search relevance and scale |
 | Read API / gateway (to build) | Stateless reads, auth, aggregation, rate limiting | Public OpenAPI | Not implemented | Go | Web UI work or read-scale profiling |
@@ -57,10 +57,10 @@ new ADR that names the consistency boundary and the failure model.
 Phase 0 is now largely complete: parser (facts and rendering), search and the event
 envelope have checked-in contracts and tests that a different implementation can
 pass, and CI runs those suites as an explicit contract-conformance step. Phase 1 is
-delivered for parse-v1: the Rust service in `services/parser` passes the same
-conformance fixture, and Django can call it through `DJANKI_PARSER_SERVICE_URL`. The
-Rust renderer and the outbox-driven search indexer remain; the core write service
-still lacks a written `/internal/v1/` request contract.
+delivered for parse-v1 and render-v1: the Rust service in `services/parser` passes
+both conformance fixtures, and Django can call it through
+`DJANKI_PARSER_SERVICE_URL`. The outbox-driven search indexer remains; the core
+write service still lacks a written `/internal/v1/` request contract.
 
 ## Contracts
 
@@ -134,15 +134,15 @@ A component is replaceable only when every box is checked:
 | Phase | Work | Exit criterion |
 | --- | --- | --- |
 | 0 | Keep the modular monolith; define contracts and the catalog | Contracts and tests are checked in |
-| 1 | Rust parser service | Delivered for parse-v1: `services/parser` passes the fixture and Django can call it; Rust rendering remains |
+| 1 | Rust parser service | Delivered for parse-v1 and render-v1: `services/parser` passes both fixtures and Django calls it |
 | 2 | Transactional outbox and event envelope | Events are delivered at least once; replay works |
 | 3 | Rust search indexer and query service | Index/query conformance tests pass; full rebuild works |
 | 4 | Go read/gateway tier | Read p95 and cost targets are met |
 | 5 | Core implementation-language change (optional) | New ADR with migration and rollback plan |
 
-Phase 0 costs nothing beyond writing the contracts. Phase 1's parse half is done;
-the Rust renderer and phases 2–3 are the remaining planned Rust work. Phase 4 happens
-only when measurements justify it. Phase 5 is not planned.
+Phase 0 costs nothing beyond writing the contracts. Phase 1 is done for parse-v1
+and render-v1; phases 2–3 are the remaining planned Rust work. Phase 4 happens only
+when measurements justify it. Phase 5 is not planned.
 
 ## Non-goals
 

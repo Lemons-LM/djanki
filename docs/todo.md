@@ -158,6 +158,8 @@ tracks the remaining work. Development guides are in
 - File-usage projection: `FileUsageBinding` tracks parsed file links per current
   revision with release history, delete/restore handling, `rebuild_file_usage`, and
   MediaWiki `prop=fileusage`.
+- Rust render-v1: the service serves `/internal/v1/render` and passes the checked-in
+  render-v1 fixture; the Django remote adapter renders through it.
 - Contract conformance is an explicit CI step (`parser`, `search`, `outbox` suites),
   and `docs/common/index.md` now documents the real `common/` helpers and the
   intentional `infrastructure/` placeholder.

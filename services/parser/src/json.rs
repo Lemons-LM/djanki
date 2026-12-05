@@ -72,7 +72,11 @@ impl std::error::Error for Error {}
 /// Parse one JSON document.
 pub fn parse(input: &str) -> Result<Json, Error> {
     let chars: Vec<char> = input.chars().collect();
-    let mut reader = Reader { chars, index: 0 };
+    let mut reader = Reader {
+        chars,
+        index: 0,
+        depth: 0,
+    };
     reader.skip_whitespace();
     let value = reader.value()?;
     reader.skip_whitespace();
@@ -85,7 +89,11 @@ pub fn parse(input: &str) -> Result<Json, Error> {
 struct Reader {
     chars: Vec<char>,
     index: usize,
+    depth: usize,
 }
+
+/// Documents deeper than this are rejected before recursing further.
+const MAX_DEPTH: usize = 64;
 
 impl Reader {
     fn error(&self, message: &str) -> Error {
@@ -117,8 +125,26 @@ impl Reader {
     fn value(&mut self) -> Result<Json, Error> {
         match self.peek() {
             Some('"') => self.string().map(Json::String),
-            Some('{') => self.object(),
-            Some('[') => self.array(),
+            Some('{') => {
+                self.depth += 1;
+                if self.depth > MAX_DEPTH {
+                    self.depth -= 1;
+                    return Err(self.error("document is nested too deeply"));
+                }
+                let result = self.object();
+                self.depth -= 1;
+                result
+            }
+            Some('[') => {
+                self.depth += 1;
+                if self.depth > MAX_DEPTH {
+                    self.depth -= 1;
+                    return Err(self.error("document is nested too deeply"));
+                }
+                let result = self.array();
+                self.depth -= 1;
+                result
+            }
             Some('t') => self.literal("true", Json::Bool(true)),
             Some('f') => self.literal("false", Json::Bool(false)),
             Some('n') => self.literal("null", Json::Null),
@@ -333,6 +359,12 @@ mod tests {
             value.get("text").unwrap().as_str(),
             Some("中文\n\"quoted\"")
         );
+    }
+
+    #[test]
+    fn rejects_deep_nesting() {
+        let hostile = "[".repeat(1_000);
+        assert!(parse(&hostile).is_err());
     }
 
     #[test]

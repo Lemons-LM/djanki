@@ -15,9 +15,10 @@ from apps.core.exceptions import ParserServiceError
 from apps.core.services.parser import (
     PARSER_CONTRACT_NAME,
     PARSER_CONTRACT_VERSION,
+    RENDER_CONTRACT_NAME,
+    RENDER_CONTRACT_VERSION,
     ParsedWikitext,
 )
-from apps.parser.render import render_wikitext_html
 
 
 class RemoteWikitextParser:
@@ -35,34 +36,11 @@ class RemoteWikitextParser:
             ParserServiceError: If the service is unreachable, returns a non-200
                 status, or reports a different contract version.
         """
-        body = json.dumps({"wikitext": wikitext}, ensure_ascii=False).encode("utf-8")
-        http_request = request.Request(
-            f"{self.base_url}/internal/v1/parse",
-            data=body,
-            method="POST",
-            headers={"Content-Type": "application/json"},
+        data = self._post(
+            "/internal/v1/parse",
+            {"wikitext": wikitext},
+            f"{PARSER_CONTRACT_NAME}/{PARSER_CONTRACT_VERSION}",
         )
-        if self.token:
-            http_request.add_header("X-Djanki-Internal-Token", self.token)
-        expected = f"{PARSER_CONTRACT_NAME}/{PARSER_CONTRACT_VERSION}"
-        try:
-            with request.urlopen(http_request, timeout=self.timeout) as response:
-                contract = response.headers.get("X-Djanki-Contract")
-                payload = response.read()
-        except error.HTTPError as exc:
-            raise ParserServiceError(f"Parser service returned HTTP {exc.code}") from exc
-        except (error.URLError, TimeoutError) as exc:
-            raise ParserServiceError(f"Parser service is unavailable: {exc}") from exc
-        if contract != expected:
-            raise ParserServiceError(
-                f"Parser service contract {contract!r} does not match {expected!r}"
-            )
-        try:
-            data = json.loads(payload)
-        except json.JSONDecodeError as exc:
-            raise ParserServiceError("Parser service returned invalid JSON") from exc
-        if not isinstance(data, dict):
-            raise ParserServiceError("Parser service returned a non-object response")
         return ParsedWikitext(
             redirect_target=_optional_string(data.get("redirect_target")),
             link_targets=_string_list(data.get("link_targets")),
@@ -73,8 +51,52 @@ class RemoteWikitextParser:
         )
 
     def render_html(self, wikitext: str, *, link_prefix: str = "/wiki/") -> str:
-        """Render locally through render-v1 until the Rust renderer exists."""
-        return render_wikitext_html(wikitext, link_prefix=link_prefix)
+        """Render through the service's render-v1 endpoint.
+
+        Raises:
+            ParserServiceError: If the service is unreachable or drifts from the
+                render-v1 contract.
+        """
+        data = self._post(
+            "/internal/v1/render",
+            {"wikitext": wikitext, "link_prefix": link_prefix},
+            f"{RENDER_CONTRACT_NAME}/{RENDER_CONTRACT_VERSION}",
+        )
+        html = data.get("html")
+        if not isinstance(html, str):
+            raise ParserServiceError("Parser service returned a non-string html field")
+        return html
+
+    def _post(self, path: str, payload: dict, expected_contract: str) -> dict:
+        """POST one JSON payload and validate the contract header."""
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        http_request = request.Request(
+            f"{self.base_url}{path}",
+            data=body,
+            method="POST",
+            headers={"Content-Type": "application/json"},
+        )
+        if self.token:
+            http_request.add_header("X-Djanki-Internal-Token", self.token)
+        try:
+            with request.urlopen(http_request, timeout=self.timeout) as response:
+                contract = response.headers.get("X-Djanki-Contract")
+                raw = response.read()
+        except error.HTTPError as exc:
+            raise ParserServiceError(f"Parser service returned HTTP {exc.code}") from exc
+        except (error.URLError, TimeoutError) as exc:
+            raise ParserServiceError(f"Parser service is unavailable: {exc}") from exc
+        if contract != expected_contract:
+            raise ParserServiceError(
+                f"Parser service contract {contract!r} does not match {expected_contract!r}"
+            )
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise ParserServiceError("Parser service returned invalid JSON") from exc
+        if not isinstance(data, dict):
+            raise ParserServiceError("Parser service returned a non-object response")
+        return data
 
 
 def _optional_string(value: object) -> str | None:

@@ -1,0 +1,552 @@
+//! The render-v1 implementation: escaped HTML for headings, links, lists, tables,
+//! definition lists and emphasis. Behavior is pinned by
+//! `apps/parser/contracts/render-v1.json`.
+//!
+//! Like the fact parser, every scan is linear and the renderer only emits the tags
+//! the contract allows; all source characters are HTML-escaped.
+
+use std::env;
+
+use crate::parser::parse_heading;
+
+/// Render one wikitext document to escaped HTML.
+pub fn render_html(wikitext: &str, link_prefix: &str) -> String {
+    let text = wikitext.replace("\r\n", "\n").replace('\r', "\n");
+    let lines: Vec<&str> = text.split('\n').collect();
+    let mut blocks: Vec<String> = Vec::new();
+    let mut paragraph: Vec<String> = Vec::new();
+    let mut list_lines: Vec<(usize, char, String)> = Vec::new();
+    let mut definition_lines: Vec<(char, String)> = Vec::new();
+    let mut index = 0;
+
+    while index < lines.len() {
+        let line = lines[index];
+        index += 1;
+        if line.trim().is_empty() {
+            flush_paragraph(&mut paragraph, link_prefix, &mut blocks);
+            flush_list(&mut list_lines, link_prefix, &mut blocks);
+            flush_definitions(&mut definition_lines, link_prefix, &mut blocks);
+            continue;
+        }
+
+        if line.trim_start().starts_with("{|") {
+            flush_paragraph(&mut paragraph, link_prefix, &mut blocks);
+            flush_list(&mut list_lines, link_prefix, &mut blocks);
+            flush_definitions(&mut definition_lines, link_prefix, &mut blocks);
+            let mut table_lines = vec![line];
+            while index < lines.len() {
+                table_lines.push(lines[index]);
+                let closing = lines[index].trim_start().starts_with("|}");
+                index += 1;
+                if closing {
+                    break;
+                }
+            }
+            blocks.push(render_table(&table_lines, link_prefix));
+            continue;
+        }
+
+        if let Some((level, heading_text)) = parse_heading(line) {
+            flush_paragraph(&mut paragraph, link_prefix, &mut blocks);
+            flush_list(&mut list_lines, link_prefix, &mut blocks);
+            flush_definitions(&mut definition_lines, link_prefix, &mut blocks);
+            blocks.push(format!(
+                "<h{level}>{}</h{level}>",
+                render_inline(&heading_text, link_prefix)
+            ));
+            continue;
+        }
+
+        if let Some((depth, kind, text)) = parse_list_line(line) {
+            flush_paragraph(&mut paragraph, link_prefix, &mut blocks);
+            flush_definitions(&mut definition_lines, link_prefix, &mut blocks);
+            list_lines.push((depth, kind, text));
+            continue;
+        }
+
+        if let Some((mark, text)) = parse_definition_line(line) {
+            flush_paragraph(&mut paragraph, link_prefix, &mut blocks);
+            flush_list(&mut list_lines, link_prefix, &mut blocks);
+            definition_lines.push((mark, text));
+            continue;
+        }
+
+        flush_list(&mut list_lines, link_prefix, &mut blocks);
+        flush_definitions(&mut definition_lines, link_prefix, &mut blocks);
+        paragraph.push(line.trim().to_string());
+    }
+
+    flush_paragraph(&mut paragraph, link_prefix, &mut blocks);
+    flush_list(&mut list_lines, link_prefix, &mut blocks);
+    flush_definitions(&mut definition_lines, link_prefix, &mut blocks);
+    blocks.join("\n")
+}
+
+fn flush_paragraph(paragraph: &mut Vec<String>, link_prefix: &str, blocks: &mut Vec<String>) {
+    if paragraph.is_empty() {
+        return;
+    }
+    let body = paragraph
+        .iter()
+        .map(|line| render_inline(line, link_prefix))
+        .collect::<Vec<_>>()
+        .join("\n");
+    if !body.trim().is_empty() {
+        blocks.push(format!("<p>{}</p>", body.trim()));
+    }
+    paragraph.clear();
+}
+
+fn flush_list(lines: &mut Vec<(usize, char, String)>, link_prefix: &str, blocks: &mut Vec<String>) {
+    if lines.is_empty() {
+        return;
+    }
+    blocks.push(render_list(lines, link_prefix));
+    lines.clear();
+}
+
+fn flush_definitions(lines: &mut Vec<(char, String)>, link_prefix: &str, blocks: &mut Vec<String>) {
+    if lines.is_empty() {
+        return;
+    }
+    blocks.push(render_definitions(lines, link_prefix));
+    lines.clear();
+}
+
+fn parse_list_line(line: &str) -> Option<(usize, char, String)> {
+    let chars: Vec<char> = line.chars().collect();
+    let mut depth = 0;
+    while depth < chars.len() && (chars[depth] == '*' || chars[depth] == '#') {
+        depth += 1;
+    }
+    if depth == 0 {
+        return None;
+    }
+    let kind = chars[depth - 1];
+    let text: String = chars[depth..].iter().collect();
+    Some((depth, kind, text.trim_start().to_string()))
+}
+
+fn parse_definition_line(line: &str) -> Option<(char, String)> {
+    let mut chars = line.chars();
+    let mark = chars.next()?;
+    if mark != ';' && mark != ':' {
+        return None;
+    }
+    let rest: String = chars.collect();
+    Some((mark, rest.trim_start().to_string()))
+}
+
+fn render_list(lines: &[(usize, char, String)], link_prefix: &str) -> String {
+    let mut index = 0;
+    let mut html = String::new();
+    while index < lines.len() {
+        let depth = lines[index].0;
+        html.push_str(&render_list_block(lines, &mut index, depth, link_prefix));
+    }
+    html
+}
+
+fn render_list_block(
+    lines: &[(usize, char, String)],
+    index: &mut usize,
+    depth: usize,
+    link_prefix: &str,
+) -> String {
+    let kind = lines[*index].1;
+    let tag = if kind == '*' { "ul" } else { "ol" };
+    let mut html = format!("<{tag}>");
+    while *index < lines.len() && lines[*index].0 == depth && lines[*index].1 == kind {
+        let text = &lines[*index].2;
+        *index += 1;
+        html.push_str("<li>");
+        html.push_str(&render_inline(text, link_prefix));
+        while *index < lines.len() && lines[*index].0 > depth {
+            let child_depth = lines[*index].0;
+            html.push_str(&render_list_block(lines, index, child_depth, link_prefix));
+        }
+        html.push_str("</li>");
+    }
+    html.push_str(&format!("</{tag}>"));
+    html
+}
+
+fn render_definitions(lines: &[(char, String)], link_prefix: &str) -> String {
+    let mut html = String::from("<dl>");
+    for (mark, text) in lines {
+        if *mark == ';' {
+            if let Some(position) = text.find(':') {
+                let (term, definition) = text.split_at(position);
+                html.push_str("<dt>");
+                html.push_str(&render_inline(term.trim(), link_prefix));
+                html.push_str("</dt><dd>");
+                html.push_str(&render_inline(definition[1..].trim(), link_prefix));
+                html.push_str("</dd>");
+            } else {
+                html.push_str("<dt>");
+                html.push_str(&render_inline(text.trim(), link_prefix));
+                html.push_str("</dt>");
+            }
+        } else {
+            html.push_str("<dd>");
+            html.push_str(&render_inline(text.trim(), link_prefix));
+            html.push_str("</dd>");
+        }
+    }
+    html.push_str("</dl>");
+    html
+}
+
+fn render_table(lines: &[&str], link_prefix: &str) -> String {
+    let mut rows: Vec<Vec<(&str, String)>> = Vec::new();
+    let mut caption: Option<String> = None;
+    let mut current: Option<usize> = None;
+    for raw in lines {
+        let stripped = raw.trim();
+        if stripped.is_empty() || stripped.starts_with("{|") || stripped.starts_with("|}") {
+            continue;
+        }
+        if let Some(text) = stripped.strip_prefix("|+") {
+            caption = Some(text.trim().to_string());
+            continue;
+        }
+        if stripped.starts_with("|-") {
+            rows.push(Vec::new());
+            current = Some(rows.len() - 1);
+            continue;
+        }
+        let (kind, rest) = if let Some(rest) = stripped.strip_prefix('!') {
+            ("th", rest)
+        } else if let Some(rest) = stripped.strip_prefix('|') {
+            ("td", rest)
+        } else {
+            if let Some(position) = current {
+                if let Some((_, text)) = rows[position].last_mut() {
+                    *text = format!("{text} {}", stripped);
+                }
+            }
+            continue;
+        };
+        if current.is_none() {
+            rows.push(Vec::new());
+            current = Some(rows.len() - 1);
+        }
+        let position = current.unwrap();
+        let cells = if kind == "th" {
+            rest.split("!!")
+        } else {
+            rest.split("||")
+        };
+        for cell in cells {
+            rows[position].push((kind, cell.trim().to_string()));
+        }
+    }
+
+    let mut html = String::from("<table>");
+    if let Some(caption) = caption {
+        html.push_str("<caption>");
+        html.push_str(&render_inline(&caption, link_prefix));
+        html.push_str("</caption>");
+    }
+    for row in rows {
+        if row.is_empty() {
+            continue;
+        }
+        html.push_str("<tr>");
+        for (kind, text) in row {
+            html.push_str(&format!(
+                "<{kind}>{}</{kind}>",
+                render_inline(&text, link_prefix)
+            ));
+        }
+        html.push_str("</tr>");
+    }
+    html.push_str("</table>");
+    html
+}
+
+fn render_inline(text: &str, link_prefix: &str) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    let mut output = String::new();
+    let mut plain_start = 0;
+    let mut index = 0;
+    while index < chars.len() {
+        if chars[index] == '[' {
+            if index + 1 < chars.len() && chars[index + 1] == '[' {
+                if let Some((html, end)) = render_internal_link(&chars, index, link_prefix) {
+                    output.push_str(&render_emphasis(&chars[plain_start..index]));
+                    output.push_str(&html);
+                    index = end;
+                    plain_start = index;
+                    continue;
+                }
+            } else if let Some((html, end)) = render_external_link(&chars, index) {
+                output.push_str(&render_emphasis(&chars[plain_start..index]));
+                output.push_str(&html);
+                index = end;
+                plain_start = index;
+                continue;
+            }
+        }
+        index += 1;
+    }
+    output.push_str(&render_emphasis(&chars[plain_start..]));
+    output
+}
+
+fn render_internal_link(
+    chars: &[char],
+    start: usize,
+    link_prefix: &str,
+) -> Option<(String, usize)> {
+    let end = find_sequence(chars, start + 2, "]]")?;
+    let inner = &chars[start + 2..end];
+    let pipe = inner.iter().position(|&c| c == '|');
+    let (target_part, caption) = match pipe {
+        Some(position) => (&inner[..position], Some(&inner[position + 1..])),
+        None => (inner, None),
+    };
+    if target_part.is_empty()
+        || target_part
+            .iter()
+            .any(|&c| c == '[' || c == ']' || c == '|')
+    {
+        return None;
+    }
+    if let Some(caption) = caption {
+        if caption.iter().any(|&c| c == '[' || c == ']') {
+            return None;
+        }
+    }
+
+    let raw_target: String = target_part.iter().collect();
+    let raw_target = raw_target.trim();
+    let target = raw_target.split('#').next().unwrap_or("").trim();
+    let caption_text = caption
+        .map(|caption| caption.iter().collect::<String>().trim().to_string())
+        .filter(|caption| !caption.is_empty());
+    let label = caption_text
+        .clone()
+        .or_else(|| Some(target.to_string()))
+        .filter(|label| !label.is_empty())
+        .unwrap_or_else(|| raw_target.to_string());
+
+    if let Some(position) = target.find(':') {
+        let (prefix, remainder) = target.split_at(position);
+        let prefix = prefix.trim().replace('_', " ").to_lowercase();
+        let category = env::var("DJANKI_CATEGORY_NAMESPACE").unwrap_or_else(|_| "Category".into());
+        let category = category.replace('_', " ").to_lowercase();
+        if prefix == category {
+            return Some((String::new(), end + 2));
+        }
+        let file = env::var("DJANKI_FILE_NAMESPACE").unwrap_or_else(|_| "File".into());
+        let file = file.replace('_', " ").to_lowercase();
+        if prefix == file || prefix == "image" {
+            let filename = remainder[1..].trim();
+            let filename = if filename.is_empty() {
+                target.to_string()
+            } else {
+                filename.to_string()
+            };
+            let href = format!("{link_prefix}{}", encode_title(target));
+            return Some((
+                format!(
+                    "<a class=\"file\" href=\"{}\">{}</a>",
+                    escape_html(&href),
+                    render_emphasis(&filename.chars().collect::<Vec<_>>())
+                ),
+                end + 2,
+            ));
+        }
+    }
+
+    if target.is_empty() {
+        return Some((render_emphasis(&label.chars().collect::<Vec<_>>()), end + 2));
+    }
+    let href = format!("{link_prefix}{}", encode_title(target));
+    Some((
+        format!(
+            "<a href=\"{}\">{}</a>",
+            escape_html(&href),
+            render_emphasis(&label.chars().collect::<Vec<_>>())
+        ),
+        end + 2,
+    ))
+}
+
+fn render_external_link(chars: &[char], start: usize) -> Option<(String, usize)> {
+    let rest: String = chars[start + 1..].iter().collect();
+    let scheme_length = if rest.starts_with("https://") {
+        "https://".len()
+    } else if rest.starts_with("http://") {
+        "http://".len()
+    } else {
+        return None;
+    };
+    let url_end = rest
+        .char_indices()
+        .skip(scheme_length)
+        .find(|(_, c)| c.is_whitespace() || *c == ']')
+        .map(|(offset, _)| offset)
+        .unwrap_or(rest.len());
+    let url = &rest[..url_end];
+    if url.len() <= scheme_length {
+        return None;
+    }
+    let mut cursor = url_end;
+    let mut label: Option<String> = None;
+    if rest[cursor..]
+        .chars()
+        .next()
+        .is_some_and(char::is_whitespace)
+    {
+        while let Some(c) = rest[cursor..].chars().next() {
+            if !c.is_whitespace() {
+                break;
+            }
+            cursor += c.len_utf8();
+        }
+        let label_end = rest[cursor..]
+            .find(']')
+            .map(|offset| cursor + offset)
+            .unwrap_or(rest.len());
+        let candidate = rest[cursor..label_end].trim();
+        if !candidate.is_empty() {
+            label = Some(candidate.to_string());
+        }
+        cursor = label_end;
+    }
+    if !rest[cursor..].starts_with(']') {
+        return None;
+    }
+    let label = label.unwrap_or_else(|| url.to_string());
+    Some((
+        format!(
+            "<a href=\"{}\" rel=\"nofollow\">{}</a>",
+            escape_html(url),
+            render_emphasis(&label.chars().collect::<Vec<_>>())
+        ),
+        start + 1 + cursor + 1,
+    ))
+}
+
+fn find_sequence(chars: &[char], start: usize, pattern: &str) -> Option<usize> {
+    let pattern: Vec<char> = pattern.chars().collect();
+    let mut index = start;
+    while index + pattern.len() <= chars.len() {
+        if chars[index..index + pattern.len()] == pattern[..] {
+            return Some(index);
+        }
+        index += 1;
+    }
+    None
+}
+
+fn render_emphasis(chars: &[char]) -> String {
+    let mut output = String::new();
+    let mut plain = String::new();
+    let mut index = 0;
+    while index < chars.len() {
+        if chars[index] == '\'' {
+            if index + 2 < chars.len() && chars[index + 1] == '\'' && chars[index + 2] == '\'' {
+                if let Some(close) = find_sequence(chars, index + 3, "'''") {
+                    output.push_str(&escape_html(&plain));
+                    plain.clear();
+                    let inner: String = chars[index + 3..close].iter().collect();
+                    output.push_str("<strong>");
+                    output.push_str(&escape_html(&inner));
+                    output.push_str("</strong>");
+                    index = close + 3;
+                    continue;
+                }
+            }
+            if index + 1 < chars.len() && chars[index + 1] == '\'' {
+                if let Some(close) = find_sequence(chars, index + 2, "''") {
+                    output.push_str(&escape_html(&plain));
+                    plain.clear();
+                    let inner: String = chars[index + 2..close].iter().collect();
+                    output.push_str("<em>");
+                    output.push_str(&escape_html(&inner));
+                    output.push_str("</em>");
+                    index = close + 2;
+                    continue;
+                }
+            }
+        }
+        plain.push(chars[index]);
+        index += 1;
+    }
+    output.push_str(&escape_html(&plain));
+    output
+}
+
+fn encode_title(target: &str) -> String {
+    let replaced = target.replace(' ', "_");
+    let mut output = String::new();
+    for byte in replaced.bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
+            output.push(byte as char);
+        } else {
+            output.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    output
+}
+
+fn escape_html(input: &str) -> String {
+    let mut output = String::with_capacity(input.len());
+    for c in input.chars() {
+        match c {
+            '&' => output.push_str("&amp;"),
+            '<' => output.push_str("&lt;"),
+            '>' => output.push_str("&gt;"),
+            '"' => output.push_str("&quot;"),
+            '\'' => output.push_str("&#x27;"),
+            c => output.push(c),
+        }
+    }
+    output
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn escapes_raw_html_and_renders_markup() {
+        assert_eq!(render_html("Text", "/wiki/"), "<p>Text</p>");
+        assert_eq!(
+            render_html("<script>alert(1)</script>", "/wiki/"),
+            "<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>"
+        );
+        assert_eq!(render_html("== H ==", "/wiki/"), "<h2>H</h2>");
+    }
+
+    #[test]
+    fn renders_links_and_hides_categories() {
+        assert_eq!(
+            render_html("See [[Foo|the foo]].", "/wiki/"),
+            "<p>See <a href=\"/wiki/Foo\">the foo</a>.</p>"
+        );
+        assert_eq!(
+            render_html("Text [[Category:Science]]", "/wiki/"),
+            "<p>Text</p>"
+        );
+        assert_eq!(
+            render_html("[[File:Photo.jpg|thumb]]", "/wiki/"),
+            "<p><a class=\"file\" href=\"/wiki/File%3APhoto.jpg\">Photo.jpg</a></p>"
+        );
+    }
+
+    #[test]
+    fn renders_nested_lists_and_tables() {
+        assert_eq!(
+            render_html("* one\n** one.a\n* two", "/wiki/"),
+            "<ul><li>one<ul><li>one.a</li></ul></li><li>two</li></ul>"
+        );
+        assert_eq!(
+            render_html("{|\n|-\n! A !! B\n|-\n| 1 || 2\n|}", "/wiki/"),
+            "<table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table>"
+        );
+    }
+}

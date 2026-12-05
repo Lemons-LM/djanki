@@ -246,27 +246,32 @@ def parser_service():
             length = int(self.headers.get("Content-Length", "0"))
             body = json.loads(self.rfile.read(length))
             state["token"] = self.headers.get("X-Djanki-Internal-Token")
+            state["path"] = self.path
             state["wikitext"] = body.get("wikitext")
             if state.get("fail"):
                 self.send_response(500)
                 self.send_header("Content-Length", "0")
                 self.end_headers()
                 return
-            payload = json.dumps(
-                {
-                    "redirect_target": None,
-                    "link_targets": ["Foo"],
-                    "template_targets": [],
-                    "sections": [],
-                    "categories": [],
-                    "images": [],
-                }
-            ).encode()
+            if self.path.endswith("/render"):
+                payload = json.dumps({"html": "<h2>Heading</h2>"}).encode()
+                contract = "wikitext-renderer/1"
+            else:
+                payload = json.dumps(
+                    {
+                        "redirect_target": None,
+                        "link_targets": ["Foo"],
+                        "template_targets": [],
+                        "sections": [],
+                        "categories": [],
+                        "images": [],
+                    }
+                ).encode()
+                contract = "wikitext-parser/1"
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header(
-                "X-Djanki-Contract",
-                "wrong/9" if state.get("bad_contract") else "wikitext-parser/1",
+                "X-Djanki-Contract", "wrong/9" if state.get("bad_contract") else contract
             )
             self.send_header("Content-Length", str(len(payload)))
             self.end_headers()
@@ -295,7 +300,9 @@ def test_remote_parser_uses_the_service_and_token(parser_service):
     assert parsed.link_targets == ["Foo"]
     assert state["token"] == "secret"
     assert state["wikitext"] == "See [[Foo]]"
+    assert state["path"] == "/internal/v1/parse"
     assert parser.render_html("== Heading ==") == "<h2>Heading</h2>"
+    assert state["path"] == "/internal/v1/render"
 
 
 def test_remote_parser_reports_http_failures(parser_service):
@@ -314,6 +321,8 @@ def test_remote_parser_rejects_a_contract_mismatch(parser_service):
 
     with pytest.raises(ParserServiceError, match="contract"):
         RemoteWikitextParser(url).parse("Text")
+    with pytest.raises(ParserServiceError, match="contract"):
+        RemoteWikitextParser(url).render_html("Text")
 
 
 def test_create_parser_selects_service_or_fallback():

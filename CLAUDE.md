@@ -84,7 +84,7 @@ Domain responsibilities (from `docs/arch/apps.md`):
 | `user` | Users, groups, permissions, block history, login/logout |
 | `api` | DRF REST API and the MediaWiki `query/edit/move` compatibility adapter |
 | `webui` | Server-rendered read/edit/history/revision/recent-changes/search/file-description routes, canonicalization, template transclusion and wikitext HTML rendering |
-| `parser` | Rust parse-v1 service (`services/parser`) with a Python fallback; render-v1 renderer |
+| `parser` | Rust parse-v1/render-v1 service (`services/parser`) with a Python fallback |
 | `search` | Revision-synchronized search index and query endpoint; target Rust indexer/query service |
 | `special` | Operation log storage and query |
 | `file` | File metadata, uploads/downloads, permissions, move events and the file-usage projection |
