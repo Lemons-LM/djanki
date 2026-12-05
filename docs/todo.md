@@ -87,6 +87,9 @@ tracks the remaining work. Development guides are in
   matching semantics fixed in `apps/search/contracts/search-v1.json`,
   `apps.search.conformance` suite, `DatabaseSearchBackend` reference adapter,
   and an independent in-memory implementation proving engine neutrality.
+- Internal parse endpoint: `POST /internal/v1/parse` returns the parse-v1 shape,
+  excluded from OpenAPI, gated by the shared `DJANKI_INTERNAL_TOKEN` and absent
+  when the token is unset.
 
 ## Remaining backlog
 
@@ -99,7 +102,7 @@ removed. The items below are the gaps verified against the code on 2026-12-05.
 
 | Item | Location | Acceptance |
 | --- | --- | --- |
-| Internal synchronous endpoints | `config/urls.py`, `apps/api` | `POST /internal/v1/parse` and `GET /internal/v1/search` expose the checked-in contracts without public ingress. |
+| Internal search endpoint | `apps/api`, `config/urls.py` | `GET /internal/v1/search` exposes the search-v1 contract without public ingress, using the same shared-token gate as the parse endpoint. |
 | Transactional outbox and event envelope | `apps/core/services/` | `revision.created` / `revision.deleted` written in the same transaction as the revision and replayable by a relay (ADR 0014 phase 2). |
 | Component catalog conformance in CI | `.github/workflows/ci.yml` | The replaceability checklist is exercised by tests, not only documented. |
 

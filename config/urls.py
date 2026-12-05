@@ -25,6 +25,7 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("api.php", MediaWikiActionView.as_view(), name="mediawiki-api"),
     path("api/v1/", include("apps.api.urls")),
+    path("internal/v1/", include("apps.api.internal_urls")),
     path("wiki/", include("apps.webui.urls")),
     path("api/schema/", SpectacularAPIView.as_view(), name="api-schema"),
     path(

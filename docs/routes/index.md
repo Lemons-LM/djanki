@@ -45,6 +45,7 @@ See [API app](../apps/api/index.md) for request/response details.
 | POST | `/api/v1/pages/{id}/merge-proposals/{pid}/apply/` |
 | POST | `/api/v1/pages/{id}/merge-proposals/{pid}/withdraw/` |
 | GET | `/api/v1/namespaces/` |
+| POST | `/internal/v1/parse` (shared internal token) |
 | GET/POST | `/api.php` |
 | GET | `/wiki/{title}` |
 | GET/POST | `/wiki/{title}/edit` |

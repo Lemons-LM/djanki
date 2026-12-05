@@ -18,10 +18,17 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable
 
-from apps.core.services.parser import ParsedWikitext, WikitextParser
+from apps.core.services.parser import (
+    PARSER_CONTRACT_NAME,
+    PARSER_CONTRACT_VERSION,
+    ParsedWikitext,
+    WikitextParser,
+)
 
-CONTRACT_NAME = "wikitext-parser"
-CONTRACT_VERSION = 1
+CONTRACT_NAME = PARSER_CONTRACT_NAME
+"""Name of the parser contract (owned by the core boundary)."""
+
+CONTRACT_VERSION = PARSER_CONTRACT_VERSION
 """Version of the checked-in parser contract. Bump it for breaking changes."""
 
 CASES_PATH = Path(__file__).parent / "contracts" / "parse-v1.json"

@@ -14,6 +14,12 @@ from typing import Protocol, runtime_checkable
 
 from apps.core.exceptions import ParserNotConfigured
 
+PARSER_CONTRACT_NAME = "wikitext-parser"
+"""Name of the versioned parser contract (``docs/contracts/parse-v1.md``)."""
+
+PARSER_CONTRACT_VERSION = 1
+"""Version of the parser contract. Bump it for breaking changes."""
+
 
 @dataclass
 class ParsedWikitext:

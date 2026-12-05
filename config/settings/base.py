@@ -120,6 +120,8 @@ REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "EXCEPTION_HANDLER": "apps.api.errors.api_exception_handler",
 }
+DJANKI_INTERNAL_TOKEN = os.environ.get("DJANKI_INTERNAL_TOKEN", "")
+"""Shared token for ``/internal/v1/`` service calls; empty disables the routes."""
 OAUTH2_INTROSPECTION_URL = os.environ.get("DJANKI_OAUTH2_INTROSPECTION_URL", "")
 OAUTH2_CLIENT_ID = os.environ.get("DJANKI_OAUTH2_CLIENT_ID", "")
 OAUTH2_CLIENT_SECRET = os.environ.get("DJANKI_OAUTH2_CLIENT_SECRET", "")

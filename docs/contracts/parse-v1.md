@@ -9,6 +9,25 @@ implementation-neutral contract. The in-process Python protocol
 `apps.core.services.parser.WikitextParser` is one adapter; the production Rust
 service behind `POST /internal/v1/parse` is another.
 
+## Service endpoint
+
+The first production-facing adapter is `POST /internal/v1/parse`:
+
+```bash
+curl -X POST http://127.0.0.1:8000/internal/v1/parse \
+  -H 'Content-Type: application/json' \
+  -H "X-Djanki-Internal-Token: $DJANKI_INTERNAL_TOKEN" \
+  -d '{"wikitext": "#REDIRECT [[Foo]]"}'
+```
+
+- The shared token comes from the `DJANKI_INTERNAL_TOKEN` environment setting. When
+  it is empty the route returns `404` as if it did not exist; a missing or wrong
+  token returns `403` in the standard error envelope.
+- Requests must be JSON with a `wikitext` string; extra fields are ignored.
+- Successful responses carry `X-Djanki-Contract: wikitext-parser/1`.
+- The route is excluded from the public OpenAPI document; deployments must also keep
+  `/internal/` out of the public ingress.
+
 ## Request
 
 The semantic input is one wikitext document:

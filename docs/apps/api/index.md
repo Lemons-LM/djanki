@@ -6,6 +6,8 @@ See [ADR 0006](../../arch/decisions/0006-drf-api-and-versioning.md).
 ## Base URLs
 
 - `/api/v1/` — REST endpoints
+- `/internal/v1/` — service-to-service endpoints, excluded from the public schema
+  and gated by the shared `DJANKI_INTERNAL_TOKEN` (currently `POST parse`)
 - `/api/schema/` — OpenAPI document
 - `/api/docs/` — Swagger UI
 
