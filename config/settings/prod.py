@@ -22,7 +22,11 @@ if any(oauth_configuration) and not all(oauth_configuration):
 if oauth_configuration[0] and urlparse(oauth_configuration[0]).scheme != "https":
     raise ImproperlyConfigured("The OAuth2 introspection URL must use HTTPS")
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(",")
+    if host.strip()
+]
 
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"

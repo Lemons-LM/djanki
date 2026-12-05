@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import operator
+from dataclasses import dataclass
 from typing import Literal
 
 from apps.core.constants import SlotRole
@@ -14,6 +15,24 @@ from apps.core.services.revisions import get_revision_state
 from apps.core.services.titles import resolve_title
 
 MAX_TEMPLATE_NESTING = 10
+MAX_TEMPLATE_EXPANSIONS = 200
+MAX_EXPANDED_CHARS = 500_000
+
+
+@dataclass
+class _ExpansionBudget:
+    """Mutable expansion counter and size cap preventing exponential template bombs."""
+
+    max_expansions: int = MAX_TEMPLATE_EXPANSIONS
+    max_chars: int = MAX_EXPANDED_CHARS
+    expansions: int = 0
+
+    def consume_expansion(self) -> bool:
+        """Consume one expansion slot, returning ``False`` once exhausted."""
+        if self.expansions >= self.max_expansions:
+            return False
+        self.expansions += 1
+        return True
 
 
 def expand_templates(
@@ -40,6 +59,7 @@ def expand_templates(
         depth=0,
         max_depth=min(max_depth, MAX_TEMPLATE_NESTING),
         context_title=context_title,
+        budget=_ExpansionBudget(),
     )
 
 
@@ -51,12 +71,14 @@ def _expand(
     depth: int,
     max_depth: int,
     context_title: str | None,
+    budget: _ExpansionBudget,
 ) -> str:
     """Expand one level, recursively resolving nested template invocations."""
     if depth >= max_depth:
         return wikitext
 
     output: list[str] = []
+    output_len = 0
     cursor = 0
     index = 0
     while index < len(wikitext) - 1:
@@ -75,21 +97,33 @@ def _expand(
         if invocation_end is None:
             index += 2
             continue
-        output.append(wikitext[cursor:index])
+        chunk = wikitext[cursor:index]
+        output.append(chunk)
+        output_len += len(chunk)
+        if output_len >= budget.max_chars or not budget.consume_expansion():
+            output.append(wikitext[index:])
+            return "".join(output)[: budget.max_chars]
         body = wikitext[index + 2 : invocation_end - 2]
-        output.append(
-            _expand_invocation(
-                body,
-                user=user,
-                stack=stack,
-                depth=depth,
-                max_depth=max_depth,
-                context_title=context_title,
-            )
+        expanded_piece = _expand_invocation(
+            body,
+            user=user,
+            stack=stack,
+            depth=depth,
+            max_depth=max_depth,
+            context_title=context_title,
+            budget=budget,
         )
+        remaining = budget.max_chars - output_len
+        if len(expanded_piece) > remaining:
+            output.append(expanded_piece[:remaining])
+            return "".join(output)
+        output.append(expanded_piece)
+        output_len += len(expanded_piece)
         cursor = invocation_end
         index = invocation_end
-    output.append(wikitext[cursor:])
+    tail = wikitext[cursor:]
+    remaining = max(0, budget.max_chars - output_len)
+    output.append(tail[:remaining])
     return "".join(output)
 
 
@@ -101,6 +135,7 @@ def _expand_invocation(
     depth: int,
     max_depth: int,
     context_title: str | None,
+    budget: _ExpansionBudget,
 ) -> str:
     """Resolve and expand one balanced invocation."""
     name, *arguments = _split_top_level(body, "|")
@@ -117,6 +152,7 @@ def _expand_invocation(
             depth=depth,
             max_depth=max_depth,
             context_title=context_title,
+            budget=budget,
         )
     if lowered in _MAGIC_WORDS:
         return _MAGIC_WORDS[lowered](context_title)
@@ -141,6 +177,7 @@ def _expand_invocation(
         depth=depth + 1,
         max_depth=max_depth,
         context_title=context_title,
+        budget=budget,
     )
 
 
@@ -268,65 +305,68 @@ def _expand_function(
     depth: int,
     max_depth: int,
     context_title: str | None,
+    budget: _ExpansionBudget,
 ) -> str:
-    """Evaluate one parser function invocation."""
-    expanded = [
-        _expand(
-            argument,
+    """Evaluate one parser function invocation lazily with bounded recursion depth."""
+
+    def eval_text(raw: str) -> str:
+        return _expand(
+            raw,
             user=user,
             stack=stack,
-            depth=depth,
+            depth=depth + 1,
             max_depth=max_depth,
             context_title=context_title,
+            budget=budget,
         )
-        for argument in arguments
-    ]
-    if name == "#if":
-        condition = expanded[0].strip() if expanded else ""
-        return (
-            expanded[1]
-            if condition and len(expanded) > 1
-            else (expanded[2] if len(expanded) > 2 else "")
-        )
-    if name == "#ifeq":
-        if len(expanded) < 3:
+
+    def eval_arg(index: int) -> str:
+        if index >= len(arguments):
             return ""
-        left, right = expanded[0].strip(), expanded[1].strip()
+        return eval_text(arguments[index])
+
+    if name == "#if":
+        condition = eval_arg(0).strip()
+        return eval_arg(1) if condition else eval_arg(2)
+    if name == "#ifeq":
+        if len(arguments) < 3:
+            return ""
+        left, right = eval_arg(0).strip(), eval_arg(1).strip()
         try:
             equal = float(left) == float(right)
         except ValueError:
             equal = left == right
-        return expanded[2] if equal else (expanded[3] if len(expanded) > 3 else "")
+        return eval_arg(2) if equal else eval_arg(3)
     if name == "#switch":
-        if not expanded:
+        if not arguments:
             return ""
-        target = expanded[0].strip()
-        default = ""
-        for argument in expanded[1:]:
+        target = eval_arg(0).strip()
+        default_raw = ""
+        for argument in arguments[1:]:
             parts = _split_top_level(argument, "=")
             if len(parts) > 1:
-                case = parts[0].strip()
-                value = "=".join(parts[1:])
+                case = eval_text(parts[0]).strip()
+                value_raw = "=".join(parts[1:])
                 if case.casefold() == "#default":
-                    default = value
+                    default_raw = value_raw
                 elif case == target:
-                    return value
+                    return eval_text(value_raw)
             else:
-                default = argument
-        return default
+                default_raw = argument
+        return eval_text(default_raw) if default_raw else ""
     if name == "#expr":
-        return _evaluate_expression(expanded[0] if expanded else "")
+        return _evaluate_expression(eval_arg(0))
     if name == "#ifexist":
-        if len(expanded) < 2:
+        if len(arguments) < 2:
             return ""
-        title = expanded[0].strip()
+        title = eval_arg(0).strip()
         try:
             resolution = resolve_title(title, 0)
         except (InvalidTitle, PageNotFound, RedirectLoop):
             exists = False
         else:
             exists = can(user, "read", resolution.page)
-        return expanded[1] if exists else (expanded[2] if len(expanded) > 2 else "")
+        return eval_arg(1) if exists else eval_arg(2)
     return ""
 
 

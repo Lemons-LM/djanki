@@ -45,6 +45,17 @@ class FileUploadView(APIView):
         return Response(FileSerializer(file_record).data, status=status.HTTP_201_CREATED)
 
 
+SAFE_INLINE_IMAGE_MIME_TYPES = frozenset(
+    {
+        "image/png",
+        "image/jpeg",
+        "image/gif",
+        "image/webp",
+        "image/avif",
+    }
+)
+
+
 class FileDownloadView(APIView):
     """Download a live file as an attachment."""
 
@@ -52,6 +63,28 @@ class FileDownloadView(APIView):
         """Stream a file without interpreting its content inline."""
         file_record = file_for_read(file_id=file_id, user=request.user)
         content = default_storage.open(file_record.storage_key, "rb")
+        return FileResponse(
+            content,
+            as_attachment=True,
+            filename=file_record.original_name,
+            content_type="application/octet-stream",
+        )
+
+
+class FileInlineMediaView(APIView):
+    """Serve safe raster images inline so ``<img>`` works under ``nosniff``."""
+
+    def get(self, request, file_id: int):
+        """Stream allowlisted raster images inline; force attachment for all other types."""
+        file_record = file_for_read(file_id=file_id, user=request.user)
+        content = default_storage.open(file_record.storage_key, "rb")
+        if file_record.mime_type in SAFE_INLINE_IMAGE_MIME_TYPES:
+            return FileResponse(
+                content,
+                as_attachment=False,
+                filename=file_record.original_name,
+                content_type=file_record.mime_type,
+            )
         return FileResponse(
             content,
             as_attachment=True,

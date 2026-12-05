@@ -54,6 +54,7 @@
             <form class="inline-form" method="post" action="{% url 'wiki-paragraph-lock' title=title %}">
               {% csrf_token %}
               <input type="hidden" name="paragraph_index" value="{{ paragraph.index }}">
+              <input type="hidden" name="base_revid" value="{{ base_revid }}">
               <input type="hidden" name="action" value="claim">
               <button class="button button--quiet" type="submit">{% translate "Lock this paragraph" %}</button>
             </form>
@@ -63,6 +64,7 @@
             <form class="paragraph__forms" method="post" action="{% url 'wiki-paragraph-edit' title=title %}">
               {% csrf_token %}
               <input type="hidden" name="paragraph_index" value="{{ paragraph.index }}">
+              <input type="hidden" name="base_revid" value="{{ base_revid }}">
               <div class="field">
                 <label class="field__label" for="paragraph-text-{{ paragraph.index }}">{% translate "Paragraph text" %}</label>
                 <textarea
@@ -78,7 +80,7 @@
                   class="input"
                   id="paragraph-comment-{{ paragraph.index }}"
                   name="comment"
-                  maxlength="500"
+                  maxlength="255"
                   placeholder="{% translate 'What did you change?' %}"
                 >
               </div>
