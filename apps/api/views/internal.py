@@ -38,7 +38,11 @@ from apps.user.models import WikiUser
 class InternalParseRequestSerializer(serializers.Serializer):
     """Request body for the internal parse endpoint."""
 
-    wikitext = serializers.CharField(allow_blank=True, trim_whitespace=False)
+    wikitext = serializers.CharField(
+        allow_blank=True,
+        trim_whitespace=False,
+        max_length=1_000_000,
+    )
 
 
 class InternalSearchQuerySerializer(serializers.Serializer):

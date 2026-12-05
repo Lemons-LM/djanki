@@ -23,7 +23,8 @@ curl -X POST http://127.0.0.1:8000/internal/v1/parse \
 - The shared token comes from the `DJANKI_INTERNAL_TOKEN` environment setting. When
   it is empty the route returns `404` as if it did not exist; a missing or wrong
   token returns `403` in the standard error envelope.
-- Requests must be JSON with a `wikitext` string; extra fields are ignored.
+- Requests must be JSON with a `wikitext` string of at most 1,000,000 characters;
+  extra fields are ignored.
 - Successful responses carry `X-Djanki-Contract: wikitext-parser/1`.
 - The route is excluded from the public OpenAPI document; deployments must also keep
   `/internal/` out of the public ingress.

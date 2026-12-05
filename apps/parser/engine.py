@@ -12,7 +12,7 @@ import re
 
 from apps.core.namespaces import namespace_name
 from apps.core.services.parser import ParsedWikitext
-from apps.parser.render import render_wikitext_html
+from apps.parser.render import parse_heading, render_wikitext_html
 
 # MediaWiki accepts #REDIRECT (any case, optional colon) and the Chinese alias
 # #重定向; the directive must be the first thing in the document.
@@ -20,7 +20,6 @@ _REDIRECT_RE = re.compile(
     r"^\s*#(?:REDIRECT|重定向)\s*:?\s*\[\[(?P<target>[^\]\[]+)\]\]", re.IGNORECASE
 )
 _LINK_RE = re.compile(r"\[\[(?P<target>[^\]\[\|]+)(?:\|[^\]\[]*)?\]\]")
-_SECTION_RE = re.compile(r"^(?P<marks>={1,6})\s*(?P<text>.+?)\s*(?P=marks)\s*$")
 
 
 class RegexWikitextParser:
@@ -60,24 +59,37 @@ def _section_headings(wikitext: str) -> list[str]:
     """Extract heading texts in document order, without the ``=`` marks."""
     headings: list[str] = []
     for line in wikitext.split("\n"):
-        match = _SECTION_RE.match(line)
-        if match is not None:
-            headings.append(match.group("text").strip())
+        parsed = parse_heading(line)
+        if parsed is not None:
+            headings.append(parsed[1])
     return headings
 
 
 def _category_targets(wikitext: str) -> list[str]:
-    """Extract category link targets, without the registered namespace prefix."""
-    name = namespace_name(14) or "Category"
-    pattern = re.compile(
-        r"\[\[\s*" + re.escape(name) + r"\s*:\s*(?P<target>[^\]\[]+?)(?:\|[^\[\]]*)?\]\]",
-        re.IGNORECASE,
-    )
-    return [
-        match.group("target").strip()
-        for match in pattern.finditer(wikitext)
-        if match.group("target").strip()
-    ]
+    """Extract category link targets, without the registered namespace prefix.
+
+    This is a linear scan rather than a backtracking regex, so a malformed or
+    hostile document cannot force quadratic work.
+    """
+    name = (namespace_name(14) or "Category").replace("_", " ").casefold()
+    targets: list[str] = []
+    index = 0
+    while True:
+        start = wikitext.find("[[", index)
+        if start < 0:
+            break
+        end = wikitext.find("]]", start + 2)
+        if end < 0:
+            break
+        inner = wikitext[start + 2 : end]
+        target = inner.split("|", 1)[0].strip()
+        prefix, separator, remainder = target.partition(":")
+        if separator and prefix.strip().replace("_", " ").casefold() == name:
+            value = remainder.strip()
+            if value:
+                targets.append(value)
+        index = end + 2
+    return targets
 
 
 def _template_targets(wikitext: str) -> list[str]:

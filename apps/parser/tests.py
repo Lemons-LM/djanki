@@ -67,6 +67,16 @@ def test_nested_template_targets_are_extracted_without_parameter_names():
     assert parsed.template_targets == ["Wrapper", "Greeting", "Default"]
 
 
+def test_parser_handles_large_malformed_documents_linearly():
+    """Unclosed category links and long equals runs do not backtrack."""
+    engine = RegexWikitextParser()
+    hostile = "[[Category:" + "x" * 100_000
+    assert engine.parse(hostile).categories == []
+
+    long_equals = "=" * 5_000 + "heading"
+    assert engine.parse(long_equals).sections == []
+
+
 def test_section_headings_and_categories_are_extracted():
     """Headings keep their text; category links drop the prefix and caption."""
     parsed = RegexWikitextParser().parse(

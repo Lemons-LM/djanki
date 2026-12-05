@@ -93,6 +93,16 @@ def test_internal_parse_accepts_blank_and_preserves_whitespace():
 
 
 @override_settings(DJANKI_INTERNAL_TOKEN=TOKEN)
+def test_internal_parse_rejects_oversized_documents():
+    """The internal parse endpoint bounds the document size."""
+    response = _post(APIClient(), {"wikitext": "x" * 1_000_001})
+
+    assert response.status_code == 400
+    assert response.data["error"]["code"] == "validation_error"
+    assert "wikitext" in response.data["error"]["details"]
+
+
+@override_settings(DJANKI_INTERNAL_TOKEN=TOKEN)
 def test_internal_parse_rejects_a_missing_wikitext_field():
     """A malformed body returns a 400 validation envelope."""
     response = _post(APIClient(), {"text": "Hello"})

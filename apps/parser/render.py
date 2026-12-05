@@ -18,7 +18,6 @@ from urllib.parse import quote
 
 from django.utils.html import escape
 
-_HEADING_RE = re.compile(r"^(?P<marks>={1,6})\s*(?P<text>.*?)\s*(?P=marks)\s*$")
 _LIST_RE = re.compile(r"^(?P<marks>[*#]+)\s*(?P<text>.*)$")
 _INLINE_LINK_RE = re.compile(
     r"\[\[(?P<target>[^\[\]|]+)(?:\|(?P<label>[^\[\]]*))?\]\]"
@@ -41,6 +40,32 @@ class _ListBlock:
 
     kind: str
     items: list[_ListItem] = field(default_factory=list)
+
+
+def parse_heading(line: str) -> tuple[int, str] | None:
+    """Return ``(level, text)`` for a heading line, or ``None``.
+
+    The scan is linear and uses no backtracking regex, so a hostile document
+    cannot force quadratic work.
+    """
+    stripped = line.strip()
+    if len(stripped) < 3 or stripped[0] != "=":
+        return None
+    level = 0
+    while level < len(stripped) and stripped[level] == "=":
+        level += 1
+    if level > 6 or level == len(stripped):
+        return None
+    closing = 0
+    end = len(stripped)
+    while end - closing - 1 >= level and stripped[end - closing - 1] == "=":
+        closing += 1
+    if closing != level:
+        return None
+    text = stripped[level : end - closing].strip()
+    if not text:
+        return None
+    return level, text
 
 
 def render_wikitext_html(wikitext: str, *, link_prefix: str = "/wiki/") -> str:
@@ -71,12 +96,12 @@ def render_wikitext_html(wikitext: str, *, link_prefix: str = "/wiki/") -> str:
             flush_list()
             continue
 
-        heading = _HEADING_RE.match(line)
+        heading = parse_heading(line)
         if heading is not None:
             flush_paragraph()
             flush_list()
-            level = len(heading.group("marks"))
-            body = _render_inline(heading.group("text"), link_prefix)
+            level, heading_text = heading
+            body = _render_inline(heading_text, link_prefix)
             blocks.append(f"<h{level}>{body}</h{level}>")
             continue
 
