@@ -25,6 +25,7 @@ from apps.special.services.cells import (
     title_cell,
 )
 from apps.special.services.listings import Column, Listing, Param
+from apps.special.services.visibility import visible_pages
 from apps.user.models.block import Block
 
 PROTECTED_LEVELS = (ProtectionLevel.AUTOCONFIRMED, ProtectionLevel.SYSOP)
@@ -46,7 +47,7 @@ NEW_PAGES = Listing(
         Column("created", "Created", "datetime"),
     ),
     source=lambda request, params: (
-        Page.objects.filter(is_deleted=False)
+        visible_pages(request.user, Page.objects.filter(is_deleted=False))
         .select_related("current_revision")
         .prefetch_related(active_primary_bindings_prefetch())
         .order_by("-created_at", "-pk")
@@ -63,7 +64,10 @@ def _broken_redirects(request, params):
         released_at__isnull=True,
     )
     return (
-        Page.objects.filter(is_deleted=False, redirect_target__isnull=False)
+        visible_pages(
+            request.user,
+            Page.objects.filter(is_deleted=False, redirect_target__isnull=False),
+        )
         .filter(
             Q(redirect_target__is_deleted=True)
             | Q(redirect_target_id=F("pk"))
@@ -85,14 +89,7 @@ BROKEN_REDIRECTS = Listing(
         Column("target", "Target", "title"),
     ),
     source=_broken_redirects,
-    row=lambda page: [
-        page_cell(page),
-        text_cell(
-            page.redirect_target.primary_title
-            if page.redirect_target and page.redirect_target.primary_title
-            else "missing"
-        ),
-    ],
+    row=lambda page: [page_cell(page), text_cell("missing")],
 )
 
 
@@ -113,10 +110,13 @@ def _lonely_pages(request, params):
         source_page__is_deleted=False,
     ).exclude(source_page_id=OuterRef("pk"))
     return (
-        Page.objects.filter(
-            is_deleted=False,
-            namespace=0,
-            redirect_target__isnull=True,
+        visible_pages(
+            request.user,
+            Page.objects.filter(
+                is_deleted=False,
+                namespace=0,
+                redirect_target__isnull=True,
+            ),
         )
         .annotate(key=page_key)
         .filter(key__isnull=False)
@@ -194,6 +194,7 @@ BLOCKS = Listing(
         Param("target", "Target"),
         Param("autoblock", "Autoblock", max_length=1),
     ),
+    required_action="block",
 )
 
 
@@ -215,7 +216,11 @@ def _all_pages(request, params):
     namespace = params.get("namespace", "")
     if namespace.isdigit():
         queryset = queryset.filter(namespace=int(namespace))
-    return queryset.select_related("page").order_by("namespace", "normalized_title")
+    return (
+        visible_pages(request.user, queryset, lookup="page")
+        .select_related("page")
+        .order_by("namespace", "normalized_title")
+    )
 
 
 ALL_PAGES = Listing(
@@ -230,32 +235,31 @@ ALL_PAGES = Listing(
 )
 
 
-def _redirect_rows(queryset):
-    """Build redirect source/target rows."""
-
-    def row(page):
-        target = page.redirect_target
-        return [
-            page_cell(page),
-            page_cell(target) if target is not None else text_cell("missing"),
-        ]
-
-    return queryset, row
+def _redirect_row(page: Page) -> list[dict[str, str]]:
+    """Return the source and target cells for one redirect."""
+    target = page.redirect_target
+    return [
+        page_cell(page),
+        page_cell(target) if target is not None else text_cell("missing"),
+    ]
 
 
-REDIRECT_SOURCE, REDIRECT_ROW = _redirect_rows(
-    Page.objects.filter(is_deleted=False, redirect_target__isnull=False)
-    .select_related("redirect_target")
-    .prefetch_related(active_primary_bindings_prefetch())
-)
 REDIRECTS = Listing(
     slug="redirects",
     title="Redirects",
     description="Live redirect pages and their targets.",
     section="pages",
     columns=(Column("source", "Redirect", "page"), Column("target", "Target", "page")),
-    source=lambda request, params: REDIRECT_SOURCE,
-    row=REDIRECT_ROW,
+    source=lambda request, params: (
+        visible_pages(
+            request.user,
+            Page.objects.filter(is_deleted=False, redirect_target__isnull=False),
+        )
+        .select_related("redirect_target")
+        .prefetch_related(active_primary_bindings_prefetch())
+        .order_by("pk")
+    ),
+    row=_redirect_row,
 )
 
 DOUBLE_REDIRECTS = Listing(
@@ -265,16 +269,19 @@ DOUBLE_REDIRECTS = Listing(
     section="maintenance",
     columns=(Column("source", "Redirect", "page"), Column("target", "Target", "page")),
     source=lambda request, params: (
-        Page.objects.filter(
-            is_deleted=False,
-            redirect_target__isnull=False,
-            redirect_target__redirect_target__isnull=False,
+        visible_pages(
+            request.user,
+            Page.objects.filter(
+                is_deleted=False,
+                redirect_target__isnull=False,
+                redirect_target__redirect_target__isnull=False,
+            ),
         )
         .select_related("redirect_target")
         .prefetch_related(active_primary_bindings_prefetch())
         .order_by("pk")
     ),
-    row=REDIRECT_ROW,
+    row=_redirect_row,
 )
 
 
@@ -296,9 +303,13 @@ PROTECTED_PAGES = Listing(
         Column("expiry", "Expiry", "datetime"),
     ),
     source=lambda request, params: (
-        PageProtection.objects.filter(
-            level__in=PROTECTED_LEVELS,
-            page__is_deleted=False,
+        visible_pages(
+            request.user,
+            PageProtection.objects.filter(
+                level__in=PROTECTED_LEVELS,
+                page__is_deleted=False,
+            ),
+            lookup="page",
         )
         .filter(_active_protection_filter())
         .select_related("page")
@@ -323,11 +334,15 @@ PROTECTED_TITLES = Listing(
         Column("protection", "Protection", "text"),
     ),
     source=lambda request, params: (
-        TitleBinding.objects.filter(
-            is_primary=True,
-            released_at__isnull=True,
-            page__is_deleted=False,
-            page__protections__level__in=PROTECTED_LEVELS,
+        visible_pages(
+            request.user,
+            TitleBinding.objects.filter(
+                is_primary=True,
+                released_at__isnull=True,
+                page__is_deleted=False,
+                page__protections__level__in=PROTECTED_LEVELS,
+            ),
+            lookup="page",
         )
         .filter(
             Q(page__protections__expires_at__isnull=True)
@@ -355,11 +370,14 @@ def _page_size_subquery():
     )
 
 
-def _sized_pages(descending: bool):
-    """Return live non-redirect pages with a main-slot size annotation."""
+def _sized_pages(user, descending: bool):
+    """Return visible, live non-redirect pages with a main-slot size annotation."""
     order = "-size" if descending else "size"
     return (
-        Page.objects.filter(is_deleted=False, redirect_target__isnull=True)
+        visible_pages(
+            user,
+            Page.objects.filter(is_deleted=False, redirect_target__isnull=True),
+        )
         .annotate(size=_page_size_subquery())
         .filter(size__isnull=False)
         .prefetch_related(active_primary_bindings_prefetch())
@@ -373,7 +391,7 @@ SHORT_PAGES = Listing(
     description="Pages by ascending main-slot size.",
     section="pages",
     columns=(Column("title", "Title", "page"), Column("size", "Bytes", "number")),
-    source=lambda request, params: _sized_pages(False),
+    source=lambda request, params: _sized_pages(request.user, False),
     row=lambda page: [page_cell(page), number_cell(page.size)],
 )
 
@@ -383,7 +401,7 @@ LONG_PAGES = Listing(
     description="Pages by descending main-slot size.",
     section="pages",
     columns=(Column("title", "Title", "page"), Column("size", "Bytes", "number")),
-    source=lambda request, params: _sized_pages(True),
+    source=lambda request, params: _sized_pages(request.user, True),
     row=lambda page: [page_cell(page), number_cell(page.size)],
 )
 
@@ -394,7 +412,7 @@ MOST_REVISIONS = Listing(
     section="pages",
     columns=(Column("title", "Title", "page"), Column("revisions", "Revisions", "number")),
     source=lambda request, params: (
-        Page.objects.filter(is_deleted=False)
+        visible_pages(request.user, Page.objects.filter(is_deleted=False))
         .prefetch_related(active_primary_bindings_prefetch())
         .order_by("-revision_count", "pk")
     ),
@@ -408,7 +426,7 @@ MOST_CATEGORIES = Listing(
     section="pages",
     columns=(Column("title", "Title", "page"), Column("categories", "Categories", "number")),
     source=lambda request, params: (
-        Page.objects.filter(is_deleted=False)
+        visible_pages(request.user, Page.objects.filter(is_deleted=False))
         .annotate(
             category_count=Count(
                 "category_bindings",
@@ -429,7 +447,10 @@ UNCATEGORIZED_PAGES = Listing(
     section="pages",
     columns=(Column("title", "Title", "page"),),
     source=lambda request, params: (
-        Page.objects.filter(is_deleted=False, namespace=0, redirect_target__isnull=True)
+        visible_pages(
+            request.user,
+            Page.objects.filter(is_deleted=False, namespace=0, redirect_target__isnull=True),
+        )
         .annotate(
             has_category=Exists(
                 CategoryBinding.objects.filter(
@@ -452,11 +473,15 @@ CATEGORIES = Listing(
     section="pages",
     columns=(Column("title", "Title", "title"), Column("members", "Members", "number")),
     source=lambda request, params: (
-        TitleBinding.objects.filter(
-            namespace=CATEGORY,
-            is_primary=True,
-            released_at__isnull=True,
-            page__is_deleted=False,
+        visible_pages(
+            request.user,
+            TitleBinding.objects.filter(
+                namespace=CATEGORY,
+                is_primary=True,
+                released_at__isnull=True,
+                page__is_deleted=False,
+            ),
+            lookup="page",
         )
         .annotate(
             members=Subquery(
@@ -479,13 +504,17 @@ CATEGORIES = Listing(
 )
 
 
-def category_tree_nodes(max_depth: int = 5) -> list[dict]:
-    """Return category pages nested under the categories they belong to."""
+def category_tree_nodes(user, max_depth: int = 5) -> list[dict]:
+    """Return visible category pages nested under their parent categories."""
     bindings = (
-        CategoryBinding.objects.filter(
-            released_at__isnull=True,
-            page__is_deleted=False,
-            page__namespace=CATEGORY,
+        visible_pages(
+            user,
+            CategoryBinding.objects.filter(
+                released_at__isnull=True,
+                page__is_deleted=False,
+                page__namespace=CATEGORY,
+            ),
+            lookup="page",
         )
         .select_related("page")
         .prefetch_related(active_primary_bindings_prefetch("page__title_bindings"))

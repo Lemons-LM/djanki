@@ -1,6 +1,7 @@
 """Tests for unified operation history."""
 
 import pytest
+from django.contrib.auth.models import Group
 from django.test import Client
 from django.utils.translation import gettext, override
 
@@ -103,6 +104,37 @@ def _base(page) -> int:
     """Return the page's current revision id, asserting it exists."""
     assert page.current_revision_id is not None
     return page.current_revision_id
+
+
+def _reader():
+    """Create a user who may read but holds no administrative rights."""
+    reader = make_user(username="reader")
+    reader.groups.add(Group.objects.get(name="user"))
+    return reader
+
+
+def test_blocks_list_requires_block_permission():
+    """Block data is limited to callers who may block."""
+    reader = _reader()
+    client = Client()
+    client.force_login(reader)
+
+    assert client.get("/special/blocks/").status_code == 403
+    assert client.get("/special/new-pages/").status_code == 200
+
+
+def test_suppressed_pages_are_hidden_from_readers(user):
+    """A suppressed page does not leak through a listing."""
+    page = make_page(title="Suppressed Listing Page", author=user)
+    page.is_suppressed = True
+    page.save(update_fields=["is_suppressed"])
+    reader = _reader()
+    client = Client()
+    client.force_login(reader)
+
+    body = client.get("/special/new-pages/").content.decode()
+
+    assert "Suppressed Listing Page" not in body
 
 
 def _redirect(page, target, user):
@@ -312,3 +344,85 @@ def test_category_tree_nests_child_under_parent(user):
     assert "Parent Category" in body
     assert "Child Category" in body
     assert body.index("Parent Category") < body.index("Child Category")
+
+
+def _make_file(title: str, sha1: str = "a" * 40, mime_type: str = "image/png"):
+    """Create one file row for report tests."""
+    from apps.file.models import File
+
+    return File.objects.create(
+        title=title,
+        storage_key=f"key-{title}",
+        original_name=title,
+        sha1=sha1,
+        mime_type=mime_type,
+        size=10,
+    )
+
+
+def test_unused_files_excludes_used_file(user):
+    """Only files without an active use are listed."""
+    _make_file("Used.png")
+    _make_file("Unused.png", sha1="b" * 40)
+    make_page(title="Uses File", author=user, main="[[File:Used.png]]")
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/unused-files/").content.decode()
+
+    assert "Unused.png" in body
+    assert "Used.png" not in body
+
+
+def test_duplicate_files_groups_equal_sha1(user):
+    """Files sharing a SHA-1 are listed together."""
+    _make_file("A.png")
+    _make_file("B.png")
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/duplicate-files/").content.decode()
+
+    assert "A.png" in body
+    assert "B.png" in body
+
+
+def test_media_statistics_aggregates_mime_types(user):
+    """Counts and bytes are grouped by MIME type."""
+    _make_file("One.png")
+    _make_file("Two.png", sha1="b" * 40)
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/media-statistics/").content.decode()
+
+    assert "image/png" in body
+    assert ">2<" in body
+
+
+def test_unused_templates_excludes_transcluded(user):
+    """A template referenced by a page is not unused."""
+    make_page(title="Unused Template", author=user, namespace=10)
+    make_page(title="Used Template", author=user, namespace=10)
+    make_page(title="Transcluder", author=user, main="{{Used Template}}")
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/unused-templates/").content.decode()
+
+    assert "Unused Template" in body
+    assert "Used Template" not in body
+
+
+def test_unused_categories_excludes_members(user):
+    """A category with an active member is not unused."""
+    make_page(title="Empty Category", author=user, namespace=14)
+    make_page(title="Full Category", author=user, namespace=14)
+    make_page(title="Member Page", author=user, categories=["Full Category"])
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/unused-categories/").content.decode()
+
+    assert "Empty Category" in body
+    assert "Full Category" not in body

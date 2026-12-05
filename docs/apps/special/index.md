@@ -23,8 +23,10 @@ pages. The initial operation history endpoint is `GET /api/v1/operations/`.
 registry, `get_listing`, `listing_sections` and `resolve_params`. Each listing
 supplies a `source(request, params)` returning a `QuerySet` or a sequence and a
 `row(obj)` returning pre-formatted cells. `services/cells.py` builds `{"text",
-"url"}` cells for pages, titles, revisions and plain values. The generic web view
-paginates at 50 and applies read/visibility checks.
+"url"}` cells for pages, titles, revisions and plain values. `services/visibility.py`
+applies the same deleted/suppressed filters as `visible_pages`. The generic web view
+paginates at 50, requires `core.read`, and honours a listing's `required_action`
+(the block list needs `user.block_user`).
 
 The catalogue covers new pages, broken/double redirects, lonely pages, redirects,
 all pages, protected pages/titles, short/long pages, most revisions/categories,

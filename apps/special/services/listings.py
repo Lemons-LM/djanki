@@ -47,6 +47,8 @@ class Listing:
     row: Callable[[Any], list[Cell]]
     params: tuple[Param, ...] = ()
     empty_message: str = "Nothing to show."
+    required_action: str | None = None
+    """Extra permission action required to view the listing (e.g. ``"block"``)."""
 
 
 LISTINGS: dict[str, Listing] = {}

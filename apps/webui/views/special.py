@@ -58,6 +58,8 @@ def special_listing_view(request, listing: str) -> HttpResponse:
         raise Http404
     if not can(request.user, "read"):
         return HttpResponseForbidden("You may not read this wiki.")
+    if entry.required_action and not can(request.user, entry.required_action):
+        return HttpResponseForbidden("You may not view this listing.")
 
     params = resolve_params(entry, request.GET)
     page_obj = Paginator(entry.source(request, params), PAGE_SIZE).get_page(request.GET.get("page"))
@@ -156,7 +158,7 @@ def special_category_tree_view(request) -> HttpResponse:
     return render(
         request,
         "webui/special/category_tree.html",
-        {"nodes": category_tree_nodes()},
+        {"nodes": category_tree_nodes(request.user)},
     )
 
 
