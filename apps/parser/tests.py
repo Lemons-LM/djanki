@@ -240,9 +240,7 @@ def test_render_image_parameters_and_thumbnails():
     """Mapped images honour thumb/width/caption parameters."""
     engine = RegexWikitextParser()
     images = {"Photo.jpg": "/api/v1/files/1/"}
-    assert engine.render_html(
-        "[[File:Photo.jpg|thumb|200px|A caption]]", image_map=images
-    ) == (
+    assert engine.render_html("[[File:Photo.jpg|thumb|200px|A caption]]", image_map=images) == (
         '<p><figure><img src="/api/v1/files/1/" alt="A caption" width="200">'
         "<figcaption>A caption</figcaption></figure></p>"
     )

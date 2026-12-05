@@ -128,6 +128,14 @@ class ParserServiceError(DomainError):
     default_message = "The wikitext parser service failed"
 
 
+class SearchServiceError(DomainError):
+    """The remote search service failed or broke its contract."""
+
+    code = "search_service_error"
+    http_status = 502
+    default_message = "The search service failed"
+
+
 class IpBlocked(DomainError):
     """The request originates from an actively blocked IP or range."""
 

@@ -359,9 +359,7 @@ def _render_image(image_url: str, filename: str, caption: str | None) -> str:
     image = f'<img src="{escape(image_url)}" alt="{escape(alt)}"{width_attribute}>'
     if thumbnail:
         figcaption = (
-            f"<figcaption>{_render_emphasis(caption_text)}</figcaption>"
-            if caption_text
-            else ""
+            f"<figcaption>{_render_emphasis(caption_text)}</figcaption>" if caption_text else ""
         )
         return f"<figure>{image}{figcaption}</figure>"
     return image
