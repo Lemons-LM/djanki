@@ -11,7 +11,7 @@
       {% if can_edit %}
         <p><a href="{{ edit_url }}">Edit this page</a></p>
       {% endif %}
-      <pre>{{ content }}</pre>
+      <div class="wikitext">{{ content|safe }}</div>
     </main>
   </body>
 </html>

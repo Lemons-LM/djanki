@@ -47,7 +47,7 @@ new ADR that names the consistency boundary and the failure model.
 
 | Component | Versioned contract | Conformance tests |
 | --- | --- | --- |
-| Parser | [parse-v1](../contracts/parse-v1.md), fixture `apps/parser/contracts/parse-v1.json` | `apps/parser/tests.py` — reference engine, stub replacement, and deliberately broken parsers |
+| Parser | [parse-v1](../contracts/parse-v1.md) and [render-v1](../contracts/render-v1.md), fixtures under `apps/parser/contracts/` | `apps/parser/tests.py` — reference engine, stub replacements and deliberately broken implementations for both contracts |
 | Public API | OpenAPI 3 at `/api/schema/` | `apps/api/tests/` |
 | Core write service | Not yet written as `/internal/v1/` contract; covered by service tests | `apps/core/tests/` |
 | Internal endpoints | [parse-v1](../contracts/parse-v1.md) over `POST /internal/v1/parse`; [search-v1](../contracts/search-v1.md) over `GET /internal/v1/search`; shared-token gated | `apps/api/tests/test_internal_api.py` |

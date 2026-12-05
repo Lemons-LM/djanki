@@ -93,6 +93,9 @@ tracks the remaining work. Development guides are in
 - Internal search endpoint: `GET /internal/v1/search` returns search-v1 hits,
   honours the caller's or anonymous read permission, rejects unknown actors and
   shares the same token gate and OpenAPI exclusion.
+- Wikitext rendering v1 (`docs/contracts/render-v1.md`): headings, internal links,
+  lists and emphasis render to escaped HTML with canonical cases, and `/wiki/`
+  pages use the renderer instead of showing source markup.
 
 ## Remaining backlog
 
@@ -112,7 +115,7 @@ removed. The items below are the gaps verified against the code on 2026-12-05.
 
 | Item | Location | Acceptance |
 | --- | --- | --- |
-| Full wikitext rendering | `apps/webui`, `apps/parser` | Browser pages render headings, links, lists and emphasis instead of escaped plain text; parser contract gains an additive HTML field. |
+| Remaining renderer features | `apps/parser` | Tables, external links, nested lists, image/file links and full template grammar render without violating render-v1 escaping; each addition extends the checked-in cases. |
 | Parser section/category structure | `apps/parser` | Section boundaries and `[[Category:...]]` links are returned as additive contract fields with conformance cases. |
 | Search relevance | `apps/search` | Ranking by relevance rather than page update time, with snippet quality tests; keeps the query contract stable. |
 | Broader MediaWiki action coverage | `apps/api/mediawiki/` | `action=query` supports more than the current thin translations, still with no domain logic in the adapter. |

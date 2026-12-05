@@ -1,0 +1,82 @@
+# Wikitext Renderer Contract v1
+
+Status: current. Contract name `wikitext-renderer`, version `1`.
+
+The parser boundary exposes two contracts: [parse-v1](parse-v1.md) for structured
+facts and this one for escaped HTML. Both are part of the replaceable parser
+component (ADR 0014); an implementation may satisfy them separately or together.
+
+## Request
+
+```json
+{"wikitext": "== History ==\nSee [[Foo|the foo]]."}
+```
+
+The HTML link prefix is part of the call (`link_prefix`, default `/wiki/`), not the
+document. Templates are expanded before rendering by the caller; the renderer never
+evaluates them.
+
+## Response
+
+Escaped HTML as a string:
+
+```html
+<h2>History</h2>
+<p>See <a href="/wiki/Foo">the foo</a>.</p>
+```
+
+### Tag and escaping rules fixed by v1
+
+- The renderer generates only `p`, `h1`–`h6`, `ul`, `ol`, `li`, `a`, `strong` and
+  `em`. Every other character from the source is HTML-escaped; raw HTML is never
+  passed through, including inside link captions and headings.
+- `== heading ==` through `====== heading ======` become `h2`–`h6`; a leading or
+  trailing space is trimmed. `= heading =` becomes `h1`.
+- Blocks are separated by blank lines and wrapped in `p`. A single newline inside a
+  block stays a newline inside one paragraph.
+- Consecutive lines starting with `*` form a `ul`; consecutive lines starting with
+  `#` form an `ol`. Nested list markers are flattened to one list level in v1.
+- `[[Target]]` becomes `<a href="{link_prefix}{target}">Target</a>`;
+  `[[Target|caption]]` uses the caption. Spaces become underscores in the href;
+  a `#fragment` is dropped from the href and, without a caption, from the label.
+- `'''text'''` becomes `strong`; `''text''` becomes `em`, including inside link
+  captions.
+
+### Not fixed by v1
+
+Tables, external links, definitions, nested lists, image/file links, section
+transclusion and full template grammar are not rendered. Each is additive work under
+the same tag/escaping rules and requires new conformance cases or a new version.
+
+## Conformance suite
+
+The canonical cases are checked in at
+[`apps/parser/contracts/render-v1.json`](../../apps/parser/contracts/render-v1.json).
+Each case is `{"name", "wikitext", "html"}` and must match exactly.
+
+Python uses `apps.parser.conformance`:
+
+```python
+from apps.parser.render import render_wikitext_html
+
+check_renderer_conformance(render_wikitext_html)   # [] means pass
+assert_renderer_conformance(render_wikitext_html)  # raises on failure
+```
+
+The test suite runs the cases against:
+
+- `RegexWikitextParser.render_html`, the reference renderer;
+- `FixtureRenderer`, a stub proving the contract is engine-neutral;
+- an always-empty renderer, which must fail, proving the suite is not vacuous.
+
+Run:
+
+```bash
+uv run pytest apps/parser/tests.py -q
+```
+
+## Versioning rules
+
+The rules in [parse-v1](parse-v1.md#versioning-rules) apply unchanged. Adding tags or
+turning previously escaped text into markup changes output and therefore requires a
+new fixture version.

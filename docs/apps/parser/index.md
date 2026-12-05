@@ -32,9 +32,20 @@ metadata (redirect target, links, templates). The contract does not name the eng
 so the Rust implementation can replace the regex engine without changing callers.
 The service must pass the same conformance tests as the in-process implementation.
 
+## Rendering
+
+`render.RegexWikitextParser.render_html` (reached through
+`apps.core.services.parser.render_wikitext`) renders headings, internal links,
+`ul`/`ol` lists and `'''bold'''`/`''italic''` to escaped HTML. Raw HTML is always
+escaped, including in link captions. Templates are expanded by `apps.template`
+before rendering. The browser UI consumes this output. The contract is
+[render-v1](../../contracts/render-v1.md), with canonical cases in
+`apps/parser/contracts/render-v1.json`. Tables, external links, nested lists and
+full template grammar are not rendered yet.
+
 ## Contract and conformance
 
-The versioned, engine-neutral contract is [parse-v1](../../contracts/parse-v1.md).
+The versioned, engine-neutral fact contract is [parse-v1](../../contracts/parse-v1.md).
 Its canonical cases are `apps/parser/contracts/parse-v1.json`; the Python adapter
 `apps.parser.conformance` runs them. `check_parser_conformance()` returns failure
 lines (an empty list means pass) and `assert_parser_conformance()` raises on any

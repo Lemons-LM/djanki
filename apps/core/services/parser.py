@@ -20,6 +20,12 @@ PARSER_CONTRACT_NAME = "wikitext-parser"
 PARSER_CONTRACT_VERSION = 1
 """Version of the parser contract. Bump it for breaking changes."""
 
+RENDER_CONTRACT_NAME = "wikitext-renderer"
+"""Name of the versioned HTML rendering contract (``docs/contracts/render-v1.md``)."""
+
+RENDER_CONTRACT_VERSION = 1
+"""Version of the HTML rendering contract. Bump it for breaking changes."""
+
 
 @dataclass
 class ParsedWikitext:
@@ -41,6 +47,10 @@ class WikitextParser(Protocol):
 
     def parse(self, wikitext: str) -> ParsedWikitext:
         """Parse one wikitext document into structured facts."""
+        ...
+
+    def render_html(self, wikitext: str, *, link_prefix: str = "/wiki/") -> str:
+        """Render one wikitext document to escaped HTML."""
         ...
 
 
@@ -67,3 +77,14 @@ def parse_wikitext(wikitext: str) -> ParsedWikitext:
     if _IMPLEMENTATION is None:
         raise ParserNotConfigured()
     return _IMPLEMENTATION.parse(wikitext)
+
+
+def render_wikitext(wikitext: str, *, link_prefix: str = "/wiki/") -> str:
+    """Render wikitext to escaped HTML through the registered implementation.
+
+    Raises:
+        ParserNotConfigured: If no parser app has registered an implementation.
+    """
+    if _IMPLEMENTATION is None:
+        raise ParserNotConfigured()
+    return _IMPLEMENTATION.render_html(wikitext, link_prefix=link_prefix)

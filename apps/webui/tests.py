@@ -12,7 +12,7 @@ pytestmark = pytest.mark.django_db
 
 
 def test_page_view_renders_escaped_main_content(user):
-    """Page content is rendered as escaped plain text."""
+    """Page content is rendered as escaped HTML."""
     create_page(
         title="Browser Page",
         main_content="<script>alert('unsafe')</script>",
@@ -26,6 +26,25 @@ def test_page_view_renders_escaped_main_content(user):
     assert response.status_code == 200
     assert b"&lt;script&gt;" in response.content
     assert b"<script>" not in response.content
+
+
+def test_page_view_renders_wikitext_markup(user):
+    """Headings, links and emphasis are rendered instead of shown as source text."""
+    create_page(
+        title="Markup Page",
+        main_content="== History ==\nSee [[Other Page|the other]] and '''bold'''.",
+        author=user,
+    )
+    client = Client()
+    client.force_login(user)
+
+    response = client.get("/wiki/Markup_Page")
+
+    assert response.status_code == 200
+    assert b"<h2>History</h2>" in response.content
+    assert b'<a href="/wiki/Other_Page">the other</a>' in response.content
+    assert b"<strong>bold</strong>" in response.content
+    assert b"[[Other Page|the other]]" not in response.content
 
 
 def test_alias_and_redirect_titles_permanently_redirect(user):

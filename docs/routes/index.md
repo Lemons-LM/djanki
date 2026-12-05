@@ -56,6 +56,7 @@ See [API app](../apps/api/index.md) for request/response details.
 
 ## Planned (web UI enhancements)
 
-Page rendering, canonical redirects and main-slot editing are implemented. Full
-wikitext rendering, revision permalinks, `oldid` URLs and broader navigation remain
-future work.
+Page rendering, canonical redirects, main-slot editing and basic wikitext HTML
+rendering (headings, links, lists, emphasis) are implemented. Tables, external links,
+nested lists, revision permalinks, `oldid` URLs and broader navigation remain future
+work.

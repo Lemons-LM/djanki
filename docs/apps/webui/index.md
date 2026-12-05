@@ -3,10 +3,12 @@
 The browser routes include `/wiki/{title}` for reading and
 `/wiki/{title}/edit` for editing the main slot. Read routes resolve titles through
 `apps.core.services.titles.resolve_title`, permanently redirects aliases and redirect
-pages to the canonical title, and render the main slot as escaped plain text. The edit
-form calls `edit_page()` with the displayed revision ID and preserves drafts on edit
-conflicts. Basic template transclusion is applied before rendering. Full wikitext
-rendering and broader navigation are not implemented yet.
+pages to the canonical title, and render the main slot through
+`render_wikitext()`: headings, internal links, lists and emphasis are HTML, and all
+other source text is escaped. The edit form calls `edit_page()` with the displayed
+revision ID and preserves drafts on edit conflicts. Template transclusion is applied
+before rendering. Tables, external links, revision-history links and broader
+navigation are not implemented yet.
 
 ## Scope
 

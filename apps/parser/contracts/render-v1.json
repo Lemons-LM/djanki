@@ -1,0 +1,112 @@
+{
+  "contract": "wikitext-renderer",
+  "version": 1,
+  "description": "Engine-neutral conformance cases for the Djanki HTML rendering contract. Every renderer, in any language, must return exactly this escaped HTML for the given wikitext.",
+  "cases": [
+    {
+      "name": "empty-document",
+      "wikitext": "",
+      "html": ""
+    },
+    {
+      "name": "plain-paragraph",
+      "wikitext": "Hello world",
+      "html": "<p>Hello world</p>"
+    },
+    {
+      "name": "raw-html-is-escaped",
+      "wikitext": "<b>bold</b> & \"quoted\"",
+      "html": "<p>&lt;b&gt;bold&lt;/b&gt; &amp; &quot;quoted&quot;</p>"
+    },
+    {
+      "name": "level-two-heading",
+      "wikitext": "== History ==",
+      "html": "<h2>History</h2>"
+    },
+    {
+      "name": "level-three-heading-trims-whitespace",
+      "wikitext": "=== Deep === ",
+      "html": "<h3>Deep</h3>"
+    },
+    {
+      "name": "internal-link",
+      "wikitext": "See [[Foo]].",
+      "html": "<p>See <a href=\"/wiki/Foo\">Foo</a>.</p>"
+    },
+    {
+      "name": "link-caption",
+      "wikitext": "[[Foo|the foo]]",
+      "html": "<p><a href=\"/wiki/Foo\">the foo</a></p>"
+    },
+    {
+      "name": "link-spaces-become-underscores-in-href",
+      "wikitext": "[[Foo Bar]]",
+      "html": "<p><a href=\"/wiki/Foo_Bar\">Foo Bar</a></p>"
+    },
+    {
+      "name": "link-fragment-is-dropped-from-href",
+      "wikitext": "[[Foo#History|history]]",
+      "html": "<p><a href=\"/wiki/Foo\">history</a></p>"
+    },
+    {
+      "name": "link-fragment-without-caption-displays-target",
+      "wikitext": "[[Foo#History]]",
+      "html": "<p><a href=\"/wiki/Foo\">Foo</a></p>"
+    },
+    {
+      "name": "bold-text",
+      "wikitext": "'''bold'''",
+      "html": "<p><strong>bold</strong></p>"
+    },
+    {
+      "name": "italic-text",
+      "wikitext": "''it''",
+      "html": "<p><em>it</em></p>"
+    },
+    {
+      "name": "mixed-emphasis",
+      "wikitext": "a '''b''' c",
+      "html": "<p>a <strong>b</strong> c</p>"
+    },
+    {
+      "name": "unordered-list",
+      "wikitext": "* one\n* two",
+      "html": "<ul><li>one</li><li>two</li></ul>"
+    },
+    {
+      "name": "ordered-list",
+      "wikitext": "# one\n# two",
+      "html": "<ol><li>one</li><li>two</li></ol>"
+    },
+    {
+      "name": "blank-line-separates-paragraphs",
+      "wikitext": "One\n\nTwo",
+      "html": "<p>One</p>\n<p>Two</p>"
+    },
+    {
+      "name": "single-newline-stays-in-paragraph",
+      "wikitext": "One\nTwo",
+      "html": "<p>One\nTwo</p>"
+    },
+    {
+      "name": "heading-followed-by-paragraph",
+      "wikitext": "== H ==\nBody",
+      "html": "<h2>H</h2>\n<p>Body</p>"
+    },
+    {
+      "name": "emphasis-inside-link-caption",
+      "wikitext": "[[Foo|'''bold''']]",
+      "html": "<p><a href=\"/wiki/Foo\"><strong>bold</strong></a></p>"
+    },
+    {
+      "name": "raw-html-inside-link-caption-is-escaped",
+      "wikitext": "[[Foo|<script>]]",
+      "html": "<p><a href=\"/wiki/Foo\">&lt;script&gt;</a></p>"
+    },
+    {
+      "name": "link-inside-list-item",
+      "wikitext": "* [[Foo]]",
+      "html": "<ul><li><a href=\"/wiki/Foo\">Foo</a></li></ul>"
+    }
+  ]
+}

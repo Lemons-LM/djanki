@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 
 from apps.core.services.parser import ParsedWikitext
+from apps.parser.render import render_wikitext_html
 
 # MediaWiki accepts #REDIRECT (any case, optional colon) and the Chinese alias
 # #重定向; the directive must be the first thing in the document.
@@ -45,6 +46,10 @@ class RegexWikitextParser:
             link_targets=link_targets,
             template_targets=template_targets,
         )
+
+    def render_html(self, wikitext: str, *, link_prefix: str = "/wiki/") -> str:
+        """Render ``wikitext`` to escaped HTML through the v1 renderer."""
+        return render_wikitext_html(wikitext, link_prefix=link_prefix)
 
 
 def _template_targets(wikitext: str) -> list[str]:

@@ -23,6 +23,7 @@ from apps.core.exceptions import (
 from apps.core.namespaces import namespace_name
 from apps.core.permissions import can
 from apps.core.services.pages import edit_page
+from apps.core.services.parser import render_wikitext
 from apps.core.services.revisions import get_revision_state
 from apps.core.services.titles import resolve_title
 from apps.template.services.transclusion import expand_templates
@@ -57,7 +58,7 @@ def page_view(request, title: str) -> HttpResponse:
     if revision is None:
         raise Http404
     state = get_revision_state(revision)
-    content = expand_templates(state[SlotRole.MAIN].text, user=request.user)
+    content = render_wikitext(expand_templates(state[SlotRole.MAIN].text, user=request.user))
     return render(
         request,
         "webui/page.html",

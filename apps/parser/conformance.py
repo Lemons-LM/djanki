@@ -16,13 +16,14 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable, Protocol
 
 from apps.core.services.parser import (
     PARSER_CONTRACT_NAME,
     PARSER_CONTRACT_VERSION,
+    RENDER_CONTRACT_NAME,
+    RENDER_CONTRACT_VERSION,
     ParsedWikitext,
-    WikitextParser,
 )
 
 CONTRACT_NAME = PARSER_CONTRACT_NAME
@@ -32,7 +33,18 @@ CONTRACT_VERSION = PARSER_CONTRACT_VERSION
 """Version of the checked-in parser contract. Bump it for breaking changes."""
 
 CASES_PATH = Path(__file__).parent / "contracts" / "parse-v1.json"
-"""Path to the canonical v1 conformance cases."""
+"""Path to the canonical v1 parse conformance cases."""
+
+RENDER_CASES_PATH = Path(__file__).parent / "contracts" / "render-v1.json"
+"""Path to the canonical v1 HTML rendering cases."""
+
+
+class FactsParser(Protocol):
+    """The subset of the parser boundary needed by the facts conformance suite."""
+
+    def parse(self, wikitext: str) -> ParsedWikitext:
+        """Parse one wikitext document into structured facts."""
+        ...
 
 
 @dataclass(frozen=True)
@@ -76,7 +88,7 @@ def load_conformance_cases(path: Path = CASES_PATH) -> list[ConformanceCase]:
 
 
 def check_parser_conformance(
-    parser: WikitextParser, cases: Iterable[ConformanceCase] | None = None
+    parser: FactsParser, cases: Iterable[ConformanceCase] | None = None
 ) -> list[str]:
     """Run the conformance cases against ``parser``.
 
@@ -110,7 +122,7 @@ def check_parser_conformance(
 
 
 def assert_parser_conformance(
-    parser: WikitextParser, cases: Iterable[ConformanceCase] | None = None
+    parser: FactsParser, cases: Iterable[ConformanceCase] | None = None
 ) -> None:
     """Assert that ``parser`` satisfies every conformance case.
 
@@ -121,3 +133,68 @@ def assert_parser_conformance(
     failures = check_parser_conformance(parser, cases)
     if failures:
         raise AssertionError("parser conformance failures:\n" + "\n".join(failures))
+
+
+@dataclass(frozen=True)
+class RenderCase:
+    """One wikitext document and the exact escaped HTML every renderer must return."""
+
+    name: str
+    wikitext: str
+    html: str
+
+
+def load_render_cases(path: Path = RENDER_CASES_PATH) -> list[RenderCase]:
+    """Load and validate the checked-in HTML rendering cases.
+
+    Raises:
+        ValueError: If the file names another contract or version.
+    """
+    payload: Any = json.loads(path.read_text(encoding="utf-8"))
+    if payload.get("contract") != RENDER_CONTRACT_NAME:
+        raise ValueError(
+            f"expected contract {RENDER_CONTRACT_NAME!r}, got {payload.get('contract')!r}"
+        )
+    if payload.get("version") != RENDER_CONTRACT_VERSION:
+        raise ValueError(
+            f"expected contract version {RENDER_CONTRACT_VERSION}, got {payload.get('version')!r}"
+        )
+    return [
+        RenderCase(name=raw["name"], wikitext=raw["wikitext"], html=raw["html"])
+        for raw in payload["cases"]
+    ]
+
+
+def check_renderer_conformance(
+    renderer: Callable[[str], str], cases: Iterable[RenderCase] | None = None
+) -> list[str]:
+    """Run the rendering cases against ``renderer``.
+
+    Returns:
+        Human-readable failure lines. An empty list means the implementation
+        satisfies the v1 rendering contract.
+    """
+    failures: list[str] = []
+    for case in load_render_cases() if cases is None else cases:
+        try:
+            actual = renderer(case.wikitext)
+        except Exception as exc:  # noqa: BLE001 - one bad case must not hide the rest
+            failures.append(f"{case.name}: raised {type(exc).__name__}: {exc}")
+            continue
+        if actual != case.html:
+            failures.append(f"{case.name}: {actual!r} != {case.html!r}")
+    return failures
+
+
+def assert_renderer_conformance(
+    renderer: Callable[[str], str], cases: Iterable[RenderCase] | None = None
+) -> None:
+    """Assert that ``renderer`` satisfies every rendering case.
+
+    Raises:
+        AssertionError: Listing every failure when the implementation does not
+            satisfy the contract.
+    """
+    failures = check_renderer_conformance(renderer, cases)
+    if failures:
+        raise AssertionError("renderer conformance failures:\n" + "\n".join(failures))

@@ -7,12 +7,16 @@ from apps.core.services.parser import (
     parser_is_configured,
     parse_wikitext,
     register_wikitext_parser,
+    render_wikitext,
 )
 from apps.parser.conformance import (
     CONTRACT_VERSION,
     assert_parser_conformance,
+    assert_renderer_conformance,
     check_parser_conformance,
+    check_renderer_conformance,
     load_conformance_cases,
+    load_render_cases,
 )
 from apps.parser.engine import RegexWikitextParser
 
@@ -84,6 +88,10 @@ class ContractFixtureParser:
         """Return the fixture response, or an empty result for unknown input."""
         return self._responses.get(wikitext, ParsedWikitext())
 
+    def render_html(self, wikitext: str, *, link_prefix: str = "/wiki/") -> str:
+        """Return no HTML; this stub only proves the parse contract."""
+        return ""
+
 
 class BrokenParser:
     """An implementation that satisfies the protocol but not the contract."""
@@ -141,3 +149,62 @@ def test_conformance_suite_reports_exceptions_without_aborting():
     failures = check_parser_conformance(ExplodingParser())
     assert len(failures) == len(load_conformance_cases())
     assert all("RuntimeError: boom" in failure for failure in failures)
+
+
+class FixtureRenderer:
+    """A stub renderer that replays the checked-in rendering responses."""
+
+    def __init__(self) -> None:
+        self._responses = {case.wikitext: case.html for case in load_render_cases()}
+
+    def __call__(self, wikitext: str) -> str:
+        """Return the fixture HTML, or an empty document for unknown input."""
+        return self._responses.get(wikitext, "")
+
+
+def test_render_cases_are_versioned_and_named_uniquely():
+    """The checked-in rendering fixture declares the expected version and unique cases."""
+    cases = load_render_cases()
+    names = [case.name for case in cases]
+    assert len(cases) >= 10
+    assert len(names) == len(set(names))
+
+
+def test_regex_engine_passes_the_v1_render_contract():
+    """The in-process renderer is the reference implementation of render v1."""
+    engine = RegexWikitextParser()
+
+    def renderer(text: str) -> str:
+        return engine.render_html(text)
+
+    assert check_renderer_conformance(renderer) == []
+    assert_renderer_conformance(renderer)
+
+
+def test_render_contract_is_engine_neutral():
+    """A different renderer can pass the same rendering contract."""
+    assert check_renderer_conformance(FixtureRenderer()) == []
+
+
+def test_render_suite_rejects_a_nonconforming_renderer():
+    """The rendering suite is not vacuous: an empty renderer fails."""
+    failures = check_renderer_conformance(lambda text: "")
+    assert failures
+    with pytest.raises(AssertionError, match="renderer conformance failures"):
+        assert_renderer_conformance(lambda text: "")
+
+
+def test_render_contract_escapes_raw_html():
+    """The renderer never emits source HTML: it always escapes it."""
+    engine = RegexWikitextParser()
+    rendered = engine.render_html("== <script> ==")
+    assert rendered == "<h2>&lt;script&gt;</h2>"
+    assert engine.render_html("[[Foo|<img src=x onerror=alert(1)>]]") == (
+        '<p><a href="/wiki/Foo">&lt;img src=x onerror=alert(1)&gt;</a></p>'
+    )
+
+
+def test_boundary_renders_through_registered_parser():
+    """core's render_wikitext dispatches to the parser app implementation."""
+    assert render_wikitext("== Heading ==") == "<h2>Heading</h2>"
+    assert render_wikitext("[[Foo]]", link_prefix="/p/") == '<p><a href="/p/Foo">Foo</a></p>'
