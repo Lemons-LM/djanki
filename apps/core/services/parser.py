@@ -33,6 +33,12 @@ MARKDOWN_CONTRACT_NAME = "markdown-renderer"
 MARKDOWN_CONTRACT_VERSION = 1
 """Version of the Markdown rendering contract. Bump it for breaking changes."""
 
+MARKDOWN_PARSE_CONTRACT_NAME = "markdown-parser"
+"""Name of the native Markdown fact-extraction contract."""
+
+MARKDOWN_PARSE_CONTRACT_VERSION = 1
+"""Version of the Markdown fact contract. Bump it for breaking changes."""
+
 
 @dataclass
 class ParsedWikitext:
@@ -56,6 +62,23 @@ class ParsedWikitext:
     images: list[str] = field(default_factory=list)
     """File/Image link targets in document order, without the namespace prefix."""
 
+    external_links: list[str] = field(default_factory=list)
+    """Absolute http(s) URLs from ``[url label]`` syntax, in document order."""
+
+
+@dataclass
+class ParsedMarkdown:
+    """The structured facts a parser extracts from one Markdown document."""
+
+    link_targets: list[str] = field(default_factory=list)
+    """Raw ``[[...]]`` targets in document order, captions removed."""
+
+    template_targets: list[str] = field(default_factory=list)
+    """Raw ``{{...}}`` transclusion names in document order, without parameters."""
+
+    external_links: list[str] = field(default_factory=list)
+    """Absolute http(s) URLs from inline links and autolinks, in document order."""
+
 
 @runtime_checkable
 class WikitextParser(Protocol):
@@ -63,6 +86,10 @@ class WikitextParser(Protocol):
 
     def parse(self, wikitext: str) -> ParsedWikitext:
         """Parse one wikitext document into structured facts."""
+        ...
+
+    def parse_markdown(self, markdown: str) -> ParsedMarkdown:
+        """Parse one native Markdown document into structured facts."""
         ...
 
     def render_html(
@@ -109,6 +136,17 @@ def parse_wikitext(wikitext: str) -> ParsedWikitext:
     if _IMPLEMENTATION is None:
         raise ParserNotConfigured()
     return _IMPLEMENTATION.parse(wikitext)
+
+
+def parse_markdown_facts(markdown: str) -> ParsedMarkdown:
+    """Parse native Markdown through the registered implementation.
+
+    Raises:
+        ParserNotConfigured: If no parser app has registered an implementation.
+    """
+    if _IMPLEMENTATION is None:
+        raise ParserNotConfigured()
+    return _IMPLEMENTATION.parse_markdown(markdown)
 
 
 def render_wikitext(

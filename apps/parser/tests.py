@@ -9,6 +9,7 @@ import pytest
 from apps.core.exceptions import ParserServiceError
 from apps.core.services.parser import (
     ParsedWikitext,
+    parse_markdown_facts,
     parser_is_configured,
     parse_wikitext,
     register_wikitext_parser,
@@ -57,6 +58,29 @@ def test_normal_page_has_no_redirect():
     parsed = parser.parse("Hello [[World]]")
     assert parsed.redirect_target is None
     assert parsed.link_targets == ["World"]
+
+
+def test_wikitext_external_links_are_absolute_http_only():
+    """Only bracket-delimited http(s) URLs are external links."""
+    parsed = parse_wikitext("See [https://example.com Example] and [ftp://x y]")
+    assert parsed.external_links == ["https://example.com"]
+
+
+def test_markdown_facts_extract_wikilinks_transclusions_and_external_links():
+    """Markdown facts cover native links, templates and absolute URLs."""
+    facts = parse_markdown_facts("See [[Foo|label]], {{Bar}} and [site](https://example.com).")
+    assert facts.link_targets == ["Foo"]
+    assert facts.template_targets == ["Bar"]
+    assert facts.external_links == ["https://example.com"]
+
+
+def test_markdown_facts_skip_images_relative_links_fragments_and_mailto():
+    """Images, relative links, fragments and mailto are not external links."""
+    facts = parse_markdown_facts(
+        "![alt](https://img.example/x.png) [rel](/wiki/Foo) [frag](#here) "
+        "[mail](mailto:a@b) <https://auto.example>"
+    )
+    assert facts.external_links == ["https://auto.example"]
 
 
 def test_template_target_extraction():
