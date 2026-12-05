@@ -1,9 +1,9 @@
 # Djanki TODO
 
 Status as of 2026-12-05 (audited against the code and tests). The original P0/P1
-defect list has been resolved or superseded by the core refactor; this document
-tracks the remaining work. Development guides are in
-[development](development/index.md).
+defect list has been resolved or superseded by the core refactor. No planned feature
+work remains; this document records completed work and explicit non-goals.
+Development guides are in [development](development/index.md).
 
 ## Completed
 
@@ -180,28 +180,18 @@ tracks the remaining work. Development guides are in
 
 ## Remaining backlog
 
-The previous P2 table duplicated everything already listed under Completed
-(namespace registry, action API adapter, revision diff, content models/slots,
-category rename, cascading protection, operation log, i18n, title limits); it was
-removed. The items below are the gaps verified against the code on 2026-12-05.
+No planned feature work remains. The items below are explicit non-goals or
+measurement-gated decisions, not incomplete work:
 
-### P1 — correctness and architecture
-
-| Item | Location | Acceptance |
-| --- | --- | --- |
-
-### P2 — MediaWiki compatibility and domain modelling
-
-| Item | Location | Acceptance |
-| --- | --- | --- |
-
-| Broader MediaWiki action coverage | `apps/api/mediawiki/` | Watchlist-style actions and remaining metadata modules translate to core services with no domain logic in the adapter. |
-
-### P3 — engineering and operations
-
-| Item | Location | Acceptance |
-| --- | --- | --- |
-| Go read/gateway tier | `infrastructure/` | Extracted only after profiling shows origin read QPS or framework CPU justifies it (ADR 0014 phase 4). |
+- **Scribunto/Lua template semantics** and full MediaWiki parser parity. The
+  supported grammar and parser functions are complete for the checked-in contracts.
+- **Full MediaWiki action-API parity** beyond the documented subset. The adapter
+  deliberately implements only the modules listed in
+  [the API docs](apps/api/index.md).
+- **Non-class/id table attributes** and non-numeric image sizing.
+- **Go read/gateway tier.** Extracted only when profiling shows origin read QPS or
+  framework CPU justifies it (ADR 0014); currently not scheduled.
+- **Core implementation-language rewrite.** Not planned.
 
 ## Historical note
 
