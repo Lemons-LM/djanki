@@ -17,12 +17,21 @@ from django.http import (
 from django.shortcuts import render
 from django.urls import reverse
 
+from apps.core.constants import SlotRole
+from apps.core.exceptions import InvalidTitle, PageNotFound, RedirectLoop
+from apps.core.models.link_binding import LinkBinding
 from apps.core.permissions import can
 from apps.core.selectors import visible_pages
+from apps.core.services.revisions import get_revision_state
+from apps.core.services.titles import resolve_title
+from apps.file.models.usage import FileUsageBinding
+from apps.property.models.category import CategoryBinding
+from apps.special.services.catalog.pages import category_tree_nodes
 from apps.special.services.cells import page_url
 from apps.special.services.listings import get_listing, listing_sections, resolve_params
 from apps.special.services.maintenance import MAINTENANCE_ACTIONS
 from apps.special.services.operations import record_operation
+from apps.template.models.binding import TemplateBinding
 
 PAGE_SIZE = 50
 """Rows per page in the generic listing view."""
@@ -80,6 +89,75 @@ def special_random_view(request) -> HttpResponse:
     if not title:
         raise Http404
     return HttpResponseRedirect(page_url(page.namespace, title))
+
+
+def special_page_info_view(request) -> HttpResponse:
+    """Render a page's metadata summary from projections."""
+    if not can(request.user, "read"):
+        return HttpResponseForbidden("You may not read this wiki.")
+    title = (request.GET.get("title") or "").strip()
+    context: dict[str, object] = {"title": title, "page": None}
+    if title:
+        try:
+            resolution = resolve_title(title)
+        except (InvalidTitle, PageNotFound, RedirectLoop) as exc:
+            raise Http404 from exc
+        page = resolution.page
+        if not can(request.user, "read", page):
+            raise Http404
+        revision = page.current_revision
+        main = get_revision_state(revision)[SlotRole.MAIN] if revision is not None else None
+        context.update(
+            {
+                "page": page,
+                "size": main.size if main is not None else 0,
+                "protections": [row for row in page.protections.all() if row.is_active],
+                "categories": [
+                    binding.display_title
+                    for binding in CategoryBinding.objects.filter(
+                        page=page, released_at__isnull=True
+                    )
+                ],
+                "templates": [
+                    binding.display_title
+                    for binding in TemplateBinding.objects.filter(source_page=page)
+                ],
+                "files": [
+                    binding.display_title
+                    for binding in FileUsageBinding.objects.filter(
+                        page=page, released_at__isnull=True
+                    )
+                ],
+                "outbound_links": LinkBinding.objects.filter(
+                    source_page=page,
+                    kind=LinkBinding.KIND_LINK,
+                    released_at__isnull=True,
+                ).count(),
+                "inbound_links": (
+                    LinkBinding.objects.filter(
+                        kind=LinkBinding.KIND_LINK,
+                        namespace=page.namespace,
+                        normalized_title=page.canonical_title_key,
+                        released_at__isnull=True,
+                        source_page__is_deleted=False,
+                    ).count()
+                    if page.canonical_title_key
+                    else 0
+                ),
+            }
+        )
+    return render(request, "webui/special/page_info.html", context)
+
+
+def special_category_tree_view(request) -> HttpResponse:
+    """Render the category tree."""
+    if not can(request.user, "read"):
+        return HttpResponseForbidden("You may not read this wiki.")
+    return render(
+        request,
+        "webui/special/category_tree.html",
+        {"nodes": category_tree_nodes()},
+    )
 
 
 def special_maintenance_view(request) -> HttpResponse:

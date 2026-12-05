@@ -1,0 +1,30 @@
+{% extends "webui/special/base.html" %}
+{% block title %}Page information{% endblock %}
+{% block content %}
+  <h1>Page information</h1>
+  <form method="get">
+    <label>Title <input name="title" value="{{ title }}"></label>
+    <button type="submit">Show</button>
+  </form>
+  {% if page %}
+    <h2>{{ page.primary_title|default:"Untitled" }}</h2>
+    <dl>
+      <dt>Page ID</dt><dd>{{ page.pk }}</dd>
+      <dt>Namespace</dt><dd>{{ page.namespace }}</dd>
+      <dt>Revisions</dt><dd>{{ page.revision_count }}</dd>
+      <dt>Main-slot size</dt><dd>{{ size }} bytes</dd>
+      <dt>Protection</dt>
+      <dd>
+        {% for row in protections %}{{ row.action }}:{{ row.level }} {% empty %}none{% endfor %}
+      </dd>
+      <dt>Categories</dt>
+      <dd>{% for category in categories %}{{ category }} {% empty %}none{% endfor %}</dd>
+      <dt>Templates</dt>
+      <dd>{% for template in templates %}{{ template }} {% empty %}none{% endfor %}</dd>
+      <dt>Files</dt>
+      <dd>{% for file in files %}{{ file }} {% empty %}none{% endfor %}</dd>
+      <dt>Outbound links</dt><dd>{{ outbound_links }}</dd>
+      <dt>Inbound links</dt><dd>{{ inbound_links }}</dd>
+    </dl>
+  {% endif %}
+{% endblock %}

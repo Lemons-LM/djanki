@@ -15,5 +15,11 @@
   {% empty %}
     <p>No listings are registered.</p>
   {% endfor %}
+  <h2>Tools</h2>
+  <ul>
+    <li><a href="{% url 'wiki-special-page-info' %}">Page information</a></li>
+    <li><a href="{% url 'wiki-special-category-tree' %}">Category tree</a></li>
+    <li><a href="{% url 'wiki-special-random' %}">Random page</a></li>
+  </ul>
   <p><a href="{{ maintenance_url }}">Maintenance actions</a></p>
 {% endblock %}

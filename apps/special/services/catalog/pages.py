@@ -2,16 +2,39 @@
 
 from __future__ import annotations
 
-from django.db.models import Exists, F, OuterRef, Q, Subquery
+from typing import Any
+
+from django.db.models import Count, Exists, F, OuterRef, Q, Subquery
 from django.utils import timezone
 
+from apps.core.constants import ProtectionLevel, SlotRole
 from apps.core.models.link_binding import LinkBinding
 from apps.core.models.page import Page
+from apps.core.models.protection import PageProtection
+from apps.core.models.slot import RevisionSlot
 from apps.core.models.title_binding import TitleBinding
+from apps.core.namespaces import CATEGORY
 from apps.core.selectors import active_primary_bindings_prefetch
-from apps.special.services.cells import datetime_cell, page_cell, text_cell
+from apps.property.models.category import CategoryBinding
+from apps.special.services.cells import (
+    datetime_cell,
+    number_cell,
+    page_cell,
+    page_url,
+    text_cell,
+    title_cell,
+)
 from apps.special.services.listings import Column, Listing, Param
 from apps.user.models.block import Block
+
+PROTECTED_LEVELS = (ProtectionLevel.AUTOCONFIRMED, ProtectionLevel.SYSOP)
+"""Protection levels that count as restricted."""
+
+
+def _active_protection_filter() -> Q:
+    """Return the predicate for unexpired protection rows."""
+    return Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now())
+
 
 NEW_PAGES = Listing(
     slug="new-pages",
@@ -174,10 +197,342 @@ BLOCKS = Listing(
 )
 
 
+def _normalized_prefix(value: str) -> str:
+    """Return a normalized title prefix for the all-pages filter."""
+    return " ".join(value.replace("_", " ").split()).casefold()
+
+
+def _all_pages(request, params):
+    """Return active primary titles, optionally filtered by prefix and namespace."""
+    queryset = TitleBinding.objects.filter(
+        is_primary=True,
+        released_at__isnull=True,
+        page__is_deleted=False,
+    )
+    prefix = params.get("prefix", "")
+    if prefix:
+        queryset = queryset.filter(normalized_title__startswith=_normalized_prefix(prefix))
+    namespace = params.get("namespace", "")
+    if namespace.isdigit():
+        queryset = queryset.filter(namespace=int(namespace))
+    return queryset.select_related("page").order_by("namespace", "normalized_title")
+
+
+ALL_PAGES = Listing(
+    slug="all-pages",
+    title="All pages",
+    description="Active primary titles, alphabetical.",
+    section="pages",
+    columns=(Column("title", "Title", "title"),),
+    source=_all_pages,
+    row=lambda binding: [title_cell(binding.namespace, binding.display_title)],
+    params=(Param("prefix", "Prefix"), Param("namespace", "Namespace", max_length=3)),
+)
+
+
+def _redirect_rows(queryset):
+    """Build redirect source/target rows."""
+
+    def row(page):
+        target = page.redirect_target
+        return [
+            page_cell(page),
+            page_cell(target) if target is not None else text_cell("missing"),
+        ]
+
+    return queryset, row
+
+
+REDIRECT_SOURCE, REDIRECT_ROW = _redirect_rows(
+    Page.objects.filter(is_deleted=False, redirect_target__isnull=False)
+    .select_related("redirect_target")
+    .prefetch_related(active_primary_bindings_prefetch())
+)
+REDIRECTS = Listing(
+    slug="redirects",
+    title="Redirects",
+    description="Live redirect pages and their targets.",
+    section="pages",
+    columns=(Column("source", "Redirect", "page"), Column("target", "Target", "page")),
+    source=lambda request, params: REDIRECT_SOURCE,
+    row=REDIRECT_ROW,
+)
+
+DOUBLE_REDIRECTS = Listing(
+    slug="double-redirects",
+    title="Double redirects",
+    description="Redirects whose target is itself a redirect.",
+    section="maintenance",
+    columns=(Column("source", "Redirect", "page"), Column("target", "Target", "page")),
+    source=lambda request, params: (
+        Page.objects.filter(
+            is_deleted=False,
+            redirect_target__isnull=False,
+            redirect_target__redirect_target__isnull=False,
+        )
+        .select_related("redirect_target")
+        .prefetch_related(active_primary_bindings_prefetch())
+        .order_by("pk")
+    ),
+    row=REDIRECT_ROW,
+)
+
+
+def _protection_summary(page: Page) -> str:
+    """Return a compact active-protection summary for a page."""
+    rows = [row for row in page.protections.all() if row.is_active and row.level != "open"]
+    return ", ".join(f"{row.action}:{row.level}" for row in rows) or "—"
+
+
+PROTECTED_PAGES = Listing(
+    slug="protected-pages",
+    title="Protected pages",
+    description="Pages with active protection rows.",
+    section="pages",
+    columns=(
+        Column("page", "Page", "page"),
+        Column("action", "Action", "text"),
+        Column("level", "Level", "text"),
+        Column("expiry", "Expiry", "datetime"),
+    ),
+    source=lambda request, params: (
+        PageProtection.objects.filter(
+            level__in=PROTECTED_LEVELS,
+            page__is_deleted=False,
+        )
+        .filter(_active_protection_filter())
+        .select_related("page")
+        .prefetch_related(active_primary_bindings_prefetch("page__title_bindings"))
+        .order_by("page_id", "action")
+    ),
+    row=lambda protection: [
+        page_cell(protection.page),
+        text_cell(protection.action),
+        text_cell(protection.level),
+        datetime_cell(protection.expires_at) if protection.expires_at else text_cell("indefinite"),
+    ],
+)
+
+PROTECTED_TITLES = Listing(
+    slug="protected-titles",
+    title="Protected titles",
+    description="Active titles whose page is protected.",
+    section="pages",
+    columns=(
+        Column("title", "Title", "title"),
+        Column("protection", "Protection", "text"),
+    ),
+    source=lambda request, params: (
+        TitleBinding.objects.filter(
+            is_primary=True,
+            released_at__isnull=True,
+            page__is_deleted=False,
+            page__protections__level__in=PROTECTED_LEVELS,
+        )
+        .filter(
+            Q(page__protections__expires_at__isnull=True)
+            | Q(page__protections__expires_at__gt=timezone.now())
+        )
+        .select_related("page")
+        .prefetch_related("page__protections")
+        .distinct()
+        .order_by("namespace", "normalized_title")
+    ),
+    row=lambda binding: [
+        title_cell(binding.namespace, binding.display_title),
+        text_cell(_protection_summary(binding.page)),
+    ],
+)
+
+
+def _page_size_subquery():
+    """Return a subquery for the current main-slot content size."""
+    return Subquery(
+        RevisionSlot.objects.filter(
+            revision=OuterRef("current_revision"),
+            role=SlotRole.MAIN,
+        ).values("content__size")[:1]
+    )
+
+
+def _sized_pages(descending: bool):
+    """Return live non-redirect pages with a main-slot size annotation."""
+    order = "-size" if descending else "size"
+    return (
+        Page.objects.filter(is_deleted=False, redirect_target__isnull=True)
+        .annotate(size=_page_size_subquery())
+        .filter(size__isnull=False)
+        .prefetch_related(active_primary_bindings_prefetch())
+        .order_by(order, "pk")
+    )
+
+
+SHORT_PAGES = Listing(
+    slug="short-pages",
+    title="Short pages",
+    description="Pages by ascending main-slot size.",
+    section="pages",
+    columns=(Column("title", "Title", "page"), Column("size", "Bytes", "number")),
+    source=lambda request, params: _sized_pages(False),
+    row=lambda page: [page_cell(page), number_cell(page.size)],
+)
+
+LONG_PAGES = Listing(
+    slug="long-pages",
+    title="Long pages",
+    description="Pages by descending main-slot size.",
+    section="pages",
+    columns=(Column("title", "Title", "page"), Column("size", "Bytes", "number")),
+    source=lambda request, params: _sized_pages(True),
+    row=lambda page: [page_cell(page), number_cell(page.size)],
+)
+
+MOST_REVISIONS = Listing(
+    slug="most-revisions",
+    title="Most revisions",
+    description="Pages with the most edits.",
+    section="pages",
+    columns=(Column("title", "Title", "page"), Column("revisions", "Revisions", "number")),
+    source=lambda request, params: (
+        Page.objects.filter(is_deleted=False)
+        .prefetch_related(active_primary_bindings_prefetch())
+        .order_by("-revision_count", "pk")
+    ),
+    row=lambda page: [page_cell(page), number_cell(page.revision_count)],
+)
+
+MOST_CATEGORIES = Listing(
+    slug="most-categories",
+    title="Most categories",
+    description="Pages with the most active category memberships.",
+    section="pages",
+    columns=(Column("title", "Title", "page"), Column("categories", "Categories", "number")),
+    source=lambda request, params: (
+        Page.objects.filter(is_deleted=False)
+        .annotate(
+            category_count=Count(
+                "category_bindings",
+                filter=Q(category_bindings__released_at__isnull=True),
+            )
+        )
+        .filter(category_count__gt=0)
+        .prefetch_related(active_primary_bindings_prefetch())
+        .order_by("-category_count", "pk")
+    ),
+    row=lambda page: [page_cell(page), number_cell(page.category_count)],
+)
+
+UNCATEGORIZED_PAGES = Listing(
+    slug="uncategorized-pages",
+    title="Uncategorized pages",
+    description="Main-namespace pages without an active category.",
+    section="pages",
+    columns=(Column("title", "Title", "page"),),
+    source=lambda request, params: (
+        Page.objects.filter(is_deleted=False, namespace=0, redirect_target__isnull=True)
+        .annotate(
+            has_category=Exists(
+                CategoryBinding.objects.filter(
+                    page=OuterRef("pk"),
+                    released_at__isnull=True,
+                )
+            )
+        )
+        .filter(has_category=False)
+        .prefetch_related(active_primary_bindings_prefetch())
+        .order_by("pk")
+    ),
+    row=lambda page: [page_cell(page)],
+)
+
+CATEGORIES = Listing(
+    slug="categories",
+    title="Categories",
+    description="Category pages with active member counts.",
+    section="pages",
+    columns=(Column("title", "Title", "title"), Column("members", "Members", "number")),
+    source=lambda request, params: (
+        TitleBinding.objects.filter(
+            namespace=CATEGORY,
+            is_primary=True,
+            released_at__isnull=True,
+            page__is_deleted=False,
+        )
+        .annotate(
+            members=Subquery(
+                CategoryBinding.objects.filter(
+                    namespace=CATEGORY,
+                    normalized_title=OuterRef("normalized_title"),
+                    released_at__isnull=True,
+                )
+                .values("normalized_title")
+                .annotate(total=Count("id"))
+                .values("total")[:1]
+            )
+        )
+        .order_by("-members", "normalized_title")
+    ),
+    row=lambda binding: [
+        title_cell(binding.namespace, binding.display_title),
+        number_cell(binding.members or 0),
+    ],
+)
+
+
+def category_tree_nodes(max_depth: int = 5) -> list[dict]:
+    """Return category pages nested under the categories they belong to."""
+    bindings = (
+        CategoryBinding.objects.filter(
+            released_at__isnull=True,
+            page__is_deleted=False,
+            page__namespace=CATEGORY,
+        )
+        .select_related("page")
+        .prefetch_related(active_primary_bindings_prefetch("page__title_bindings"))
+    )
+    children: dict[str, set[str]] = {}
+    names: set[str] = set()
+    for binding in bindings:
+        child = binding.page.primary_title
+        if not child:
+            continue
+        parent = binding.display_title
+        children.setdefault(parent, set()).add(child)
+        names.update((parent, child))
+
+    def build(name: str, depth: int, seen: frozenset[str]) -> dict[str, Any]:
+        node: dict[str, Any] = {
+            "title": name,
+            "url": page_url(CATEGORY, name),
+            "children": [],
+        }
+        if depth < max_depth:
+            node["children"] = [
+                build(child, depth + 1, seen | {name})
+                for child in sorted(children.get(name, set()))
+                if child not in seen
+            ]
+        return node
+
+    roots = sorted(name for name in names if not any(name in kids for kids in children.values()))
+    return [build(root, 0, frozenset()) for root in roots]
+
+
 CATALOG: dict[str, Listing] = {
     NEW_PAGES.slug: NEW_PAGES,
     BROKEN_REDIRECTS.slug: BROKEN_REDIRECTS,
     LONELY_PAGES.slug: LONELY_PAGES,
     BLOCKS.slug: BLOCKS,
+    ALL_PAGES.slug: ALL_PAGES,
+    REDIRECTS.slug: REDIRECTS,
+    DOUBLE_REDIRECTS.slug: DOUBLE_REDIRECTS,
+    PROTECTED_PAGES.slug: PROTECTED_PAGES,
+    PROTECTED_TITLES.slug: PROTECTED_TITLES,
+    SHORT_PAGES.slug: SHORT_PAGES,
+    LONG_PAGES.slug: LONG_PAGES,
+    MOST_REVISIONS.slug: MOST_REVISIONS,
+    MOST_CATEGORIES.slug: MOST_CATEGORIES,
+    UNCATEGORIZED_PAGES.slug: UNCATEGORIZED_PAGES,
+    CATEGORIES.slug: CATEGORIES,
 }
 """Listings owned by this module, keyed by route slug."""

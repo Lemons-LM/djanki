@@ -13,9 +13,11 @@ from apps.webui.views.navigation import (
 from apps.webui.views.pages import edit_view, page_view, watch_view, upload_view
 from apps.webui.views.special import (
     special_action_view,
+    special_category_tree_view,
     special_index_view,
     special_listing_view,
     special_maintenance_view,
+    special_page_info_view,
     special_random_view,
 )
 
@@ -37,6 +39,12 @@ urlpatterns = [
         name="wiki-special-action",
     ),
     path("special/random/", special_random_view, name="wiki-special-random"),
+    path("special/page-info/", special_page_info_view, name="wiki-special-page-info"),
+    path(
+        "special/category-tree/",
+        special_category_tree_view,
+        name="wiki-special-category-tree",
+    ),
     path("special/<slug:listing>/", special_listing_view, name="wiki-special-listing"),
     path("r/<str:lookup>", revision_view, name="wiki-revision"),
     path("edit/<path:title>", edit_view, name="wiki-edit"),

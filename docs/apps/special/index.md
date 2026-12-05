@@ -26,8 +26,11 @@ supplies a `source(request, params)` returning a `QuerySet` or a sequence and a
 "url"}` cells for pages, titles, revisions and plain values. The generic web view
 paginates at 50 and applies read/visibility checks.
 
-The catalogue currently covers new pages, broken redirects, lonely pages and active
-user/IP/range blocks (ADR 0012).
+The catalogue covers new pages, broken/double redirects, lonely pages, redirects,
+all pages, protected pages/titles, short/long pages, most revisions/categories,
+uncategorized pages, categories, and active user/IP/range blocks (ADR 0012).
+`/special/page-info/` and `/special/category-tree/` are bespoke views built from the
+same projections; `/special/random/` redirects to a random visible page.
 
 ## Maintenance actions
 

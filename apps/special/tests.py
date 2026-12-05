@@ -198,3 +198,117 @@ def test_gc_run_requires_confirmation(user):
 
     assert response.status_code == 400
     assert "confirm" in response.content.decode()
+
+
+def test_all_pages_filters_prefix(user):
+    """The all-pages listing filters by normalized prefix."""
+    make_page(title="Alpha Page", author=user)
+    make_page(title="Beta Page", author=user)
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/all-pages/", {"prefix": "Al"}).content.decode()
+
+    assert "Alpha Page" in body
+    assert "Beta Page" not in body
+
+
+def test_double_redirects_lists_only_chains(user):
+    """Only redirects whose target is itself a redirect are listed."""
+    target = make_page(title="Chain Target", author=user)
+    middle = make_page(title="Chain Middle", author=user)
+    first = make_page(title="Chain First", author=user)
+    _redirect(middle, target, user)
+    _redirect(first, middle, user)
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/double-redirects/").content.decode()
+
+    assert "Chain First" in body
+    assert body.count("Chain Middle") == 1
+
+
+def test_protected_pages_show_active_level(user):
+    """Active protection is listed with its level."""
+    from apps.core.services.protection import protect_page
+
+    page = make_page(title="Guarded Page", author=user)
+    protect_page(
+        page_id=page.pk,
+        author=user,
+        protection={"edit": "sysop"},
+        base_revid=_base(page),
+    )
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/protected-pages/").content.decode()
+
+    assert "Guarded Page" in body
+    assert "sysop" in body
+
+
+def test_short_pages_order_by_size(user):
+    """Short pages put the smaller main slot first."""
+    make_page(title="Tiny Page", author=user, main="a")
+    make_page(title="Large Page", author=user, main="x" * 500)
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/short-pages/").content.decode()
+
+    assert body.index("Tiny Page") < body.index("Large Page")
+
+
+def test_uncategorized_pages_excludes_categorized(user):
+    """Pages with an active category are not listed."""
+    make_page(title="Categorized Page", author=user, categories=["Some Category"])
+    make_page(title="Uncategorized Page", author=user)
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/uncategorized-pages/").content.decode()
+
+    assert "Uncategorized Page" in body
+    assert "Categorized Page" not in body
+
+
+def test_page_info_shows_protection_and_categories(user):
+    """Page info summarizes protection and category membership."""
+    from apps.core.services.protection import protect_page
+
+    page = make_page(title="Info Page", author=user, categories=["Info Category"])
+    protect_page(
+        page_id=page.pk,
+        author=user,
+        protection={"edit": "sysop"},
+        base_revid=_base(page),
+    )
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/page-info/", {"title": "Info Page"}).content.decode()
+
+    assert "Info Page" in body
+    assert "sysop" in body
+    assert "Info Category" in body
+
+
+def test_category_tree_nests_child_under_parent(user):
+    """A category page appears under the category it belongs to."""
+    make_page(title="Parent Category", author=user, namespace=14)
+    make_page(
+        title="Child Category",
+        author=user,
+        namespace=14,
+        categories=["Parent Category"],
+    )
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/category-tree/").content.decode()
+
+    assert "Parent Category" in body
+    assert "Child Category" in body
+    assert body.index("Parent Category") < body.index("Child Category")
