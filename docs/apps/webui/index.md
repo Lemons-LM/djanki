@@ -26,6 +26,10 @@ before rendering. Linked uploaded files render through an image map, including `
 | `/wiki/File:{name}` | `pages.page_view` (`_file_view`) | File description page with metadata and download link |
 | `/history/{title}` | `navigation.history_view` | Paginated revision history with permalinks |
 | `/edit/{title}` | `pages.edit_view` | Edit the main slot; creates a new Markdown page when the title is missing |
+| `/paragraphs/{title}` | `paragraphs.paragraphs_view` | Paragraph list, lock state and pending merge proposals |
+| `/paragraphs/{title}/lock` | `paragraphs.paragraph_lock_view` | Claim or release a paragraph lock |
+| `/paragraphs/{title}/edit` | `paragraphs.paragraph_edit_view` | Submit a paragraph modification or deletion |
+| `/paragraphs/{title}/proposals/{id}/…` | `paragraphs.proposal_*` | Decide, apply or withdraw a merge proposal |
 | `/r/{revid-or-slug}` | `navigation.revision_view` | Render one revision with metadata |
 | `/recent-changes/` | `navigation.recent_changes_view` | Newest visible revisions across the wiki |
 | `/search/` | `navigation.search_view` | Search form and paginated current-revision results |

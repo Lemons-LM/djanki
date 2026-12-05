@@ -2,8 +2,8 @@
 name = "djanki-parser"
 version = "0.1.0"
 edition = "2021"
-description = "Djanki wikitext parse-v1 service (zero dependencies)"
-license = "GPL-3.0-only"
+description = "Djanki parse, render and markdown fact service"
+license = "GPL-3.0-or-later"
 
 [lib]
 name = "djanki_parser"

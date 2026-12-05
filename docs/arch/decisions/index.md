@@ -22,3 +22,4 @@ This index lists the architecture decisions that shape Djanki's core model and A
 Each ADR follows the same structure: status, context, decision, consequences, rejected alternatives and follow-up work.
 
 - [0015: Markdown as the native content language](0015-markdown-native-content-language.md)
+- [0016: Link-graph projections and special pages](0016-link-graph-projections.md)

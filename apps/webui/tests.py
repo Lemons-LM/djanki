@@ -551,3 +551,103 @@ def test_page_titles_can_contain_action_like_suffixes(user):
     assert b"Parent page" not in viewed.content
     assert edited.status_code == 200
     assert b"Child page" in edited.content
+
+
+def test_paragraph_review_page_and_lock(user):
+    """The paragraph UI lists paragraphs and can claim/release a lock."""
+    from apps.core.models import ParagraphLock
+
+    page = create_page(
+        title="Paragraph Page",
+        main_content="First paragraph\n\nSecond paragraph",
+        author=user,
+    ).value
+    client = Client()
+    client.force_login(user)
+
+    response = client.get("/paragraphs/Paragraph_Page")
+    assert response.status_code == 200
+    assert b"First paragraph" in response.content
+
+    claimed = client.post(
+        "/paragraphs/Paragraph_Page/lock",
+        {"action": "claim", "paragraph_index": "0"},
+    )
+    assert claimed.status_code == 302
+    assert ParagraphLock.objects.filter(
+        page=page, paragraph_index=0, released_at__isnull=True
+    ).exists()
+
+    released = client.post(
+        "/paragraphs/Paragraph_Page/lock",
+        {"action": "release", "paragraph_index": "0"},
+    )
+    assert released.status_code == 302
+    assert not ParagraphLock.objects.filter(
+        page=page, paragraph_index=0, released_at__isnull=True
+    ).exists()
+
+
+def test_paragraph_proposal_decide_and_apply(user):
+    """The paragraph UI can adopt a proposal item and apply the proposal."""
+    from apps.core.services.paragraphs import ParagraphOp
+    from apps.core.services.proposals import submit_paragraph_edit
+
+    page = create_page(title="Proposal Page", main_content="Original", author=user).value
+    base_revid = page.current_revision_id
+    assert base_revid is not None
+    edit_page(page_id=page.pk, author=user, base_revid=base_revid, main="Current")
+    result = submit_paragraph_edit(
+        page_id=page.pk,
+        author=user,
+        base_revid=base_revid,
+        paragraphs=[ParagraphOp(index=0, text="Proposed")],
+    )
+    assert result.proposal is not None
+    proposal = result.proposal
+    item = proposal.items.first()
+    assert item is not None
+
+    client = Client()
+    client.force_login(user)
+    decided = client.post(
+        f"/paragraphs/Proposal_Page/proposals/{proposal.pk}/decide",
+        {"item_id": str(item.pk), "decision": "adopted"},
+    )
+    assert decided.status_code == 302
+    item.refresh_from_db()
+    assert item.decision == "adopted"
+
+    applied = client.post(f"/paragraphs/Proposal_Page/proposals/{proposal.pk}/apply")
+    assert applied.status_code == 302
+    proposal.refresh_from_db()
+    assert proposal.status == "applied"
+
+
+def test_special_index_and_listing_render(user):
+    """The special index and a registered listing render for readers."""
+    create_page(title="Visible Special", main_content="[[Gone]]", author=user)
+    client = Client()
+    client.force_login(user)
+
+    assert client.get("/special/").status_code == 200
+    response = client.get("/special/new-pages/")
+
+    assert response.status_code == 200
+    assert b"Visible Special" in response.content
+
+
+def test_special_listing_requires_read(plain_user):
+    """A caller without core.read is rejected."""
+    client = Client()
+    client.force_login(plain_user)
+
+    assert client.get("/special/new-pages/").status_code == 403
+
+
+def test_unknown_special_listing_is_404(user):
+    """An unregistered slug is not a listing."""
+    client = Client()
+    client.force_login(user)
+
+    assert client.get("/special/nope/").status_code == 404

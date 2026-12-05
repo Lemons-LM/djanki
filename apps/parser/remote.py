@@ -16,10 +16,13 @@ from apps.core.exceptions import ParserServiceError
 from apps.core.services.parser import (
     MARKDOWN_CONTRACT_NAME,
     MARKDOWN_CONTRACT_VERSION,
+    MARKDOWN_PARSE_CONTRACT_NAME,
+    MARKDOWN_PARSE_CONTRACT_VERSION,
     PARSER_CONTRACT_NAME,
     PARSER_CONTRACT_VERSION,
     RENDER_CONTRACT_NAME,
     RENDER_CONTRACT_VERSION,
+    ParsedMarkdown,
     ParsedWikitext,
 )
 
@@ -50,6 +53,26 @@ class RemoteWikitextParser:
             template_targets=_string_list(data.get("template_targets")),
             sections=_string_list(data.get("sections")),
             categories=_string_list(data.get("categories")),
+            images=_string_list(data.get("images")),
+            external_links=_string_list(data.get("external_links")),
+        )
+
+    def parse_markdown(self, markdown: str) -> ParsedMarkdown:
+        """Fetch Markdown fact v1 from the service.
+
+        Raises:
+            ParserServiceError: If the service is unreachable, returns a non-200
+                status, or reports a different contract version.
+        """
+        data = self._post(
+            "/internal/v1/parse-markdown",
+            {"markdown": markdown},
+            f"{MARKDOWN_PARSE_CONTRACT_NAME}/{MARKDOWN_PARSE_CONTRACT_VERSION}",
+        )
+        return ParsedMarkdown(
+            link_targets=_string_list(data.get("link_targets")),
+            template_targets=_string_list(data.get("template_targets")),
+            external_links=_string_list(data.get("external_links")),
             images=_string_list(data.get("images")),
         )
 

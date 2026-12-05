@@ -12,10 +12,10 @@ from dataclasses import dataclass
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from apps.core.constants import SlotRole
+from apps.core.constants import ContentModel, SlotRole
 from apps.core.exceptions import InvalidTitle
 from apps.core.namespaces import FILE
-from apps.core.services.parser import parse_wikitext
+from apps.core.services.parser import parse_markdown_facts, parse_wikitext
 from apps.core.services.revisions import get_revision_state
 from apps.core.titles import normalize_title
 from apps.file.models import FileUsageBinding
@@ -32,10 +32,13 @@ class FileUsageRebuildReport:
 
 def _desired_usage(revision) -> dict[str, str]:
     """Return a normalized ``key -> display_title`` map of files used by a revision."""
-    state = get_revision_state(revision)
-    main_text = state[SlotRole.MAIN].text
+    main = get_revision_state(revision)[SlotRole.MAIN]
+    if main.content_model == ContentModel.MARKDOWN:
+        images = parse_markdown_facts(main.text).images
+    else:
+        images = parse_wikitext(main.text).images
     desired: dict[str, str] = {}
-    for raw in parse_wikitext(main_text).images:
+    for raw in images:
         normalized = normalize_title(raw, FILE)
         if normalized.namespace != FILE:
             continue

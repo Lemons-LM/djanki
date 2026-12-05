@@ -57,12 +57,28 @@ See [API app](../apps/api/index.md) for request/response details.
 | GET/POST | `/wiki/{title}?action=edit\|history\|watch` (MediaWiki compatibility) |
 | GET/POST | `/edit/{title}` (creates when missing) |
 | POST | `/watch/{title}` |
+| GET | `/paragraphs/{title}` |
+| POST | `/paragraphs/{title}/lock` |
+| POST | `/paragraphs/{title}/edit` |
+| POST | `/paragraphs/{title}/proposals/{id}/decide` |
+| POST | `/paragraphs/{title}/proposals/{id}/apply` |
+| POST | `/paragraphs/{title}/proposals/{id}/withdraw` |
 | GET | `/r/{revid-or-slug}` |
 | GET | `/recent-changes/?page=...` |
 | GET | `/watchlist/` |
 | GET/POST | `/upload/` |
 | GET | `/wiki/Category:{name}` |
 | GET | `/search/?q=...` |
+| GET | `/special/` |
+| GET | `/special/<slug>/` |
+| GET | `/special/random/` |
+| GET | `/special/page-info/?title=...` |
+| GET | `/special/category-tree/` |
+| GET | `/special/statistics/` |
+| GET | `/special/version/` |
+| GET | `/special/namespaces/` |
+| GET | `/special/maintenance/` |
+| POST | `/special/maintenance/<slug>/` |
 | GET | `/api/schema/`, `/api/docs/` |
 
 `{revid-or-slug}` accepts a decimal global revid or `p{page_id}-r{page_rev_number}`.
@@ -74,4 +90,5 @@ revision history, revision permalinks and diffs, recent changes, browser search,
 page, category and file-description pages, watchlist and upload. Wikitext and Markdown
 render through the render-v1/markdown-v1 contracts, including linked-image `<img>`
 rendering and thumbnails, and the MediaWiki compatibility routes above mirror the same
-actions. Paragraph editing and merge-proposal review remain REST-only (ADR 0013).
+actions. Paragraph locks, paragraph edits and merge-proposal review are available at
+`/paragraphs/{title}` (ADR 0013), with the REST API remaining the programmatic surface.

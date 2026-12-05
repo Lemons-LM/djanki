@@ -6,22 +6,27 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from apps.core.constants import ProtectionLevel, SlotRole
+from apps.core.constants import ContentModel, ProtectionLevel, SlotRole
 from apps.core.exceptions import InvalidTitle, PageNotFound, RedirectLoop
 from apps.core.models.page import Page
 from apps.core.models.protection import PageProtection
 from apps.core.models.revision import Revision
 from apps.core.namespaces import TEMPLATE
-from apps.core.services.parser import parse_wikitext
+from apps.core.services.parser import parse_markdown_facts, parse_wikitext
 from apps.core.services.revisions import get_revision_state
 from apps.core.services.titles import resolve_title
 from apps.template.models import TemplateBinding
 
 
-def _resolved_templates(wikitext: str) -> dict[int, tuple[str, str]]:
-    """Resolve each distinct template target to its current page."""
+def _resolved_templates(revision: Revision) -> dict[int, tuple[str, str]]:
+    """Resolve each distinct template target in a revision to its current page."""
+    main = get_revision_state(revision)[SlotRole.MAIN]
+    if main.content_model == ContentModel.MARKDOWN:
+        targets = parse_markdown_facts(main.text).template_targets
+    else:
+        targets = parse_wikitext(main.text).template_targets
     desired: dict[int, tuple[str, str]] = {}
-    for raw_title in parse_wikitext(wikitext).template_targets:
+    for raw_title in targets:
         try:
             resolution = resolve_title(raw_title, TEMPLATE)
         except (InvalidTitle, PageNotFound, RedirectLoop):
@@ -40,8 +45,7 @@ def sync_template_bindings(
     properties: dict[str, object],
 ) -> None:
     """Reconcile a page's current template references inside its revision transaction."""
-    main_content = get_revision_state(revision)[SlotRole.MAIN]
-    desired = _resolved_templates(main_content.text)
+    desired = _resolved_templates(revision)
 
     current = TemplateBinding.objects.select_for_update().filter(source_page=page)
     stale_ids = current.exclude(template_page_id__in=desired).values_list("pk", flat=True)
@@ -57,6 +61,11 @@ def sync_template_bindings(
                 "updated_at": timezone.now(),
             },
         )
+
+
+def release_template_bindings(*, page: Page, revision: Revision) -> None:
+    """Remove a deleted page's template bindings; restore resynchronizes them."""
+    TemplateBinding.objects.filter(source_page=page).delete()
 
 
 def cascading_protection_levels(*, page: Page, action: str) -> tuple[str, ...]:
@@ -117,7 +126,6 @@ def rebuild_template_bindings(*, check_only: bool = False) -> int:
             revision = page.current_revision
             if revision is None:
                 continue
-            main = get_revision_state(revision)[SlotRole.MAIN]
             expected.update(
                 (
                     page.pk,
@@ -127,7 +135,7 @@ def rebuild_template_bindings(*, check_only: bool = False) -> int:
                     display_title,
                 )
                 for template_page_id, (normalized_title, display_title) in _resolved_templates(
-                    main.text
+                    revision
                 ).items()
             )
         actual = set(

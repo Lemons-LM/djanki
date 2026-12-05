@@ -18,9 +18,11 @@ return a conflict and remove the uncommitted storage object.
 
 `file.FileUsageBinding` is a rebuildable projection of `[[File:...]]` /
 `[[Image:...]]` links in each page's current main slot, with release history. The
-file app registers its synchronizer with `apps.core.projections`; page delete
-releases active uses and restore re-synchronizes them. Use
-`rebuild_file_usage [--check]` to reconcile or report drift.
+synchronizer dispatches on the content model: wikitext uses parse-v1 facts,
+Markdown uses markdown-parser facts. The file app registers its synchronizer with
+`apps.core.projections`; page delete releases active uses and restore
+re-synchronizes them. Use `rebuild_file_usage [--check]` to reconcile or report
+drift.
 
 `Meta.permissions` adds `upload_file` and `move_file`; Django provides the built-in
 `delete_file` and `view_file` permissions.

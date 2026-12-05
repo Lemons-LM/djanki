@@ -32,7 +32,7 @@ an implementation detail behind that contract.
 | --- | --- | --- | --- | --- | --- |
 | Core write service (`core`) | Pages, revisions, slots, content, titles, protection, permissions, blocks | `/internal/v1/...` + outbox events | Django/Python | Django/Python | Write throughput or a team boundary (unlikely) |
 | Public API (`api`) | MediaWiki-compatible REST surface | OpenAPI 3 at `/api/schema/` | DRF/Python | DRF/Python, optionally fronted by a Go gateway | Origin read QPS, auth or rate-limit needs |
-| Parser (`parser`) | Stateless content parsing and HTML conversion | `POST /internal/v1/parse` (parse-v1), render-v1, markdown-v1 | Rust service `services/parser` + Python fallback | Rust renderer (parse-v1 and render-v1 delivered) | Decided: first production implementation is Rust |
+| Parser (`parser`) | Stateless content parsing and HTML conversion | `POST /internal/v1/parse` (parse-v1), `parse-markdown` (markdown-parser v1), render-v1, markdown-v1 | Rust service `services/parser` + Python fallback | Rust implementation delivered for every contract | Decided: first production implementation is Rust |
 | Search indexer (`search`) | Search index state derived from changes | Event consumer for `revision.*` / `page.*` | Rust service `services/search`, fed by the outbox sink and full rebuilds | Persistence + tantivy | Index persistence and scale |
 | Search query (`search`) | Query results and snippets | `GET /internal/v1/search` | Rust service `services/search`; database projection fallback | Rust + tantivy, or OpenSearch | Search relevance and scale |
 | Read API / gateway | Stateless reads, auth, aggregation, rate limiting | Public OpenAPI | Not built | Go | Measurement-gated: origin read QPS or framework CPU |
@@ -47,10 +47,10 @@ new ADR that names the consistency boundary and the failure model.
 
 | Component | Versioned contract | Conformance tests |
 | --- | --- | --- |
-| Parser | [parse-v1](../contracts/parse-v1.md), [render-v1](../contracts/render-v1.md) and [markdown-v1](../contracts/markdown-v1.md), fixtures under `apps/parser/contracts/` | `apps/parser/tests.py` (Python reference, stub and broken implementations) and `services/parser` `cargo test` (Rust parse-v1) |
+| Parser | [parse-v1](../contracts/parse-v1.md), [markdown-parser v1](../contracts/parse-markdown-v1.md), [render-v1](../contracts/render-v1.md) and [markdown-v1](../contracts/markdown-v1.md), fixtures under `apps/parser/contracts/` | `apps/parser/tests.py` (Python reference, stub and broken implementations) and `services/parser` `cargo test` (Rust) |
 | Public API | OpenAPI 3 at `/api/schema/` | `apps/api/tests/` |
 | Core write service | Not yet written as `/internal/v1/` contract; covered by service tests | `apps/core/tests/` |
-| Internal endpoints | [parse-v1](../contracts/parse-v1.md) over `POST /internal/v1/parse`; [search-v1](../contracts/search-v1.md) over `GET /internal/v1/search`; shared-token gated | `apps/api/tests/test_internal_api.py` |
+| Internal endpoints | [parse-v1](../contracts/parse-v1.md) over `POST /internal/v1/parse`; [markdown-parser v1](../contracts/parse-markdown-v1.md) over `POST /internal/v1/parse-markdown`; [search-v1](../contracts/search-v1.md) over `GET /internal/v1/search`; shared-token gated | `apps/api/tests/test_internal_api.py` |
 | Search | [search-v1](../contracts/search-v1.md), fixture `apps/search/contracts/search-v1.json` | `apps/search/tests.py` (database, stub and broken backends) and `services/search` `cargo test` (Rust) |
 | Events / outbox | [events-v1](../contracts/events-v1.md); `revision.created/deleted/restored` and `page.deleted/restored` written transactionally | `apps/core/tests/test_outbox.py` — recording, rollback, relay retry and idempotent re-run |
 
@@ -58,8 +58,9 @@ Parser (facts and rendering), search and events have checked-in contracts and
 tests that a different implementation can pass, and CI runs those suites as an
 explicit contract-conformance step. The Rust parser passes both fixtures and Django
 calls it through `DJANKI_PARSER_SERVICE_URL`. The Rust search service passes
-search-v1, is fed by the outbox sink, and supports full rebuilds; its index is in
-memory, so durable storage and relevance tuning remain. The core write service still
+search-v1, is fed by the outbox sink, and supports full rebuilds; its index persists
+through an append-only log, while relevance tuning and larger-scale storage remain
+future work. The core write service still
 lacks a written `/internal/v1/` request contract.
 
 ## Contracts

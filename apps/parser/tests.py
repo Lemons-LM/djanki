@@ -8,7 +8,10 @@ import pytest
 
 from apps.core.exceptions import ParserServiceError
 from apps.core.services.parser import (
+    ParsedMarkdown,
     ParsedWikitext,
+    parse_cache,
+    parse_markdown_facts,
     parser_is_configured,
     parse_wikitext,
     register_wikitext_parser,
@@ -16,11 +19,14 @@ from apps.core.services.parser import (
 )
 from apps.parser.conformance import (
     CONTRACT_VERSION,
+    assert_markdown_conformance,
     assert_parser_conformance,
     assert_renderer_conformance,
+    check_markdown_conformance,
     check_parser_conformance,
     check_renderer_conformance,
     load_conformance_cases,
+    load_markdown_fact_cases,
     load_render_cases,
 )
 from apps.parser.apps import create_parser
@@ -57,6 +63,44 @@ def test_normal_page_has_no_redirect():
     parsed = parser.parse("Hello [[World]]")
     assert parsed.redirect_target is None
     assert parsed.link_targets == ["World"]
+
+
+def test_wikitext_external_links_are_absolute_http_only():
+    """Only bracket-delimited http(s) URLs are external links."""
+    parsed = parse_wikitext("See [https://example.com Example] and [ftp://x y]")
+    assert parsed.external_links == ["https://example.com"]
+
+
+def test_external_link_scan_tolerates_malformed_urls():
+    """A malformed URL is ignored instead of raising."""
+    parsed = parse_wikitext("[https://[ broken] text")
+    assert parsed.external_links == []
+
+
+def test_parse_cache_reuses_results_within_one_scope():
+    """Projection syncs share one parse per document without leaking across scopes."""
+    with parse_cache():
+        first = parse_wikitext("[[Cached Target]]")
+        second = parse_wikitext("[[Cached Target]]")
+    assert first is second
+    assert parse_wikitext("[[Cached Target]]") is not parse_wikitext("[[Cached Target]]")
+
+
+def test_markdown_facts_extract_wikilinks_transclusions_and_external_links():
+    """Markdown facts cover native links, templates and absolute URLs."""
+    facts = parse_markdown_facts("See [[Foo|label]], {{Bar}} and [site](https://example.com).")
+    assert facts.link_targets == ["Foo"]
+    assert facts.template_targets == ["Bar"]
+    assert facts.external_links == ["https://example.com"]
+
+
+def test_markdown_facts_skip_images_relative_links_fragments_and_mailto():
+    """Images, relative links, fragments and mailto are not external links."""
+    facts = parse_markdown_facts(
+        "![alt](https://img.example/x.png) [rel](/wiki/Foo) [frag](#here) "
+        "[mail](mailto:a@b) <https://auto.example>"
+    )
+    assert facts.external_links == ["https://auto.example"]
 
 
 def test_template_target_extraction():
@@ -113,6 +157,10 @@ class ContractFixtureParser:
     def parse(self, wikitext: str) -> ParsedWikitext:
         """Return the fixture response, or an empty result for unknown input."""
         return self._responses.get(wikitext, ParsedWikitext())
+
+    def parse_markdown(self, markdown: str) -> ParsedMarkdown:
+        """Return no facts; this stub only proves the wikitext parse contract."""
+        return ParsedMarkdown()
 
     def render_html(
         self,
@@ -191,6 +239,35 @@ def test_conformance_suite_reports_exceptions_without_aborting():
     failures = check_parser_conformance(ExplodingParser())
     assert len(failures) == len(load_conformance_cases())
     assert all("RuntimeError: boom" in failure for failure in failures)
+
+
+class BrokenMarkdownParser:
+    """A Markdown fact implementation that returns nothing."""
+
+    def parse_markdown(self, markdown: str) -> ParsedMarkdown:
+        """Return an empty result regardless of the input."""
+        return ParsedMarkdown()
+
+
+def test_markdown_cases_are_versioned_and_named_uniquely():
+    """The checked-in Markdown fact fixture declares a version and unique cases."""
+    cases = load_markdown_fact_cases()
+    assert len(cases) >= 5
+    names = [case.name for case in cases]
+    assert len(names) == len(set(names))
+
+
+def test_markdown_engine_passes_the_v1_conformance_suite():
+    """The in-process engine is the reference Markdown fact implementation."""
+    assert check_markdown_conformance(RegexWikitextParser()) == []
+    assert_markdown_conformance(RegexWikitextParser())
+
+
+def test_markdown_conformance_suite_rejects_a_nonconforming_parser():
+    """The Markdown suite is not vacuous: an empty implementation fails."""
+    assert check_markdown_conformance(BrokenMarkdownParser())
+    with pytest.raises(AssertionError, match="markdown conformance failures"):
+        assert_markdown_conformance(BrokenMarkdownParser())
 
 
 class FixtureRenderer:
@@ -287,7 +364,17 @@ def parser_service():
                 self.send_header("Content-Length", "0")
                 self.end_headers()
                 return
-            if self.path.endswith("/render-markdown"):
+            if self.path.endswith("/parse-markdown"):
+                payload = json.dumps(
+                    {
+                        "link_targets": ["Foo"],
+                        "template_targets": ["Bar"],
+                        "external_links": ["https://e.com"],
+                        "images": [],
+                    }
+                ).encode()
+                contract = "markdown-parser/1"
+            elif self.path.endswith("/render-markdown"):
                 payload = json.dumps({"html": "<h1>Title</h1>\n"}).encode()
                 contract = "markdown-renderer/1"
             elif self.path.endswith("/render"):
@@ -302,6 +389,7 @@ def parser_service():
                         "sections": [],
                         "categories": [],
                         "images": [],
+                        "external_links": [],
                     }
                 ).encode()
                 contract = "wikitext-parser/1"
@@ -346,6 +434,11 @@ def test_remote_parser_uses_the_service_and_token(parser_service):
     assert state["body"]["images"] == {"Photo.jpg": "/api/v1/files/1/"}
     assert parser.render_markdown("# Title") == "<h1>Title</h1>\n"
     assert state["path"] == "/internal/v1/render-markdown"
+    facts = parser.parse_markdown("[[Foo]] {{Bar}} [x](https://e.com)")
+    assert facts.link_targets == ["Foo"]
+    assert facts.template_targets == ["Bar"]
+    assert facts.external_links == ["https://e.com"]
+    assert state["path"] == "/internal/v1/parse-markdown"
 
 
 def test_remote_parser_reports_http_failures(parser_service):
@@ -389,26 +482,45 @@ class MarkdownFixtureRenderer:
 
 def test_markdown_reference_passes_the_v1_contract():
     """The Markdown renderer is the reference implementation of markdown-v1."""
-    from apps.parser.conformance import assert_markdown_conformance, check_markdown_conformance
+    from apps.parser.conformance import (
+        assert_markdown_render_conformance,
+        check_markdown_render_conformance,
+    )
     from apps.parser.markdown import render_markdown
 
-    assert check_markdown_conformance(render_markdown) == []
-    assert_markdown_conformance(render_markdown)
+    assert check_markdown_render_conformance(render_markdown) == []
+    assert_markdown_render_conformance(render_markdown)
 
 
 def test_markdown_contract_is_engine_neutral():
     """A fixture replay passes the same contract."""
-    from apps.parser.conformance import check_markdown_conformance
+    from apps.parser.conformance import check_markdown_render_conformance
 
-    assert check_markdown_conformance(MarkdownFixtureRenderer()) == []
+    assert check_markdown_render_conformance(MarkdownFixtureRenderer()) == []
 
 
 def test_markdown_suite_rejects_a_nonconforming_renderer():
     """The Markdown suite is not vacuous."""
-    from apps.parser.conformance import assert_markdown_conformance
+    from apps.parser.conformance import assert_markdown_render_conformance
 
     with pytest.raises(AssertionError, match="markdown conformance failures"):
-        assert_markdown_conformance(lambda text: "")
+        assert_markdown_render_conformance(lambda text: "")
+
+
+def test_markdown_code_spans_keep_wiki_links_literal():
+    """Inline code is not transformed into wiki links or emphasis."""
+    from apps.parser.markdown import render_markdown
+
+    assert render_markdown("`[[Foo]]`") == "<p><code>[[Foo]]</code></p>\n"
+    assert render_markdown("`**中文**`") == "<p><code>**中文**</code></p>\n"
+
+
+def test_markdown_fences_keep_wiki_links_and_cjk_emphasis_literal():
+    """Fenced code blocks are not preprocessed."""
+    from apps.parser.markdown import render_markdown
+
+    text = "```\n[[Foo]]\n**中文**\n```"
+    assert render_markdown(text) == "<pre><code>[[Foo]]\n**中文**\n</code></pre>\n"
 
 
 def test_markdown_emphasis_next_to_cjk_and_punctuation():

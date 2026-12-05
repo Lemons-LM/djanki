@@ -13,7 +13,7 @@ from typing import Any
 
 from django.core.management.base import BaseCommand, CommandParser
 
-from apps.core.models.content import Content
+from apps.core.services.gc import gc_unreferenced_content
 
 
 class Command(BaseCommand):
@@ -22,7 +22,7 @@ class Command(BaseCommand):
     help = "Delete Content rows that are not referenced by any revision slot."
 
     def add_arguments(self, parser: CommandParser) -> None:
-        """Add the dry-run flag."""
+        """Add the dry-run and batch-size flags."""
         parser.add_argument(
             "--check",
             action="store_true",
@@ -36,32 +36,20 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args: Any, **options: Any) -> None:
-        """Scan, report and optionally delete orphaned content rows."""
-        check_only: bool = options["check"]
-        batch_size: int = options["batch_size"]
-
-        orphans = Content.objects.filter(slots__isnull=True)
-        total = orphans.count()
-        reclaimed_bytes = sum(orphans.values_list("size", flat=True))
-
-        if check_only:
+        """Run the GC service and print its report."""
+        report = gc_unreferenced_content(
+            check_only=options["check"],
+            batch_size=options["batch_size"],
+        )
+        if options["check"]:
             self.stdout.write(
-                f"{total} orphaned content row(s) would be reclaimed " f"({reclaimed_bytes} bytes)"
+                f"{report.orphaned} orphaned content row(s) would be reclaimed "
+                f"({report.bytes_reclaimed} bytes)"
             )
             return
-
-        deleted = 0
-        while True:
-            pks = list(orphans.values_list("pk", flat=True)[:batch_size])
-            if not pks:
-                break
-            deleted_count, _ = Content.objects.filter(pk__in=pks).delete()
-            deleted += deleted_count
-            self.stdout.write(f"Deleted {deleted} row(s) so far")
-
         self.stdout.write(
             self.style.SUCCESS(
-                f"Content GC complete: {deleted} row(s) deleted, "
-                f"{reclaimed_bytes} bytes reclaimed"
+                f"Content GC complete: {report.deleted} row(s) deleted, "
+                f"{report.bytes_reclaimed} bytes reclaimed"
             )
         )

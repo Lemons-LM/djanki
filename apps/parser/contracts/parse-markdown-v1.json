@@ -1,0 +1,88 @@
+{
+  "contract": "markdown-parser",
+  "version": 1,
+  "description": "Engine-neutral conformance cases for Djanki Markdown facts.",
+  "cases": [
+    {
+      "name": "empty-document",
+      "markdown": "",
+      "expected": {
+        "link_targets": [],
+        "template_targets": [],
+        "external_links": [],
+        "images": []
+      }
+    },
+    {
+      "name": "wikilink-transclusion-inline-link",
+      "markdown": "[[Foo|label]], {{Bar}}, [site](https://example.com)",
+      "expected": {
+        "link_targets": [
+          "Foo"
+        ],
+        "template_targets": [
+          "Bar"
+        ],
+        "external_links": [
+          "https://example.com"
+        ],
+        "images": []
+      }
+    },
+    {
+      "name": "autolink",
+      "markdown": "<https://auto.example>",
+      "expected": {
+        "link_targets": [],
+        "template_targets": [],
+        "external_links": [
+          "https://auto.example"
+        ],
+        "images": []
+      }
+    },
+    {
+      "name": "excluded-links",
+      "markdown": "![alt](https://img.example/x.png) [rel](/wiki/Foo) [frag](#here) [mail](mailto:a@b)",
+      "expected": {
+        "link_targets": [],
+        "template_targets": [],
+        "external_links": [],
+        "images": []
+      }
+    },
+    {
+      "name": "cjk-and-duplicates",
+      "markdown": "中文 [[页面]] {{模板}} [[页面]] [x](https://e.com) [y](https://e.com)",
+      "expected": {
+        "link_targets": [
+          "页面"
+        ],
+        "template_targets": [
+          "模板"
+        ],
+        "external_links": [
+          "https://e.com"
+        ],
+        "images": []
+      }
+    },
+    {
+      "name": "file-link",
+      "markdown": "[[Foo]] [[File:Photo.png]] {{Bar}}",
+      "expected": {
+        "link_targets": [
+          "Foo",
+          "File:Photo.png"
+        ],
+        "template_targets": [
+          "Bar"
+        ],
+        "external_links": [],
+        "images": [
+          "Photo.png"
+        ]
+      }
+    }
+  ]
+}

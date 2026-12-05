@@ -1,0 +1,12 @@
+{% extends "webui/special/base.html" %}
+{% block title %}Category tree{% endblock %}
+{% block content %}
+  <h1>Category tree</h1>
+  <ul>
+    {% for node in nodes %}
+      {% include "webui/special/_category_node.html" with node=node %}
+    {% empty %}
+      <li>No categories.</li>
+    {% endfor %}
+  </ul>
+{% endblock %}

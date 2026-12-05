@@ -23,6 +23,8 @@ the boundary in `apps.core.services.parser` (`WikitextParser` protocol,
 - Heading extraction into `sections` (text only), category links into
   `categories` and file links into `images` (prefix and caption removed) using the
   configured category and file namespaces.
+- Absolute `[https://… label]` URLs into `external_links` (deduplicated, http(s)
+  only).
 
 Not implemented yet (tracked in `docs/todo.md`): full template grammar and the
 complete MediaWiki link/heading grammar. These extend `ParsedWikitext` without
@@ -37,6 +39,13 @@ not require spaces). The contract is [markdown-v1](../../contracts/markdown-v1.m
 `apps.parser.conformance` runs its fixture; the Rust service serves `POST /internal/v1/render-markdown` with the same contract. `core.render_markdown_text()` is the
 boundary used by the web UI and MediaWiki `action=parse`.
 
+`RegexWikitextParser.parse_markdown` and the Rust `markdown::parse_markdown` extract
+`[[...]]`, `{{...}}`, absolute http(s) inline/autolink URLs and `[[File:...]]` image
+targets for the link, file-usage and template projections. This fact contract is
+[markdown-parser v1](../../contracts/parse-markdown-v1.md), served as
+`POST /internal/v1/parse-markdown`; `core.parse_markdown_facts()` is the Django
+boundary.
+
 ## Wikitext compatibility
 
 
@@ -44,9 +53,10 @@ boundary used by the web UI and MediaWiki `action=parse`.
 [ADR 0014](../../arch/decisions/0014-replaceable-components-and-language-neutrality.md)
 makes the parser a replaceable component. Two implementations satisfy parse-v1:
 
-- **Rust service** — `services/parser` (zero dependencies, `cargo test` runs the
-  checked-in parse-v1 fixture). It serves `POST /internal/v1/parse` on
-  `DJANKI_PARSER_BIND` (default `127.0.0.1:8787`) and gates requests with
+- **Rust service** — `services/parser` (`cargo test` runs the
+  checked-in parse-v1 and Markdown fact fixtures). It serves
+  `POST /internal/v1/parse`, `/internal/v1/parse-markdown` and the render routes on
+  `DJANKI_PARSER_BIND` (default `127.0.0.1:8787`), gated by
   `DJANKI_INTERNAL_TOKEN`.
 - **Python engine** — `engine.RegexWikitextParser`, kept as the development, test
   and offline fallback.
@@ -88,13 +98,16 @@ checked-in contract.
 
 ## Contract and conformance
 
-The versioned, engine-neutral fact contract is [parse-v1](../../contracts/parse-v1.md).
-Its canonical cases are `apps/parser/contracts/parse-v1.json`; the Python adapter
-`apps.parser.conformance` runs them. `check_parser_conformance()` returns failure
-lines (an empty list means pass) and `assert_parser_conformance()` raises on any
-failure. The tests run the suite against the regex engine, a stub replacement and
-two deliberately broken implementations, so the suite cannot pass vacuously. A new
-engine is replaceable only when this suite still passes (ADR 0014).
+The versioned, engine-neutral fact contracts are
+[parse-v1](../../contracts/parse-v1.md) for wikitext and
+[markdown-parser v1](../../contracts/parse-markdown-v1.md) for Markdown. Their
+canonical cases are `apps/parser/contracts/parse-v1.json` and
+`parse-markdown-v1.json`; `apps.parser.conformance` runs both.
+`check_parser_conformance()` / `check_markdown_conformance()` return failure lines
+(an empty list means pass) and the `assert_*` helpers raise. The tests run the
+suites against the regex engine, stub replacements and deliberately broken
+implementations, so they cannot pass vacuously. A new engine is replaceable only
+when both suites still pass (ADR 0014).
 
 ## Usage
 
@@ -112,5 +125,5 @@ domain error (HTTP 500).
 
 ```bash
 uv run pytest apps/parser/tests.py -q                     # boundary + remote client
-cargo test --manifest-path services/parser/Cargo.toml     # Rust parse-v1 contract
+cargo test --manifest-path services/parser/Cargo.toml     # Python/Rust fact + render contracts
 ```

@@ -51,6 +51,16 @@
       "name": "paragraphs",
       "markdown": "One\n\nTwo",
       "html": "<p>One</p>\n<p>Two</p>\n"
+    },
+    {
+      "name": "code-span-wikilink",
+      "markdown": "`[[Foo]]`",
+      "html": "<p><code>[[Foo]]</code></p>\n"
+    },
+    {
+      "name": "fence-wikilink-cjk",
+      "markdown": "```\n[[Foo]]\n**中文**\n```",
+      "html": "<pre><code>[[Foo]]\n**中文**\n</code></pre>\n"
     }
   ]
 }

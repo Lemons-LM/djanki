@@ -17,12 +17,40 @@ pages. The initial operation history endpoint is `GET /api/v1/operations/`.
 - All views require the permission service's checks; anonymous access follows
   `SiteConfig.anonymous_read`.
 
-## Follow-up
+## Listing framework
 
-- Management listings: recent pages, broken redirects, orphaned pages, block list.
-- Maintenance entry points that call existing commands (`rebuild_title_bindings`,
-  `rebuild_category_bindings`, `gc_content`) behind permissions.
-- Block-list UI for user/IP/range blocks (ADR 0012).
+`services/listings.py` defines `Column`, `Param` and `Listing` plus the `LISTINGS`
+registry, `get_listing`, `listing_sections` and `resolve_params`. Each listing
+supplies a `source(request, params)` returning a `QuerySet` or a sequence and a
+`row(obj)` returning pre-formatted cells. `services/cells.py` builds `{"text",
+"url"}` cells for pages, titles, revisions and plain values. `services/visibility.py`
+applies the same deleted/suppressed filters as `visible_pages` (callers still filter
+`is_deleted`). The delete/restore log rows require `can_view_deleted`. Migration 0009
+backfills the link projections for existing wikis; `manage.py rebuild_link_bindings`
+remains the repair command. The generic web view
+paginates at 50, requires `core.read`, and honours a listing's `required_action`
+(the block list needs `user.block_user`).
+
+The catalogue covers new pages, broken/double redirects, lonely pages, redirects,
+all pages, protected pages/titles, short/long pages, most revisions/categories,
+uncategorized pages, categories, files (all/new/unused/duplicates/media/MIME),
+most linked files, unused/most transcluded templates, unused categories, active
+user/IP/range blocks (ADR 0012), active users, user contributions, users, groups and
+the operation log. Link reports cover wanted pages/templates/categories/files,
+what-links-here, most-linked pages, related changes, external-link search and lonely
+talk pages. `/special/page-info/`, `/special/category-tree/`,
+`/special/statistics/`, `/special/version/` and `/special/namespaces/` are bespoke
+views built from the same projections; `/special/random/` redirects to a random
+visible page.
+
+## Maintenance actions
+
+`GET /special/maintenance/` lists the six actions: rebuild title bindings, category
+bindings, link bindings, file usage and template bindings, plus content garbage
+collection. Each action is a CSRF-protected `POST /special/maintenance/<slug>/`
+requiring `core.import_data`; `mode=check` is read-only, `mode=run` writes and
+records one `maintenance.*` operation-log row. GC additionally requires
+`confirm=yes` for a run.
 
 ## Non-goals
 

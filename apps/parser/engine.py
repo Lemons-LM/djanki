@@ -9,9 +9,12 @@ defined by ``apps.core.services.parser`` and covers the facts core needs today
 from __future__ import annotations
 
 import re
+from urllib.parse import urlsplit
+
+from markdown_it import MarkdownIt
 
 from apps.core.namespaces import namespace_name
-from apps.core.services.parser import ParsedWikitext
+from apps.core.services.parser import ParsedMarkdown, ParsedWikitext
 from apps.parser.markdown import render_markdown
 from apps.parser.render import parse_heading, render_wikitext_html
 
@@ -21,6 +24,8 @@ _REDIRECT_RE = re.compile(
     r"^\s*#(?:REDIRECT|重定向)\s*:?\s*\[\[(?P<target>[^\]\[]+)\]\]", re.IGNORECASE
 )
 _LINK_RE = re.compile(r"\[\[(?P<target>[^\]\[\|]+)(?:\|[^\]\[]*)?\]\]")
+_MARKDOWN_WIKILINK_RE = re.compile(r"\[\[(?P<target>[^\[\]|]+)(?:\|[^\[\]]*)?\]\]")
+_MARKDOWN_IT = MarkdownIt("commonmark", {"html": False, "linkify": False})
 
 
 class RegexWikitextParser:
@@ -50,6 +55,22 @@ class RegexWikitextParser:
             sections=_section_headings(wikitext or ""),
             categories=_category_targets(wikitext or ""),
             images=_image_targets(wikitext or ""),
+            external_links=_external_links(wikitext or ""),
+        )
+
+    def parse_markdown(self, markdown: str) -> ParsedMarkdown:
+        """Extract wiki links, transclusions and absolute external links."""
+        text = markdown or ""
+        link_targets = [
+            match.group("target").strip()
+            for match in _MARKDOWN_WIKILINK_RE.finditer(text)
+            if match.group("target").strip()
+        ]
+        return ParsedMarkdown(
+            link_targets=_dedupe(link_targets),
+            template_targets=_dedupe(_template_targets(text)),
+            external_links=_dedupe(_markdown_external_links(text)),
+            images=_dedupe(_image_targets(text)),
         )
 
     def render_html(
@@ -174,3 +195,62 @@ def _find_template_end(wikitext: str, start: int) -> int | None:
         if not stack:
             return index
     return None
+
+
+def _external_links(wikitext: str) -> list[str]:
+    """Return absolute http(s) URLs from ``[url label]`` syntax in document order."""
+    links: list[str] = []
+    index = 0
+    while True:
+        start = wikitext.find("[", index)
+        if start < 0:
+            break
+        if wikitext.startswith("[[", start):
+            index = start + 2
+            continue
+        if not wikitext.startswith(("http://", "https://"), start + 1):
+            index = start + 1
+            continue
+        end = wikitext.find("]", start + 1)
+        if end < 0:
+            break
+        url = wikitext[start + 1 : end].split(None, 1)[0]
+        if _is_absolute_http(url):
+            links.append(url)
+        index = end + 1
+    return _dedupe(links)
+
+
+def _markdown_external_links(markdown: str) -> list[str]:
+    """Return absolute http(s) URLs from inline links and autolinks."""
+    links: list[str] = []
+    for token in _MARKDOWN_IT.parse(markdown):
+        if token.type != "inline" or not token.children:
+            continue
+        for child in token.children:
+            if child.type != "link_open":
+                continue
+            href = dict(child.attrs or {}).get("href")
+            if isinstance(href, str) and _is_absolute_http(href):
+                links.append(href)
+    return links
+
+
+def _is_absolute_http(url: str) -> bool:
+    """Return whether ``url`` is a well-formed absolute http(s) URL."""
+    try:
+        parsed = urlsplit(url)
+    except ValueError:
+        return False
+    return parsed.scheme in {"http", "https"} and bool(parsed.netloc)
+
+
+def _dedupe(values: list[str]) -> list[str]:
+    """Return values in document order with duplicates removed."""
+    seen: set[str] = set()
+    result: list[str] = []
+    for value in values:
+        if value not in seen:
+            seen.add(value)
+            result.append(value)
+    return result

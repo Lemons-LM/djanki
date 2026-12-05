@@ -1,6 +1,7 @@
 """Core domain models."""
 
 from .content import Content
+from .link_binding import ExternalLinkBinding, LinkBinding
 from .merge_proposal import MergeProposal, MergeProposalItem
 from .outbox import OutboxEvent
 from .page import Page
@@ -13,6 +14,8 @@ from .title_binding import TitleBinding
 
 __all__ = [
     "Content",
+    "ExternalLinkBinding",
+    "LinkBinding",
     "MergeProposal",
     "MergeProposalItem",
     "OutboxEvent",

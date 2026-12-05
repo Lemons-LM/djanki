@@ -21,6 +21,8 @@ remains for MediaWiki compatibility; `edit_page` preserves the current model and
 | `PageProtection` | Current structured protection per page/action with expiry |
 | `ProtectionLog` | Append-only protection level change history |
 | `TitleBinding` | Rebuildable title projection with release history |
+| `LinkBinding` | Rebuildable `[[...]]`/`{{...}}` reference projection, resolved against active titles |
+| `ExternalLinkBinding` | Rebuildable absolute-URL projection with release history |
 | `SiteConfig` | Singleton for site name, anonymous read, site-level permissions |
 | `ParagraphLock` | Exclusive paragraph editing lock anchored to paragraph content |
 | `MergeProposal` | Auto-generated paragraph merge result pending editorial review |
@@ -40,14 +42,16 @@ properties JSON.
 | `services/pages.py` | `create_page`, `edit_page`, `delete_page`, `restore_page`, `suppress_revision` |
 | `services/protection.py` | `protect_page` (re-exported from `services.pages` for compatibility) |
 | `services/titles.py` | `sync_title_bindings`, `resolve_title`, `rebuild_title_bindings` |
+| `services/links.py` | `sync_link_bindings`, `rebuild_link_bindings` |
+| `services/gc.py` | `gc_unreferenced_content` |
 | `services/moves.py` | `move_page` (rename, redirect, swap) |
 | `services/paragraphs.py` | `split_paragraph_segments`, `join_segments`, `apply_paragraph_ops`, `three_way_merge`, `hunks_from_ops` |
 | `services/locks.py` | `claim_paragraph_lock`, `release_paragraph_lock`, `active_paragraph_locks`, `locked_paragraph_conflicts` |
 | `services/proposals.py` | `submit_paragraph_edit`, `decide_merge_proposal`, `apply_merge_proposal`, `withdraw_merge_proposal` |
-| `services/parser.py` | `parse_wikitext`, `render_wikitext`, `WikitextParser` protocol — the parser boundary |
+| `services/parser.py` | `parse_wikitext`, `parse_markdown_facts`, `parse_cache`, `render_wikitext`, `WikitextParser` protocol — the parser boundary |
 | `services/events.py` | `record_event`, payload builders — transactional outbox recording |
 | `services/outbox.py` | `relay_outbox`, `resolve_sink`, `log_sink` — outbox delivery |
-| `projections.py` | `register_projection_sync`, `sync_projections` — projection registry |
+| `projections.py` | `register_projection_sync`, `register_projection_release`, `sync_projections`, `release_projections` — projection registry |
 | `hooks.py` | `register_hook`, `dispatch_hook`, `emit_operation` — synchronous event hooks |
 
 Every public service is atomic and permission-checked. `base_revid` is mandatory for
@@ -61,7 +65,7 @@ slots are carried forward automatically; writes can create or replace them throu
 the REST `additional_slots` map.
 
 `create_revision()` calls the projection registry (`projections.py`) so titles and all
-registered projections (categories today, search later) are derived from the same
+registered projections (categories, file usage, templates, links and search) are derived from the same
 properties object in one transaction. See
 [ADR 0011](../arch/decisions/0011-projection-registry-and-parser-boundary.md).
 Deleting a page releases both title and category bindings; restoring re-synchronizes
@@ -93,7 +97,8 @@ data (`permissions.LEVEL_REQUIREMENTS`), not an inline branch.
 - The primary title drives the canonical URL and heading.
 - An alias resolves to the page; the web layer should 301 to the primary title.
 - A redirect page is a regular `Page` with `redirect_target`; its title is bound
-  normally.
+  normally. `create_page` and `edit_page` synchronize the pointer with
+  `properties.redirect` inside the write transaction, so removed redirects clear it.
 - Removing or changing a title releases the binding; it is never deleted. Query
   `TitleBinding` for the complete history.
 - Title normalization is Python-side: NFC, underscores/spaces, whitespace collapse,
@@ -154,6 +159,8 @@ New domain errors: `paragraph_locked` (409), `merge_proposal_not_found` (404),
 
 - `rebuild_title_bindings [--check]` — rebuild the title projection from current
   revisions.
+- `rebuild_link_bindings [--check]` — rebuild `LinkBinding` and
+  `ExternalLinkBinding` rows from every current revision and report drift.
 - `gc_content [--check] [--batch-size N]` — delete `Content` rows that no revision
   slot references and report reclaimed bytes. Referenced rows are never touched
   (`RevisionSlot.content` is `on_delete=PROTECT`).

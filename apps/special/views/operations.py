@@ -10,7 +10,7 @@ from django.utils.translation import gettext_lazy as _
 from apps.core.exceptions import PermissionDenied
 from apps.core.permissions import can
 from apps.special.models import OperationLog
-from apps.special.services.operations import operation_history
+from apps.special.services.operations import visible_operation_history
 
 
 class OperationFilterSerializer(serializers.Serializer):
@@ -68,7 +68,8 @@ class OperationHistoryView(APIView):
         filters = OperationFilterSerializer(data=request.query_params)
         filters.is_valid(raise_exception=True)
         data = filters.validated_data
-        queryset = operation_history(
+        queryset = visible_operation_history(
+            request.user,
             target_type=data.get("target_type"),
             target_id=data.get("target_id"),
             event=data.get("event"),

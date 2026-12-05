@@ -56,6 +56,10 @@ paragraph-level editing channel:
 
 ## Consequences
 
+- The browser UI at `/paragraphs/{title}` exposes lock claim/release, paragraph
+  edit/delete and proposal decide/apply/withdraw; the REST API remains the
+  programmatic surface.
+
 - Stale paragraph edits no longer hard-fail with 409; they become reviewable work.
   The classic `edit_page` flow and its `edit_conflict` behavior are unchanged.
 - Locks are advisory for the wiki as a whole (full-page edits bypass them) but
@@ -87,7 +91,6 @@ paragraph-level editing channel:
 
 ## Follow-up work
 
-- Web UI surfaces for the paragraph editor, lock badges and the proposal review view.
 - A supersede policy that auto-expires pending proposals when later revisions
   rewrite their paragraphs (today proposals stay pending until decided; reviewers
   see the current text drift in the item payloads).

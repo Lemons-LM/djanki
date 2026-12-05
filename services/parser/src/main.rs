@@ -12,16 +12,48 @@ use std::collections::BTreeMap;
 use std::env;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 use std::time::Duration;
 
 use djanki_parser::json;
-use djanki_parser::markdown::render_markdown;
+use djanki_parser::markdown::{parse_markdown, render_markdown, ParsedMarkdown};
 use djanki_parser::parser::{parse, ParsedWikitext};
 use djanki_parser::render::render_html;
 
 const MAX_BODY_BYTES: usize = 1_000_000;
 const MAX_HEADER_BYTES: usize = 64 * 1024;
+const MAX_CONNECTIONS: usize = 256;
+
+static ACTIVE_CONNECTIONS: AtomicUsize = AtomicUsize::new(0);
+
+struct ConnectionGuard;
+
+impl ConnectionGuard {
+    fn acquire() -> Option<Self> {
+        if ACTIVE_CONNECTIONS.fetch_add(1, Ordering::SeqCst) >= MAX_CONNECTIONS {
+            ACTIVE_CONNECTIONS.fetch_sub(1, Ordering::SeqCst);
+            return None;
+        }
+        Some(Self)
+    }
+}
+
+impl Drop for ConnectionGuard {
+    fn drop(&mut self) {
+        ACTIVE_CONNECTIONS.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+fn reject_overloaded(mut stream: TcpStream) {
+    let _ = respond(
+        &mut stream,
+        "503 Service Unavailable",
+        "text/plain",
+        "server busy\n",
+        None,
+    );
+}
 
 #[derive(Clone)]
 struct Config {
@@ -53,8 +85,13 @@ fn main() {
     for stream in listener.incoming() {
         match stream {
             Ok(stream) => {
+                let Some(guard) = ConnectionGuard::acquire() else {
+                    reject_overloaded(stream);
+                    continue;
+                };
                 let config = config.clone();
                 thread::spawn(move || {
+                    let _guard = guard;
                     if let Err(error) = handle(stream, &config) {
                         eprintln!("request failed: {error}");
                     }
@@ -94,21 +131,20 @@ fn handle(stream: TcpStream, config: &Config) -> std::io::Result<()> {
     let mut token = String::new();
     let mut header_bytes = 0usize;
     loop {
-        let mut line = String::new();
-        let read = reader.read_line(&mut line)?;
-        if read == 0 {
-            break;
-        }
-        header_bytes += read;
-        if header_bytes > MAX_HEADER_BYTES {
-            return respond(
-                &mut writer,
-                "431 Request Header Fields Too Large",
-                "text/plain",
-                "headers too large\n",
-                None,
-            );
-        }
+        let line = match read_line_bounded(&mut reader, MAX_HEADER_BYTES, &mut header_bytes) {
+            Ok(Some(line)) => line,
+            Ok(None) => break,
+            Err(error) if error.kind() == std::io::ErrorKind::InvalidData => {
+                return respond(
+                    &mut writer,
+                    "431 Request Header Fields Too Large",
+                    "text/plain",
+                    "headers too large\n",
+                    None,
+                );
+            }
+            Err(error) => return Err(error),
+        };
         let line = line.trim_end();
         if line.is_empty() {
             break;
@@ -143,6 +179,9 @@ fn handle(stream: TcpStream, config: &Config) -> std::io::Result<()> {
             respond(&mut writer, "200 OK", "text/plain", "ok\n", None)
         }
         ("POST", "/internal/v1/parse") => handle_parse(&mut writer, config, &token, &body),
+        ("POST", "/internal/v1/parse-markdown") => {
+            handle_parse_markdown(&mut writer, config, &token, &body)
+        }
         ("POST", "/internal/v1/render") => handle_render(&mut writer, config, &token, &body),
         ("POST", "/internal/v1/render-markdown") => {
             handle_render_markdown(&mut writer, config, &token, &body)
@@ -221,6 +260,66 @@ fn handle_parse(
         "application/json",
         &facts_json(&facts),
         Some("wikitext-parser/1"),
+    )
+}
+
+fn handle_parse_markdown(
+    writer: &mut TcpStream,
+    config: &Config,
+    token: &str,
+    body: &[u8],
+) -> std::io::Result<()> {
+    if config.token.is_empty() {
+        return respond(writer, "404 Not Found", "text/plain", "not found\n", None);
+    }
+    if !tokens_equal(token, &config.token) {
+        return respond(
+            writer,
+            "403 Forbidden",
+            "application/json",
+            "{\"error\":{\"code\":\"permission_denied\",\"message\":\"A valid internal token is required\",\"details\":{}}}",
+            None,
+        );
+    }
+    let Ok(text) = std::str::from_utf8(body) else {
+        return respond(
+            writer,
+            "400 Bad Request",
+            "application/json",
+            "{\"error\":{\"code\":\"validation_error\",\"message\":\"Request body must be UTF-8 JSON\",\"details\":{}}}",
+            None,
+        );
+    };
+    let value = match json::parse(text) {
+        Ok(value) => value,
+        Err(error) => {
+            let message = format!("Invalid JSON: {error}");
+            return respond_json_error(writer, "400 Bad Request", "validation_error", &message);
+        }
+    };
+    let Some(markdown) = value.get("markdown").and_then(|value| value.as_str()) else {
+        return respond_json_error(
+            writer,
+            "400 Bad Request",
+            "validation_error",
+            "markdown is required",
+        );
+    };
+    if markdown.chars().count() > MAX_BODY_BYTES {
+        return respond_json_error(
+            writer,
+            "400 Bad Request",
+            "validation_error",
+            "markdown exceeds 1000000 characters",
+        );
+    }
+    let facts = parse_markdown(markdown);
+    respond(
+        writer,
+        "200 OK",
+        "application/json",
+        &markdown_facts_json(&facts),
+        Some("markdown-parser/1"),
     )
 }
 
@@ -447,7 +546,21 @@ fn facts_json(facts: &ParsedWikitext) -> String {
     push_string_array(&mut out, "sections", &facts.sections);
     push_string_array(&mut out, "categories", &facts.categories);
     push_string_array(&mut out, "images", &facts.images);
+    push_string_array(&mut out, "external_links", &facts.external_links);
     out.push('}');
+    out
+}
+
+fn markdown_facts_json(facts: &ParsedMarkdown) -> String {
+    let mut out = String::from("{\"link_targets\":[");
+    push_values(&mut out, &facts.link_targets);
+    out.push_str("],\"template_targets\":[");
+    push_values(&mut out, &facts.template_targets);
+    out.push_str("],\"external_links\":[");
+    push_values(&mut out, &facts.external_links);
+    out.push_str("],\"images\":[");
+    push_values(&mut out, &facts.images);
+    out.push_str("]}");
     out
 }
 
@@ -455,6 +568,11 @@ fn push_string_array(out: &mut String, name: &str, values: &[String]) {
     out.push_str(",\"");
     out.push_str(name);
     out.push_str("\":[");
+    push_values(out, values);
+    out.push(']');
+}
+
+fn push_values(out: &mut String, values: &[String]) {
     for (index, value) in values.iter().enumerate() {
         if index > 0 {
             out.push(',');
@@ -463,5 +581,4 @@ fn push_string_array(out: &mut String, name: &str, values: &[String]) {
         out.push_str(&json::escape(value));
         out.push('"');
     }
-    out.push(']');
 }

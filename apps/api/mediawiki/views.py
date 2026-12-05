@@ -28,6 +28,7 @@ from apps.core.services.revisions import get_revision_state
 from apps.core.services.titles import resolve_title
 from apps.search.services.index import search_documents, search_snippet
 from apps.special.models import OperationLog
+from apps.special.services.operations import DELETE_EVENTS
 from apps.template.services.transclusion import expand_templates
 from apps.user.services.watchlist import unwatch_page, watch_page, watchlist_pages
 
@@ -577,7 +578,7 @@ class MediaWikiActionView(APIView):
                 raise serializers.ValidationError({"letype": "Unsupported log type."})
             queryset = queryset.filter(event__in=events)
         if not can_view_deleted(request.user):
-            queryset = queryset.exclude(event__in=LOG_TYPE_EVENTS["delete"])
+            queryset = queryset.exclude(event__in=DELETE_EVENTS)
         logs = list(queryset.order_by("-created_at", "-pk")[offset : offset + limit + 1])
         has_more = len(logs) > limit
         rows: list[dict] = []

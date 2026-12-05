@@ -1,0 +1,28 @@
+{% extends "webui/special/base.html" %}
+{% block title %}Special pages{% endblock %}
+{% block content %}
+  <h1>Special pages</h1>
+  {% for section, listings in sections %}
+    <h2>{{ section|title }}</h2>
+    <ul>
+      {% for listing in listings %}
+        <li>
+          <a href="{% url 'wiki-special-listing' listing.slug %}">{{ listing.title }}</a>
+          — {{ listing.description }}
+        </li>
+      {% endfor %}
+    </ul>
+  {% empty %}
+    <p>No listings are registered.</p>
+  {% endfor %}
+  <h2>Tools</h2>
+  <ul>
+    <li><a href="{% url 'wiki-special-page-info' %}">Page information</a></li>
+    <li><a href="{% url 'wiki-special-category-tree' %}">Category tree</a></li>
+    <li><a href="{% url 'wiki-special-random' %}">Random page</a></li>
+    <li><a href="{% url 'wiki-special-statistics' %}">Statistics</a></li>
+    <li><a href="{% url 'wiki-special-version' %}">Version</a></li>
+    <li><a href="{% url 'wiki-special-namespaces' %}">Namespaces</a></li>
+  </ul>
+  <p><a href="{{ maintenance_url }}">Maintenance actions</a></p>
+{% endblock %}

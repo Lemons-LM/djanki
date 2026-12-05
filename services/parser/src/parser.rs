@@ -4,6 +4,7 @@
 //! Every scan is linear; there are no backtracking expressions, so a hostile
 //! document cannot force quadratic work.
 
+use std::collections::HashSet;
 use std::env;
 
 /// Structured facts extracted from one wikitext document (parse-v1).
@@ -15,6 +16,7 @@ pub struct ParsedWikitext {
     pub sections: Vec<String>,
     pub categories: Vec<String>,
     pub images: Vec<String>,
+    pub external_links: Vec<String>,
 }
 
 /// Parse one wikitext document.
@@ -29,7 +31,62 @@ pub fn parse(wikitext: &str) -> ParsedWikitext {
         sections: section_headings(&chars),
         categories: namespace_link_targets(&chars, &[&category]),
         images: namespace_link_targets(&chars, &[&file, "image"]),
+        external_links: external_links(&chars),
     }
+}
+
+/// Return whether `url` is a well-formed absolute http(s) URL.
+pub(crate) fn is_absolute_http(url: &str) -> bool {
+    let rest = if let Some(rest) = url.strip_prefix("https://") {
+        rest
+    } else if let Some(rest) = url.strip_prefix("http://") {
+        rest
+    } else {
+        return false;
+    };
+    let authority_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let authority = &rest[..authority_end];
+    if authority.is_empty() {
+        return false;
+    }
+    let open = authority.contains('[');
+    let close = authority.contains(']');
+    open == close
+}
+
+fn external_links(chars: &[char]) -> Vec<String> {
+    let mut links: Vec<String> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut index = 0;
+    while index < chars.len() {
+        if chars[index] != '[' {
+            index += 1;
+            continue;
+        }
+        if index + 1 < chars.len() && chars[index + 1] == '[' {
+            index += 2;
+            continue;
+        }
+        let is_http = starts_with_at(chars, index + 1, "http://")
+            || starts_with_at(chars, index + 1, "https://");
+        if !is_http {
+            index += 1;
+            continue;
+        }
+        let Some(end) = chars[index + 1..].iter().position(|&c| c == ']') else {
+            break;
+        };
+        let raw: String = chars[index + 1..index + 1 + end].iter().collect();
+        let url = raw.split_whitespace().next().unwrap_or("");
+        if is_absolute_http(url) {
+            let owned = url.to_string();
+            if seen.insert(owned.clone()) {
+                links.push(owned);
+            }
+        }
+        index = index + 1 + end + 1;
+    }
+    links
 }
 
 fn starts_with_at(chars: &[char], index: usize, pattern: &str) -> bool {
@@ -92,7 +149,7 @@ fn redirect_target(chars: &[char]) -> Option<String> {
     }
 }
 
-fn link_targets(chars: &[char]) -> Vec<String> {
+pub(crate) fn link_targets(chars: &[char]) -> Vec<String> {
     let mut targets = Vec::new();
     let mut index = 0;
     let mut budget = chars.len().saturating_mul(4).saturating_add(1024);
@@ -146,7 +203,7 @@ fn find_close(chars: &[char], start: usize, budget: &mut usize) -> Option<usize>
     None
 }
 
-fn template_targets(chars: &[char]) -> Vec<String> {
+pub(crate) fn template_targets(chars: &[char]) -> Vec<String> {
     let mut targets = Vec::new();
     let mut index = 0;
     let mut budget = chars.len().saturating_mul(4).saturating_add(1024);
@@ -263,7 +320,7 @@ pub fn parse_heading(line: &str) -> Option<(usize, String)> {
     }
 }
 
-fn namespace_link_targets(chars: &[char], names: &[&str]) -> Vec<String> {
+pub(crate) fn namespace_link_targets(chars: &[char], names: &[&str]) -> Vec<String> {
     let mut budget = chars.len().saturating_mul(4).saturating_add(1024);
     let names: Vec<String> = names
         .iter()

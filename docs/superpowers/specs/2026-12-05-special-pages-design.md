@@ -1,7 +1,7 @@
 # Special pages and link-graph projections — design
 
 Date: 2026-12-05
-Status: proposed
+Status: implemented (2026-12-05)
 Scope: `apps.special`, `apps.core` (link projections), `apps.parser`,
 `apps.webui`, docs/contracts, ADR 0016
 

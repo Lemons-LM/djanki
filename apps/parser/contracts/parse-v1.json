@@ -12,7 +12,8 @@
         "template_targets": [],
         "sections": [],
         "categories": [],
-        "images": []
+        "images": [],
+        "external_links": []
       }
     },
     {
@@ -24,7 +25,8 @@
         "template_targets": [],
         "sections": [],
         "categories": [],
-        "images": []
+        "images": [],
+        "external_links": []
       }
     },
     {
@@ -38,7 +40,8 @@
         "template_targets": [],
         "sections": [],
         "categories": [],
-        "images": []
+        "images": [],
+        "external_links": []
       }
     },
     {
@@ -52,7 +55,8 @@
         "template_targets": [],
         "sections": [],
         "categories": [],
-        "images": []
+        "images": [],
+        "external_links": []
       }
     },
     {
@@ -66,7 +70,8 @@
         "template_targets": [],
         "sections": [],
         "categories": [],
-        "images": []
+        "images": [],
+        "external_links": []
       }
     },
     {
@@ -80,7 +85,8 @@
         "template_targets": [],
         "sections": [],
         "categories": [],
-        "images": []
+        "images": [],
+        "external_links": []
       }
     },
     {
@@ -96,7 +102,8 @@
         "template_targets": [],
         "sections": [],
         "categories": [],
-        "images": []
+        "images": [],
+        "external_links": []
       }
     },
     {
@@ -111,7 +118,8 @@
         "template_targets": [],
         "sections": [],
         "categories": [],
-        "images": []
+        "images": [],
+        "external_links": []
       }
     },
     {
@@ -126,7 +134,8 @@
         ],
         "sections": [],
         "categories": [],
-        "images": []
+        "images": [],
+        "external_links": []
       }
     },
     {
@@ -138,7 +147,8 @@
         "template_targets": [],
         "sections": [],
         "categories": [],
-        "images": []
+        "images": [],
+        "external_links": []
       }
     },
     {
@@ -154,7 +164,8 @@
         ],
         "sections": [],
         "categories": [],
-        "images": []
+        "images": [],
+        "external_links": []
       }
     },
     {
@@ -166,7 +177,8 @@
         "template_targets": [],
         "sections": [],
         "categories": [],
-        "images": []
+        "images": [],
+        "external_links": []
       }
     },
     {
@@ -181,7 +193,8 @@
           "Deep"
         ],
         "categories": [],
-        "images": []
+        "images": [],
+        "external_links": []
       }
     },
     {
@@ -201,7 +214,8 @@
           "History",
           "Science"
         ],
-        "images": []
+        "images": [],
+        "external_links": []
       }
     },
     {
@@ -219,6 +233,22 @@
         "images": [
           "Photo.jpg",
           "Other.png"
+        ],
+        "external_links": []
+      }
+    },
+    {
+      "name": "external-link",
+      "wikitext": "See [https://example.com Example] and [ftp://x y]",
+      "expected": {
+        "redirect_target": null,
+        "link_targets": [],
+        "template_targets": [],
+        "sections": [],
+        "categories": [],
+        "images": [],
+        "external_links": [
+          "https://example.com"
         ]
       }
     }

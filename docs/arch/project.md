@@ -112,15 +112,17 @@ revid or p{page_id}-r{n} ─► Revision ─► slots ─► Content
 
 ## Current scope
 
-Implemented: core model and services, title/category/file-usage/template projections,
-redirects, structured protection (including cascading protection), protection logs,
+Implemented: core model and services, title/category/file-usage/template/link/external-link
+projections, redirects, structured protection (including cascading protection), protection logs,
 block history and expiry, IP/range blocks with autoblocks, permission groups and object
 checks, REST API, admin read-only views, server-rendered web UI, file upload/storage,
 the MediaWiki action-API compatibility subset, watchlists, paragraph locks and merge
-proposals, and the Rust parse-v1/render-v1/markdown-v1/search-v1 services behind the
+proposals, the `/special/` listing suite and maintenance actions, and the Rust
+parse-v1/render-v1/markdown-v1/markdown-parser/search-v1 services behind the
 contracts in [Components](components.md). SQLite/PostgreSQL CI, mypy, tests and
 fresh-database verification are in place.
 
 Tracked follow-ups and explicit non-goals (Scribunto/Lua, full MediaWiki action-API
-parity, non-class/id table attributes, non-numeric image sizing, the measurement-gated
-Go read tier and a core rewrite) are listed in [TODO](../todo.md).
+parity, file categories, global/central special pages, non-class/id table attributes,
+non-numeric image sizing, the measurement-gated Go read tier and a core rewrite) are
+listed in [TODO](../todo.md).

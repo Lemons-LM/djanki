@@ -75,7 +75,8 @@ only edits wikitext pages and creates new pages as wikitext.
 
 `/api/v1/operations/` accepts optional `event`, `target_type`, `target_id`,
 `target_title`, `since`, and `until` filters; `since` and `until` are inclusive
-ISO-8601 timestamps.
+ISO-8601 timestamps. Delete/restore events are hidden unless the caller holds the
+deleted-content review right (`core.delete_page` or `core.suppress_page`).
 
 Page responses include:
 

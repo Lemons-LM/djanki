@@ -1,10 +1,24 @@
 """Tests for unified operation history."""
 
 import pytest
+from django.contrib.auth.models import Group
+from django.test import Client
 from django.utils.translation import gettext, override
 
-from apps.core.services.pages import create_page
+from apps.core.services.content import default_properties
+from apps.core.services.pages import create_page, delete_page, edit_page
 from apps.special.models import OperationLog
+from apps.special.services.cells import page_cell, text_cell, title_cell
+from apps.special.services.listings import (
+    Column,
+    Listing,
+    Param,
+    get_listing,
+    listing_sections,
+    resolve_params,
+)
+from apps.user.services.blocks import block_user
+from tests.factories import make_page, make_revision, make_user
 
 pytestmark = pytest.mark.django_db
 
@@ -46,3 +60,667 @@ def test_simplified_chinese_catalog_translates_operation_labels():
     """The shipped Chinese catalog translates operation-history model labels."""
     with override("zh-hans"):
         assert gettext("Operation log") == "操作日志"
+
+
+def _sample_listing() -> Listing:
+    """Return a listing used only by the framework tests."""
+    return Listing(
+        slug="sample",
+        title="Sample",
+        description="Sample listing",
+        section="pages",
+        columns=(Column("title", "Title", "text"),),
+        source=lambda request, params: [],
+        row=lambda obj: [text_cell(str(obj))],
+        params=(Param("prefix", "Prefix"),),
+    )
+
+
+def test_listing_registry_lookup_and_sections():
+    """Lookups take an explicit registry, and sections keep their order."""
+    listing = _sample_listing()
+    registry = {"sample": listing}
+    assert get_listing("sample", registry) is listing
+    assert get_listing("missing", registry) is None
+    assert [section for section, _ in listing_sections(registry)] == ["pages"]
+
+
+def test_resolve_params_ignores_unknown_and_truncates():
+    """Unknown params are dropped and long values are truncated."""
+    listing = _sample_listing()
+    params = resolve_params(listing, {"prefix": "A" * 500, "unknown": "x"})
+    assert params["prefix"] == "A" * 255
+
+
+def test_cells_render_page_and_title_links(user):
+    """Page and title cells point at canonical wiki URLs."""
+    page = make_page(title="Cell Page", author=user)
+    cell = page_cell(page)
+    assert cell["url"] == "/wiki/Cell_Page"
+    assert title_cell(14, "Cat")["url"] == "/wiki/Category:Cat"
+
+
+def _base(page) -> int:
+    """Return the page's current revision id, asserting it exists."""
+    assert page.current_revision_id is not None
+    return page.current_revision_id
+
+
+def _reader():
+    """Create a user who may read but holds no administrative rights."""
+    reader = make_user(username="reader")
+    reader.groups.add(Group.objects.get(name="user"))
+    return reader
+
+
+def test_blocks_list_requires_block_permission():
+    """Block data is limited to callers who may block."""
+    reader = _reader()
+    client = Client()
+    client.force_login(reader)
+
+    assert client.get("/special/blocks/").status_code == 403
+    assert client.get("/special/new-pages/").status_code == 200
+
+
+def test_suppressed_pages_are_hidden_from_readers(user):
+    """A suppressed page does not leak through a listing."""
+    page = make_page(title="Suppressed Listing Page", author=user)
+    page.is_suppressed = True
+    page.save(update_fields=["is_suppressed"])
+    reader = _reader()
+    client = Client()
+    client.force_login(reader)
+
+    body = client.get("/special/new-pages/").content.decode()
+
+    assert "Suppressed Listing Page" not in body
+
+
+def _redirect(page, target, user):
+    """Turn ``page`` into a redirect to ``target``."""
+    properties = default_properties(page.primary_title or "")
+    properties["redirect"] = {"target_page_id": target.pk}
+    edit_page(
+        page_id=page.pk,
+        author=user,
+        base_revid=_base(page),
+        properties=properties,
+    )
+    page.refresh_from_db()
+
+
+def test_broken_redirects_lists_only_broken_targets(user):
+    """Redirects to deleted targets are listed; live targets are not."""
+    target = make_page(title="Broken Target", author=user)
+    other = make_page(title="Live Target", author=user)
+    good = make_page(title="Good Redirect", author=user)
+    _redirect(good, other, user)
+    bad = make_page(title="Bad Redirect", author=user)
+    _redirect(bad, target, user)
+    delete_page(page_id=target.pk, author=user, base_revid=_base(target))
+
+    client = Client()
+    client.force_login(user)
+    body = client.get("/special/broken-redirects/").content.decode()
+
+    assert "Bad Redirect" in body
+    assert "Good Redirect" not in body
+
+
+def test_lonely_pages_excludes_linked_targets(user):
+    """A page with an inbound link is not lonely."""
+    make_page(title="Linked Page", author=user)
+    make_page(title="Lonely Page", author=user)
+    make_page(title="Linking Page", main="[[Linked Page]]", author=user)
+
+    client = Client()
+    client.force_login(user)
+    body = client.get("/special/lonely-pages/").content.decode()
+
+    assert "Lonely Page" in body
+    assert "Linked Page" not in body
+
+
+def test_blocks_list_shows_active_only(user):
+    """Active blocks are listed with their target name."""
+    blocked = make_user(username="banned-user")
+    block_user(target=blocked, blocked_by=user)
+
+    client = Client()
+    client.force_login(user)
+    body = client.get("/special/blocks/").content.decode()
+
+    assert "banned-user" in body
+
+
+def test_action_requires_import_permission(plain_user):
+    """Only callers with core.import_data may run maintenance."""
+    client = Client()
+    client.force_login(plain_user)
+
+    assert client.post("/special/maintenance/rebuild-link-bindings/").status_code == 403
+
+
+def test_action_rejects_get(user):
+    """Maintenance actions are POST-only."""
+    client = Client()
+    client.force_login(user)
+
+    assert client.get("/special/maintenance/rebuild-link-bindings/").status_code == 405
+
+
+def test_action_runs_and_audits_once(user):
+    """A run executes the service and records one audit row."""
+    client = Client()
+    client.force_login(user)
+
+    response = client.post("/special/maintenance/rebuild-link-bindings/", {"mode": "run"})
+
+    assert response.status_code == 200
+    assert OperationLog.objects.filter(event="maintenance.link_bindings").count() == 1
+
+
+def test_gc_run_requires_confirmation(user):
+    """GC refuses to run without an explicit confirmation."""
+    client = Client()
+    client.force_login(user)
+
+    response = client.post("/special/maintenance/gc-content/", {"mode": "run"})
+
+    assert response.status_code == 400
+    assert "confirm" in response.content.decode()
+
+
+def test_all_pages_filters_prefix(user):
+    """The all-pages listing filters by normalized prefix."""
+    make_page(title="Alpha Page", author=user)
+    make_page(title="Beta Page", author=user)
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/all-pages/", {"prefix": "Al"}).content.decode()
+
+    assert "Alpha Page" in body
+    assert "Beta Page" not in body
+
+
+def test_double_redirects_lists_only_chains(user):
+    """Only redirects whose target is itself a redirect are listed."""
+    target = make_page(title="Chain Target", author=user)
+    middle = make_page(title="Chain Middle", author=user)
+    first = make_page(title="Chain First", author=user)
+    _redirect(middle, target, user)
+    _redirect(first, middle, user)
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/double-redirects/").content.decode()
+
+    assert "Chain First" in body
+    assert body.count("Chain Middle") == 1
+
+
+def test_protected_pages_show_active_level(user):
+    """Active protection is listed with its level."""
+    from apps.core.services.protection import protect_page
+
+    page = make_page(title="Guarded Page", author=user)
+    protect_page(
+        page_id=page.pk,
+        author=user,
+        protection={"edit": "sysop"},
+        base_revid=_base(page),
+    )
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/protected-pages/").content.decode()
+
+    assert "Guarded Page" in body
+    assert "sysop" in body
+
+
+def test_short_pages_order_by_size(user):
+    """Short pages put the smaller main slot first."""
+    make_page(title="Tiny Page", author=user, main="a")
+    make_page(title="Large Page", author=user, main="x" * 500)
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/short-pages/").content.decode()
+
+    assert body.index("Tiny Page") < body.index("Large Page")
+
+
+def test_uncategorized_pages_excludes_categorized(user):
+    """Pages with an active category are not listed."""
+    make_page(title="Categorized Page", author=user, categories=["Some Category"])
+    make_page(title="Uncategorized Page", author=user)
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/uncategorized-pages/").content.decode()
+
+    assert "Uncategorized Page" in body
+    assert "Categorized Page" not in body
+
+
+def test_page_info_shows_protection_and_categories(user):
+    """Page info summarizes protection and category membership."""
+    from apps.core.services.protection import protect_page
+
+    page = make_page(title="Info Page", author=user, categories=["Info Category"])
+    protect_page(
+        page_id=page.pk,
+        author=user,
+        protection={"edit": "sysop"},
+        base_revid=_base(page),
+    )
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/page-info/", {"title": "Info Page"}).content.decode()
+
+    assert "Info Page" in body
+    assert "sysop" in body
+    assert "Info Category" in body
+
+
+def test_category_tree_nests_child_under_parent(user):
+    """A category page appears under the category it belongs to."""
+    make_page(title="Parent Category", author=user, namespace=14)
+    make_page(
+        title="Child Category",
+        author=user,
+        namespace=14,
+        categories=["Parent Category"],
+    )
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/category-tree/").content.decode()
+
+    assert "Parent Category" in body
+    assert "Child Category" in body
+    assert body.index("Parent Category") < body.index("Child Category")
+
+
+def _make_file(title: str, sha1: str = "a" * 40, mime_type: str = "image/png"):
+    """Create one file row for report tests."""
+    from apps.file.models import File
+
+    return File.objects.create(
+        title=title,
+        storage_key=f"key-{title}",
+        original_name=title,
+        sha1=sha1,
+        mime_type=mime_type,
+        size=10,
+    )
+
+
+def test_unused_files_excludes_used_file(user):
+    """Only files without an active use are listed."""
+    _make_file("Used.png")
+    _make_file("Unused.png", sha1="b" * 40)
+    make_page(title="Uses File", author=user, main="[[File:Used.png]]")
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/unused-files/").content.decode()
+
+    assert "Unused.png" in body
+    assert "Used.png" not in body
+
+
+def test_duplicate_files_groups_equal_sha1(user):
+    """Files sharing a SHA-1 are listed together."""
+    _make_file("A.png")
+    _make_file("B.png")
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/duplicate-files/").content.decode()
+
+    assert "A.png" in body
+    assert "B.png" in body
+
+
+def test_media_statistics_aggregates_mime_types(user):
+    """Counts and bytes are grouped by MIME type."""
+    _make_file("One.png")
+    _make_file("Two.png", sha1="b" * 40)
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/media-statistics/").content.decode()
+
+    assert "image/png" in body
+    assert ">2<" in body
+
+
+def test_unused_templates_excludes_transcluded(user):
+    """A template referenced by a page is not unused."""
+    make_page(title="Unused Template", author=user, namespace=10)
+    make_page(title="Used Template", author=user, namespace=10)
+    make_page(title="Transcluder", author=user, main="{{Used Template}}")
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/unused-templates/").content.decode()
+
+    assert "Unused Template" in body
+    assert "Used Template" not in body
+
+
+def test_unused_categories_excludes_members(user):
+    """A category with an active member is not unused."""
+    make_page(title="Empty Category", author=user, namespace=14)
+    make_page(title="Full Category", author=user, namespace=14)
+    make_page(title="Member Page", author=user, categories=["Full Category"])
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/unused-categories/").content.decode()
+
+    assert "Empty Category" in body
+    assert "Full Category" not in body
+
+
+def test_active_users_lists_recent_editors():
+    """A recent editor appears in the active-users report."""
+    reader = _reader()
+    make_page(title="Edited Page", author=reader)
+    client = Client()
+    client.force_login(reader)
+
+    body = client.get("/special/active-users/").content.decode()
+
+    assert "reader" in body
+
+
+def test_user_contributions_filters_by_user():
+    """Contributions show only the requested user's revisions."""
+    reader = _reader()
+    make_page(title="Contribution Page", author=reader)
+    make_page(title="Other Page", author=make_user(username="other-author", superuser=True))
+    client = Client()
+    client.force_login(reader)
+
+    body = client.get("/special/user-contributions/", {"user": "reader"}).content.decode()
+
+    assert "Contribution Page" in body
+    assert "Other Page" not in body
+
+
+def test_groups_list_shows_permission_counts(user):
+    """Groups are listed with their permission counts."""
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/groups/").content.decode()
+
+    assert "sysop" in body
+    assert "Permissions" in body
+
+
+def test_system_pages_render(user):
+    """Statistics, version and namespace pages render."""
+    client = Client()
+    client.force_login(user)
+
+    for path in (
+        "/special/statistics/",
+        "/special/version/",
+        "/special/namespaces/",
+    ):
+        assert client.get(path).status_code == 200
+
+
+def test_random_redirects_to_a_page(user):
+    """The random page route redirects to a visible page."""
+    make_page(title="Random Target", author=user)
+    client = Client()
+    client.force_login(user)
+
+    response = client.get("/special/random/")
+
+    assert response.status_code == 302
+    assert "/wiki/" in response["Location"]
+
+
+def test_wanted_pages_counts_and_resolves(user):
+    """Unresolved link targets are counted until the page exists."""
+    make_page(title="Wanted Source A", author=user, main="[[Missing Wanted Page]]")
+    make_page(title="Wanted Source B", author=user, main="[[Missing Wanted Page]]")
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/wanted-pages/").content.decode()
+    assert "Missing Wanted Page" in body
+    assert ">2<" in body
+
+    make_page(title="Missing Wanted Page", author=user)
+    body = client.get("/special/wanted-pages/").content.decode()
+    assert "Missing Wanted Page" not in body
+
+
+def test_wanted_categories_files_and_templates(user):
+    """Unresolved category, file and template references are reported."""
+    make_page(title="Declares Category", author=user, categories=["Wanted Category"])
+    make_page(title="Uses File", author=user, main="[[File:Wanted File.png]]")
+    make_page(title="Uses Template", author=user, main="{{Wanted Template}}")
+    client = Client()
+    client.force_login(user)
+
+    assert "Wanted Category" in client.get("/special/wanted-categories/").content.decode()
+    assert "Wanted File.png" in client.get("/special/wanted-files/").content.decode()
+    assert "Wanted Template" in client.get("/special/wanted-templates/").content.decode()
+
+
+def test_what_links_here_lists_sources(user):
+    """The report lists pages linking to the requested title."""
+    make_page(title="Link Target Page", author=user)
+    make_page(title="Link Source Page", author=user, main="[[Link Target Page]]")
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/what-links-here/", {"title": "Link Target Page"}).content.decode()
+
+    assert "Link Source Page" in body
+
+
+def test_most_linked_pages_orders_by_inbound_count(user):
+    """Resolved targets are ordered by the number of inbound links."""
+    make_page(title="Popular Target", author=user)
+    make_page(title="Popular Source A", author=user, main="[[Popular Target]]")
+    make_page(title="Popular Source B", author=user, main="[[Popular Target]]")
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/most-linked-pages/").content.decode()
+
+    assert "Popular Target" in body
+    assert ">2<" in body
+
+
+def test_related_changes_lists_linked_revisions(user):
+    """Changes to pages linked from the hub are listed."""
+    make_page(title="Linked Change Target", author=user)
+    make_page(title="Related Hub", author=user, main="[[Linked Change Target]]")
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/related-changes/", {"title": "Related Hub"}).content.decode()
+
+    assert "Linked Change Target" in body
+
+
+def test_external_link_search_finds_urls(user):
+    """External-link search matches the URL and shows the source page."""
+    make_page(
+        title="External Source",
+        author=user,
+        main="[site](https://example.org/page)",
+        content_model="markdown",
+    )
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/external-link-search/", {"q": "example.org"}).content.decode()
+
+    assert "https://example.org/page" in body
+    assert "External Source" in body
+
+
+def test_lonely_talk_pages_are_listed(user):
+    """An unlinked talk page appears in the talk-page report."""
+    make_page(title="Lonely Topic", author=user, namespace=1)
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/lonely-talk-pages/").content.decode()
+
+    assert "Lonely Topic" in body
+
+
+def test_user_contributions_hides_suppressed_and_deleted(user):
+    """Suppressed revisions and deleted pages do not leak through contributions."""
+    from apps.core.services.pages import delete_page, suppress_revision
+
+    reader = _reader()
+    page = create_page(
+        title="Contribution Hiding",
+        main_content="old",
+        author=reader,
+        comment="secret comment",
+    ).value
+    make_revision(page, main="new", author=reader, comment="visible comment")
+    first = page.revisions.get(page_rev_number=1)
+    suppress_revision(revision_id=first.pk, author=user)
+    deleted = make_page(title="Deleted Contribution Page", author=reader)
+    delete_page(page_id=deleted.pk, author=user, base_revid=_base(deleted))
+
+    client = Client()
+    client.force_login(reader)
+    body = client.get("/special/user-contributions/", {"user": "reader"}).content.decode()
+
+    assert "secret comment" not in body
+    assert "visible comment" in body
+    assert "Deleted Contribution Page" not in body
+
+
+def test_log_hides_delete_events_from_readers(user):
+    """Delete/restore log rows require the deleted-content right."""
+    page = make_page(title="Deleted Log Page", author=user)
+    delete_page(page_id=page.pk, author=user, base_revid=_base(page))
+    reader = _reader()
+
+    reader_client = Client()
+    reader_client.force_login(reader)
+    reader_log = reader_client.get("/special/log/", {"event": "page.deleted"}).content.decode()
+    assert "Deleted Log Page" not in reader_log
+    api = reader_client.get("/api/v1/operations/", {"event": "page.deleted"})
+    assert api.json()["results"] == []
+
+    admin_client = Client()
+    admin_client.force_login(user)
+    admin_log = admin_client.get("/special/log/", {"event": "page.deleted"}).content.decode()
+    assert "Deleted Log Page" in admin_log
+
+
+def test_redirects_hide_suppressed_targets(user):
+    """A redirect to a suppressed page is not shown to readers."""
+    target = make_page(title="Suppressed Redirect Target", author=user)
+    target.is_suppressed = True
+    target.save(update_fields=["is_suppressed"])
+    source = make_page(title="Redirect Source", author=user)
+    _redirect(source, target, user)
+    reader = _reader()
+
+    client = Client()
+    client.force_login(reader)
+    body = client.get("/special/redirects/").content.decode()
+
+    assert "Suppressed Redirect Target" not in body
+
+
+def test_related_changes_rejects_suppressed_hub(user):
+    """A suppressed hub does not expose its outgoing link graph."""
+    make_page(title="Hidden Related Target", author=user)
+    hub = make_page(title="Suppressed Hub", author=user, main="[[Hidden Related Target]]")
+    hub.is_suppressed = True
+    hub.save(update_fields=["is_suppressed"])
+    reader = _reader()
+
+    client = Client()
+    client.force_login(reader)
+    body = client.get("/special/related-changes/", {"title": "Suppressed Hub"}).content.decode()
+
+    assert "Hidden Related Target" not in body
+
+
+def test_delete_removes_template_bindings(user):
+    """Deleting a source page releases its template bindings."""
+    from apps.template.models import TemplateBinding
+
+    template = make_page(title="Delete Cleanup Template", author=user, namespace=10)
+    source = make_page(
+        title="Delete Cleanup Source",
+        author=user,
+        main="{{Delete Cleanup Template}}",
+    )
+    assert TemplateBinding.objects.filter(source_page=source, template_page=template).exists()
+    delete_page(page_id=source.pk, author=user, base_revid=_base(source))
+    assert not TemplateBinding.objects.filter(source_page=source).exists()
+
+
+def test_unused_templates_ignore_deleted_transcluders(user):
+    """A template used only by a deleted page is unused again."""
+    make_page(title="Deleted Transclusion Template", author=user, namespace=10)
+    source = make_page(
+        title="Transcluder To Delete",
+        author=user,
+        main="{{Deleted Transclusion Template}}",
+    )
+    delete_page(page_id=source.pk, author=user, base_revid=_base(source))
+    reader = _reader()
+    client = Client()
+    client.force_login(reader)
+
+    body = client.get("/special/unused-templates/").content.decode()
+
+    assert "Deleted Transclusion Template" in body
+
+
+def test_unused_files_ignore_suppressed_sources(user):
+    """A file used only by a suppressed page is unused for readers."""
+    _make_file("Suppressed Use.png")
+    source = make_page(
+        title="Suppressed File User",
+        author=user,
+        main="[[File:Suppressed Use.png]]",
+    )
+    source.is_suppressed = True
+    source.save(update_fields=["is_suppressed"])
+    reader = _reader()
+    client = Client()
+    client.force_login(reader)
+
+    body = client.get("/special/unused-files/").content.decode()
+
+    assert "Suppressed Use.png" in body
+
+
+def test_category_tree_handles_cycles(user):
+    """Mutually nested categories still render instead of disappearing."""
+    make_page(title="Cycle A", author=user, namespace=14, categories=["Cycle B"])
+    make_page(title="Cycle B", author=user, namespace=14, categories=["Cycle A"])
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/category-tree/").content.decode()
+
+    assert "Cycle A" in body
+    assert "Cycle B" in body

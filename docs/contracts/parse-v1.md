@@ -62,7 +62,8 @@ regex engine.
   "template_targets": ["Greeting"],
   "sections": ["History"],
   "categories": ["Science"],
-  "images": ["Photo.jpg"]
+  "images": ["Photo.jpg"],
+  "external_links": ["https://example.com"]
 }
 ```
 
@@ -74,6 +75,7 @@ regex engine.
 | `sections` | `string[]` | Heading texts in document order, without the surrounding `=` marks. |
 | `categories` | `string[]` | Category-link targets in document order, without the registered namespace prefix or caption. |
 | `images` | `string[]` | File/Image link targets in document order, without the registered namespace prefix or caption. |
+| `external_links` | `string[]` | Absolute http(s) URLs from `[https://… label]` syntax, in document order, deduplicated. Other schemes are ignored. |
 
 The current version returns structured facts only. Rendered HTML and section
 structure are additive fields for a later contract version; adding fields is
@@ -85,7 +87,8 @@ The canonical cases are checked in at
 [`apps/parser/contracts/parse-v1.json`](../../apps/parser/contracts/parse-v1.json).
 The JSON is the source of truth so that Python, Rust and any future Go
 implementation run exactly the same cases. Each case is
-`{"name", "wikitext", "expected": {"redirect_target", "link_targets", "template_targets"}}`.
+`{"name", "wikitext", "expected": {"redirect_target", "link_targets",
+"template_targets", "sections", "categories", "images", "external_links"}}`.
 Case names are unique; the file declares `"contract": "wikitext-parser"` and
 `"version": 1`.
 
