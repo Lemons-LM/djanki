@@ -232,6 +232,6 @@ def image_url_map(text: str) -> dict[str, str]:
         is_deleted=False,
     )
     return {
-        record.title: reverse("api-file-download", kwargs={"file_id": record.pk})
+        record.title: reverse("api-file-inline", kwargs={"file_id": record.pk})
         for record in records
     }

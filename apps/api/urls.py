@@ -8,6 +8,7 @@ from apps.api.views import (
     BotCredentialCreateView,
     BotCredentialRevokeView,
     FileDownloadView,
+    FileInlineMediaView,
     FileMoveView,
     FileRevisionHistoryView,
     FileUploadView,
@@ -62,6 +63,7 @@ urlpatterns = [
     path("categories/bindings/", CategoryBindingsView.as_view(), name="api-category-bindings"),
     path("files/", FileUploadView.as_view(), name="api-file-upload"),
     path("files/<int:file_id>/", FileDownloadView.as_view(), name="api-file-download"),
+    path("files/<int:file_id>/inline/", FileInlineMediaView.as_view(), name="api-file-inline"),
     path(
         "files/<int:file_id>/revisions/",
         FileRevisionHistoryView.as_view(),

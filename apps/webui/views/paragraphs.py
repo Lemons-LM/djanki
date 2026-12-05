@@ -66,6 +66,18 @@ def _current_revision_id(page: Page) -> int:
     return page.current_revision_id
 
 
+def _submitted_base_revid(request, page: Page) -> int | None:
+    """Parse the form-submitted ``base_revid``, falling back to current when omitted."""
+    raw = request.POST.get("base_revid")
+    if raw is None or raw == "":
+        return _current_revision_id(page)
+    try:
+        parsed = int(raw)
+    except ValueError:
+        return None
+    return parsed if parsed > 0 else None
+
+
 def _service_error(exc: DomainError) -> HttpResponse:
     """Render a domain error with its HTTP status."""
     return HttpResponse(str(exc), status=getattr(exc, "http_status", 400))
@@ -126,11 +138,14 @@ def paragraph_lock_view(request, title: str) -> HttpResponse:
     action = request.POST.get("action", "claim")
     try:
         if action == "claim":
+            base_revid = _submitted_base_revid(request, page)
+            if base_revid is None:
+                return HttpResponseBadRequest("base_revid must be a positive integer.")
             claim_paragraph_lock(
                 page_id=page.pk,
                 holder=request.user,
                 paragraph_index=index,
-                base_revid=_current_revision_id(page),
+                base_revid=base_revid,
                 ip=request.META.get("REMOTE_ADDR"),
             )
         elif action == "release":
@@ -163,13 +178,16 @@ def paragraph_edit_view(request, title: str) -> HttpResponse:
         operation = ParagraphOp(index=index, deleted=True)
     else:
         operation = ParagraphOp(index=index, text=request.POST.get("text", ""))
+    base_revid = _submitted_base_revid(request, page)
+    if base_revid is None:
+        return HttpResponseBadRequest("base_revid must be a positive integer.")
     try:
         submit_paragraph_edit(
             page_id=page.pk,
             author=request.user,
-            base_revid=_current_revision_id(page),
+            base_revid=base_revid,
             paragraphs=[operation],
-            comment=request.POST.get("comment", ""),
+            comment=request.POST.get("comment", "")[:255],
             apply=request.POST.get("apply") == "yes",
             ip=request.META.get("REMOTE_ADDR"),
         )

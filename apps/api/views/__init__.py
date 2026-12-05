@@ -2,7 +2,13 @@
 
 from .categories import CategoryBindingsView, CategoryMembersView
 from .credentials import BotCredentialCreateView, BotCredentialRevokeView
-from .files import FileDownloadView, FileMoveView, FileRevisionHistoryView, FileUploadView
+from .files import (
+    FileDownloadView,
+    FileInlineMediaView,
+    FileMoveView,
+    FileRevisionHistoryView,
+    FileUploadView,
+)
 from .namespaces import NamespacesView
 from .pages import (
     PageDetailView,
@@ -44,6 +50,7 @@ __all__ = [
     "BotCredentialCreateView",
     "BotCredentialRevokeView",
     "FileDownloadView",
+    "FileInlineMediaView",
     "FileMoveView",
     "FileRevisionHistoryView",
     "FileUploadView",

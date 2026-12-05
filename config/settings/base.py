@@ -133,6 +133,11 @@ DJANKI_SEARCH_SERVICE_URL = os.environ.get("DJANKI_SEARCH_SERVICE_URL", "")
 OAUTH2_INTROSPECTION_URL = os.environ.get("DJANKI_OAUTH2_INTROSPECTION_URL", "")
 OAUTH2_CLIENT_ID = os.environ.get("DJANKI_OAUTH2_CLIENT_ID", "")
 OAUTH2_CLIENT_SECRET = os.environ.get("DJANKI_OAUTH2_CLIENT_SECRET", "")
+DJANKI_TRUSTED_PROXIES = [
+    entry.strip()
+    for entry in os.environ.get("DJANKI_TRUSTED_PROXIES", "").split(",")
+    if entry.strip()
+]
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "Djanki API",

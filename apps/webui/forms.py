@@ -24,7 +24,7 @@ class EditPageForm(forms.Form):
     comment = forms.CharField(
         label=_("Edit summary"),
         required=False,
-        max_length=500,
+        max_length=255,
         widget=forms.TextInput(
             attrs={
                 "class": "input",
