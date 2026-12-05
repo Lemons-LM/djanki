@@ -25,6 +25,7 @@ uv run python manage.py makemigrations
 uv run python manage.py seed_groups  # idempotent group/permission seeding
 uv run python manage.py rebuild_title_bindings --check
 uv run python manage.py rebuild_category_bindings --check
+uv run python manage.py rebuild_link_bindings --check
 uv run python manage.py relay_outbox        # deliver pending outbox events
 uv run python manage.py rebuild_file_usage --check
 uv run python manage.py push_search_index   # reset + push the Rust search index
@@ -89,7 +90,7 @@ Domain responsibilities (from `docs/arch/apps.md`):
 | `webui` | Server-rendered read/edit/history/revision/recent-changes/search/file-description/watchlist routes, canonicalization, template expansion and content-model rendering (Markdown or wikitext) |
 | `parser` | Rust parse-v1/render-v1/markdown-v1 service with a Python fallback; native Markdown + wikitext compatibility |
 | `search` | Database projection (public path) + Rust search-v1 service (`services/search`) fed by the outbox sink |
-| `special` | Operation log storage and query |
+| `special` | Operation log, `/special/` listings and maintenance actions |
 | `file` | File metadata, uploads/downloads, permissions, move events and the file-usage projection |
 | `property` | `CategoryBinding` projection and rebuild services |
 | `extension` | Synchronous named extension hooks |
@@ -126,6 +127,7 @@ All writes go through `apps/core/services/` inside `transaction.atomic()`; signa
 - `pages.py` — `create_page`, `edit_page`, `delete_page`, `restore_page`, `suppress_revision`.
 - `protection.py` — `protect_page` (also re-exported from `pages`).
 - `titles.py` — `sync_title_bindings`, `resolve_title`, `rebuild_title_bindings`.
+- `links.py` — `sync_link_bindings`, `rebuild_link_bindings` (link graph and external links, ADR 0016).
 - `moves.py` — `move_page` (rename, redirect, swap).
 - `parser.py` — the parser boundary: `parse_wikitext()` dispatches to the engine registered by `apps.parser` (ADR 0011).
 - `paragraphs.py` — pure paragraph segmentation + diff3 merge; `locks.py` — paragraph locks; `proposals.py` — paragraph edit submission, review and application (ADR 0013).
@@ -205,7 +207,8 @@ The old `Category`/`CategoryLog` raw-ID tables were removed.
 - `db.sqlite3` is gitignored; `DJANGO_DB_PATH` points tests/CI at a temporary SQLite file.
 - SQLite `select_for_update()` is a no-op. Unique constraints are the correctness backstop; the PostgreSQL CI job exercises real row locking.
 - Content is stored as canonical text, not `JSONField`. Do not rely on ORM JSON key lookups; use projections (`TitleBinding`, `CategoryBinding`).
-- Autoblocks derived from user blocks are implemented; soft edit-only IP blocks and the `apps.special` block-list UI are follow-ups (ADR 0012).
+- Autoblocks derived from user blocks are implemented; soft edit-only IP blocks remain a follow-up (ADR 0012). The `/special/` block list requires `user.block_user`.
 - Protection has no expiry notifications or dedicated log-search UI yet; cascading protection is implemented through template bindings (ADR 0009).
 - The web UI applies template transclusion and renders headings, internal links, lists and emphasis through the render-v1 contract; linked uploaded files render through an image map, including thumbnails and numeric widths. History, revision permalinks, revision diffs (`?diff=prev&oldid=`), recent changes and search are available under `/history/{title}`, `/r/{lookup}`, `/recent-changes/` and `/search/`; MediaWiki compatibility also accepts `/wiki/{title}?action=edit|history|watch`. The parser is deliberately small (redirect/link/template/section/category/image extraction plus render-v1 HTML) and is pinned by engine-neutral contracts in `docs/contracts/`; the Rust service in `services/parser` serves `POST /internal/v1/parse` and Django switches to it via `DJANKI_PARSER_SERVICE_URL`. Search scale and non-numeric image sizing are operational/out-of-scope items; Scribunto/Lua and non-class/id table attributes are explicit non-goals (`docs/todo.md`).
+- `LinkBinding`/`ExternalLinkBinding` are written inside the revision transaction and resolved against active `TitleBinding` rows; run `rebuild_link_bindings --check` after title-history surgery. The `/special/` suite is declarative (`apps/special/services/catalog/`) and applies `visible_pages` filters plus optional `required_action` permissions.
 - A prioritized historical defect list and status update lives in `docs/todo.md`; development guides live in `docs/development/`.

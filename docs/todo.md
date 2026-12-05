@@ -196,6 +196,9 @@ measurement-gated decisions, not incomplete work:
   deliberately implements only the modules listed in
   [the API docs](apps/api/index.md).
 - **Non-class/id table attributes** and non-numeric image sizing.
+- **File categories** (`未分类的文件`) and **global/central special pages** (global
+  accounts, blocks, groups, OAuth registration, 2FA, gadgets, TimedText, Lint,
+  cross-wiki data) — these need subsystems Djanki does not have.
 - **Go read/gateway tier.** Extracted only when profiling shows origin read QPS or
   framework CPU justifies it (ADR 0014); currently not scheduled.
 - **Core implementation-language rewrite.** Not planned.
@@ -205,13 +208,13 @@ measurement-gated decisions, not incomplete work:
 Small, unscheduled follow-ups. They are documented in the app docs/ADRs and do not
 block the feature-complete status above:
 
-- `apps.special` management listings (recent pages, broken redirects, orphaned pages,
-  block list) and maintenance-command entry points.
-- Rate-limit style soft (edit-only) IP blocks and the block-list UI (ADR 0012).
+- Rate-limit style soft (edit-only) IP blocks (ADR 0012).
 - Protection expiry notifications and a dedicated protection-log search/special page
   (ADR 0009; cascading protection is implemented).
 - Web UI surfaces for paragraph locks and merge-proposal review (ADR 0013; the feature
   is REST-only today).
+- A shared parse cache across the file-usage, template and link projections per
+  revision (ADR 0016 follow-up).
 
 ## Historical note
 

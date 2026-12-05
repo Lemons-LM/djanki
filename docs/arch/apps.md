@@ -13,11 +13,11 @@ The project has the apps following:
 - [api](../../apps/api) \([doc](../apps/api/index.md)\): For API related functions. (REST API, MediaWiki API compatibility layer)
 - [core](../../apps/core) \([doc](../apps/core/index.md)\): Page storage, revisions, slots, titles, redirects, structured protection, permissions and routing services.
 - [extension](../../apps/extension) \([doc](../apps/extension/index.md)\): For Extension related functions. (Extension, Hooks)
-- [file](../../apps/file) \([doc](../apps/file/index.md)\): For File metadata, storage and upload. Currently only the metadata model and permissions exist.
-- [parser](../../apps/parser) \([doc](../apps/parser/index.md)\): Wikitext parser engine (redirect/link extraction), registered at the core parser boundary. The production target is a Rust service behind the parser contract.
+- [file](../../apps/file) \([doc](../apps/file/index.md)\): File metadata, uploads/downloads, permissions, move events and the file-usage projection.
+- [parser](../../apps/parser) \([doc](../apps/parser/index.md)\): Wikitext and Markdown fact/render engines registered at the core parser boundary; the Rust service implements the parse, render and markdown-parser contracts.
 - [property](../../apps/property) \([doc](../apps/property/index.md)\): Category binding projection derived from the core properties slot, plus rebuild services.
-- [search](../../apps/search) \([doc](../apps/search/index.md)\): For Search related functions. The production target is a Rust indexer and query service behind the search contract.
-- [special](../../apps/special) \([doc](../apps/special/index.md)\): For Special Page related functions. Like managing the wiki(Special Pages)
+- [search](../../apps/search) \([doc](../apps/search/index.md)\): Database search projection plus the Rust search service behind the search contract.
+- [special](../../apps/special) \([doc](../apps/special/index.md)\): Operation log, declarative `/special/` listings, maintenance actions and the read-only special-page views.
 - [user](../../apps/user) \([doc](../apps/user/index.md)\): Users, groups, permissions, block history, login/logout.
 - [webui](../../apps/webui) \([doc](../apps/webui/index.md)\): For Web UI related functions. Presenting the page to users visiting via web browsers.
 
