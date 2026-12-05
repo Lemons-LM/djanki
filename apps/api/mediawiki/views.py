@@ -171,6 +171,8 @@ class MediaWikiActionView(APIView):
         ).select_related("page")
         if not can_view_deleted(request.user):
             bindings = bindings.filter(page__is_suppressed=False)
+        if not _can_review_suppressed(request.user):
+            bindings = bindings.filter(page__current_revision__suppressed=False)
         bindings = bindings.order_by("namespace", "normalized_title")[:limit]
         return [
             {
@@ -198,7 +200,7 @@ class MediaWikiActionView(APIView):
         """Return the requested revision properties, newest first."""
         rvprops = values.get("rvprop_set", set())
         revisions = page.revisions.filter(deleted=False).select_related("author")
-        if not can_view_deleted(request.user):
+        if not _can_review_suppressed(request.user):
             revisions = revisions.exclude(suppressed=True)
         revisions = revisions.prefetch_related("slots__content").order_by("-page_rev_number")[
             : values["rvlimit"]
@@ -283,3 +285,11 @@ class MediaWikiActionView(APIView):
                 }
             }
         )
+
+
+def _can_review_suppressed(user) -> bool:
+    """Return whether ``user`` may see revisions suppressed for review."""
+    return bool(
+        getattr(user, "is_superuser", False)
+        or (getattr(user, "is_authenticated", False) and user.has_perm("core.suppress_page"))
+    )

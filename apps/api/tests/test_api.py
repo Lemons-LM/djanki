@@ -337,6 +337,24 @@ def test_mediawiki_query_list_allpages_orders_titles(api_client):
     assert titles == ["Alpha Page", "Zeta Page"]
 
 
+def test_mediawiki_allpages_hides_suppressed_current_revisions(user, api_client):
+    """Revision suppression is not leaked through the allpages module."""
+    from apps.core.services.pages import create_page, suppress_revision
+
+    page = create_page(title="Suppressed Allpages", main_content="Secret", author=user).value
+    revision_id = page.current_revision_id
+    assert revision_id is not None
+    suppress_revision(revision_id=revision_id, author=user, suppressed=True)
+
+    anonymous = APIClient().get("/api.php", {"action": "query", "list": "allpages"})
+    reviewer = api_client.get("/api.php", {"action": "query", "list": "allpages"})
+
+    anonymous_titles = [row["title"] for row in anonymous.data["query"]["allpages"]]
+    reviewer_titles = [row["title"] for row in reviewer.data["query"]["allpages"]]
+    assert "Suppressed Allpages" not in anonymous_titles
+    assert "Suppressed Allpages" in reviewer_titles
+
+
 def test_mediawiki_query_list_search_uses_the_search_service(api_client):
     """``list=search`` returns page hits with snippets."""
     created = api_client.post(
