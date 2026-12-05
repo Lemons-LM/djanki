@@ -1,7 +1,9 @@
 # Web UI App
 
-The browser routes include `/` for the home page, `/wiki/{title}` for reading, `/wiki/{title}/history` for
-revision history, `/wiki/{title}/edit` for editing the main slot, `/r/{revid-or-slug}`
+The browser routes include `/` for the home page, `/wiki/{title}` for reading and
+editing/history/watch actions as query parameters (`?action=edit`, `?action=history`,
+`?action=watch`) so a page title may itself end in `/edit` or `/history`,
+`/r/{revid-or-slug}`
 for revision permalinks, `/recent-changes/` and `/search/`. Read routes resolve titles
 through `apps.core.services.titles.resolve_title`, permanently redirect aliases and
 redirect pages to the canonical title, and render the main slot through
@@ -19,15 +21,15 @@ before rendering. Linked uploaded files render through an image map, including `
 | `/` | `navigation.home_view` | Redirect to Main Page, or list visible pages |
 | `/wiki/{title}` | `pages.page_view` | Read a page, canonicalize titles, `?oldid=` permalink, `?diff=` unified diff |
 | `/wiki/File:{name}` | `pages.page_view` (`_file_view`) | File description page with metadata and download link |
-| `/wiki/{title}/history` | `navigation.history_view` | Paginated revision history with permalinks |
-| `/wiki/{title}/edit` | `pages.edit_view` | Edit the main slot; creates a new Markdown page when the title is missing |
+| `/wiki/{title}?action=history` | `navigation.history_view` | Paginated revision history with permalinks |
+| `/wiki/{title}?action=edit` | `pages.edit_view` | Edit the main slot; creates a new Markdown page when the title is missing |
 | `/r/{revid-or-slug}` | `navigation.revision_view` | Render one revision with metadata |
 | `/recent-changes/` | `navigation.recent_changes_view` | Newest visible revisions across the wiki |
 | `/search/` | `navigation.search_view` | Search form and paginated current-revision results |
 | `/watchlist/` | `navigation.watchlist_view` | The signed-in user's watched pages |
 | `/upload/` | `pages.upload_view` | Upload a file and open its description page |
 | `/wiki/Category:{name}` | `navigation.category_view` | Category description and visible member pages |
-| `/wiki/{title}/watch` | `pages.watch_view` | POST: add/remove the page from the watchlist |
+| `/wiki/{title}?action=watch` | `pages.watch_view` | POST: add/remove the page from the watchlist |
 
 Suppressed revisions are hidden from readers without `core.suppress_page`; deleted and
 suppressed pages follow the same read-permission rules as the REST API.

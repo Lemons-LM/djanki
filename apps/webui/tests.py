@@ -85,7 +85,7 @@ def test_edit_view_creates_revision_and_redirects_to_page(user):
     client.force_login(user)
 
     response = client.post(
-        "/wiki/Editable_Page/edit",
+        "/wiki/Editable_Page?action=edit",
         {
             "main": "After",
             "base_revid": page.current_revision_id,
@@ -101,7 +101,7 @@ def test_edit_view_creates_revision_and_redirects_to_page(user):
     assert get_revision_state(current_revision)[SlotRole.MAIN].text == "After"
     page_response = client.get("/wiki/Editable_Page")
     assert page_response.status_code == 200
-    assert b'href="/wiki/Editable%20Page/edit"' in page_response.content
+    assert b'href="/wiki/Editable%20Page?action=edit"' in page_response.content
 
 
 def test_edit_view_rejects_stale_revision_without_overwriting(user):
@@ -119,7 +119,7 @@ def test_edit_view_rejects_stale_revision_without_overwriting(user):
     client.force_login(user)
 
     response = client.post(
-        "/wiki/Conflict_Page/edit",
+        "/wiki/Conflict_Page?action=edit",
         {"main": "My draft", "base_revid": stale_revid, "comment": ""},
     )
 
@@ -137,7 +137,7 @@ def test_edit_view_forbids_user_without_edit_permission(plain_user, user):
     client = Client()
     client.force_login(plain_user)
 
-    response = client.get("/wiki/Restricted_Edit/edit")
+    response = client.get("/wiki/Restricted_Edit?action=edit")
 
     assert response.status_code == 403
 
@@ -328,7 +328,7 @@ def test_history_view_lists_revisions_and_links_permalinks(user):
     client = Client()
     client.force_login(user)
 
-    response = client.get("/wiki/History_Page/history")
+    response = client.get("/wiki/History_Page?action=history")
 
     assert response.status_code == 200
     assert f"/r/{first_revid}".encode() in response.content
@@ -386,7 +386,7 @@ def test_page_view_links_to_history_and_navigation(user):
 
     response = client.get("/wiki/Navigation_Page")
 
-    assert b"/wiki/Navigation%20Page/history" in response.content
+    assert b"/wiki/Navigation%20Page?action=history" in response.content
     assert b"/search/" in response.content
     assert b"/recent-changes/" in response.content
 
@@ -407,9 +407,9 @@ def test_webui_watch_toggle_and_watchlist(user):
     client = Client()
     client.force_login(user)
 
-    watched = client.post("/wiki/Browser_Watch/watch", {"action": "watch"})
+    watched = client.post("/wiki/Browser_Watch?action=watch", {"action": "watch"})
     listing = client.get("/watchlist/")
-    unwatched = client.post("/wiki/Browser_Watch/watch", {"action": "unwatch"})
+    unwatched = client.post("/wiki/Browser_Watch?action=watch", {"action": "unwatch"})
     empty = client.get("/watchlist/")
 
     assert watched.status_code == 302
@@ -431,9 +431,9 @@ def test_missing_page_offers_creation_and_creates_markdown(user):
     client.force_login(user)
 
     missing = client.get("/wiki/Brand New Page")
-    form = client.get("/wiki/Brand New Page/edit")
+    form = client.get("/wiki/Brand New Page?action=edit")
     created = client.post(
-        "/wiki/Brand New Page/edit",
+        "/wiki/Brand New Page?action=edit",
         {"main": "# New page", "base_revid": 0, "comment": "create"},
     )
 
@@ -457,7 +457,7 @@ def test_missing_page_offers_creation_and_creates_markdown(user):
 def test_anonymous_cannot_create_pages(user):
     """Creation follows the edit permission."""
     response = Client().post(
-        "/wiki/Anonymous Page/edit",
+        "/wiki/Anonymous Page?action=edit",
         {"main": "Text", "base_revid": 0, "comment": ""},
     )
 
@@ -517,3 +517,19 @@ def test_upload_view_requires_permission(plain_user):
     response = Client().get("/upload/")
 
     assert response.status_code == 403
+
+
+def test_page_titles_can_contain_action_like_suffixes(user):
+    """A page named ``sth/edit`` renders instead of opening sth's editor."""
+    create_page(title="sth", main_content="Parent page", author=user)
+    create_page(title="sth/edit", main_content="# Child page", author=user)
+    client = Client()
+    client.force_login(user)
+
+    viewed = client.get("/wiki/sth/edit")
+    edited = client.get("/wiki/sth/edit?action=edit")
+
+    assert b"<h1>Child page</h1>" in viewed.content
+    assert b"Parent page" not in viewed.content
+    assert edited.status_code == 200
+    assert b"Child page" in edited.content

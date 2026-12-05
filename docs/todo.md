@@ -58,7 +58,7 @@ Development guides are in [development](development/index.md).
 - Static/media settings, production JSON logging and proxy SSL header configuration.
 - Initial `/wiki/{title}` rendering with read-permission checks and permanent
   alias/redirect canonicalization.
-- Server-rendered main-slot editing at `/wiki/{title}/edit`, with service-level
+- Server-rendered main-slot editing at `/wiki/{title}?action=edit`, with service-level
   permissions, optimistic revision checks, and conflict draft preservation.
 - Bounded template transclusion with positional/named parameters and cycle protection,
   integrated with parser target extraction and browser rendering.

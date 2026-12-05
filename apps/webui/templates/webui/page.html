@@ -16,10 +16,10 @@
       </nav>
       <h1>{{ title }}</h1>
       <p>
-        <a href="{% url 'wiki-history' title=title %}">History</a>
+        <a href="{% url 'wiki-page' title=title %}?action=history">History</a>
         {% if can_edit %} · <a href="{{ edit_url }}">Edit this page</a>{% endif %}
         {% if user.is_authenticated %}
-          · <form method="post" action="{% url 'wiki-watch' title=title %}" style="display:inline">
+          · <form method="post" action="{% url 'wiki-page' title=title %}?action=watch" style="display:inline">
             {% csrf_token %}
             <input type="hidden" name="action" value="{{ watch_action }}">
             <button type="submit">{{ watch_label }}</button>

@@ -569,7 +569,7 @@ def test_mediawiki_prop_info_inprop(user, api_client):
     assert response.status_code == 200
     page = response.data["query"]["pages"][str(page_id)]
     assert page["fullurl"] == "/wiki/Compat%20Info"
-    assert page["editurl"] == "/wiki/Compat%20Info/edit"
+    assert page["editurl"] == "/wiki/Compat%20Info?action=edit"
     assert page["protection"] == [{"type": "edit", "level": "sysop", "expiry": "infinite"}]
     assert unknown.status_code == 400
     assert "inprop" in unknown.data["error"]["details"]

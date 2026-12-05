@@ -38,10 +38,22 @@ from apps.user.services.watchlist import is_watching, unwatch_page, watch_page
 from apps.template.services.transclusion import expand_templates
 
 from apps.webui.forms import EditPageForm, UploadFileForm
+from apps.webui.links import wiki_edit_url
 
 
 def page_view(request, title: str) -> HttpResponse:
-    """Render a page as escaped text or permanently redirect to its canonical title."""
+    """Render a page, or dispatch a query action to edit/history/watch."""
+    action = request.GET.get("action")
+    if action == "edit":
+        return edit_view(request, title)
+    if action == "history":
+        from apps.webui.views.navigation import history_view
+
+        return history_view(request, title)
+    if action == "watch":
+        return watch_view(request, title)
+    if action:
+        raise Http404
     try:
         resolution = resolve_title(title)
     except PageNotFound as exc:
@@ -63,7 +75,7 @@ def page_view(request, title: str) -> HttpResponse:
             "webui/missing.html",
             {
                 "title": normalized.full_title,
-                "edit_url": reverse("wiki-edit", kwargs={"title": normalized.full_title}),
+                "edit_url": wiki_edit_url(normalized.full_title),
             },
             status=404,
         )
@@ -158,14 +170,11 @@ def page_view(request, title: str) -> HttpResponse:
             "watch_action": "unwatch" if watching else "watch",
             "watch_label": "Unwatch" if watching else "Watch",
             "can_edit": can(request.user, "edit", page),
-            "edit_url": reverse(
-                "wiki-edit",
-                kwargs={
-                    "title": _full_title(
-                        resolution.canonical_binding.namespace,
-                        resolution.canonical_binding.display_title,
-                    )
-                },
+            "edit_url": wiki_edit_url(
+                _full_title(
+                    resolution.canonical_binding.namespace,
+                    resolution.canonical_binding.display_title,
+                )
             ),
         },
     )
@@ -189,9 +198,7 @@ def edit_view(request, title: str) -> HttpResponse:
         resolution.canonical_binding.display_title,
     )
     if request.method == "GET" and (resolution.is_alias or resolution.is_redirect):
-        return HttpResponsePermanentRedirect(
-            reverse("wiki-edit", kwargs={"title": canonical_title})
-        )
+        return HttpResponsePermanentRedirect(wiki_edit_url(canonical_title))
     if not can(request.user, "edit", page):
         return HttpResponseForbidden("You do not have permission to edit this page.")
 

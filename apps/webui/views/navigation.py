@@ -30,6 +30,7 @@ from apps.core.services.parser import render_markdown_text, render_wikitext
 from apps.core.services.revisions import get_revision_state, resolve_revision
 from apps.core.services.titles import resolve_title
 from apps.file.services.files import image_url_map
+from apps.webui.links import wiki_edit_url, wiki_history_url
 from apps.property.selectors import category_members
 from apps.user.services.watchlist import watchlist_pages
 from apps.search.services.index import search_documents, search_snippet
@@ -75,9 +76,7 @@ def history_view(request, title: str) -> HttpResponse:
         resolution.canonical_binding.display_title,
     )
     if resolution.is_alias or resolution.is_redirect:
-        return HttpResponsePermanentRedirect(
-            reverse("wiki-history", kwargs={"title": canonical_title})
-        )
+        return HttpResponsePermanentRedirect(wiki_history_url(canonical_title))
 
     revisions = page_history(page)
     if not can_review_suppressed(request.user):
@@ -133,10 +132,7 @@ def revision_view(request, lookup: str) -> HttpResponse:
             "revision": revision,
             "content": content,
             "page_url": _page_url(page),
-            "history_url": reverse(
-                "wiki-history",
-                kwargs={"title": _full_title(page.namespace, page_title)},
-            ),
+            "history_url": wiki_history_url(_full_title(page.namespace, page_title)),
         },
     )
 
@@ -245,6 +241,6 @@ def category_view(request, normalized) -> HttpResponse:
         {
             "title": normalized.full_title,
             "rows": rows,
-            "edit_url": reverse("wiki-edit", kwargs={"title": normalized.full_title}),
+            "edit_url": wiki_edit_url(normalized.full_title),
         },
     )
