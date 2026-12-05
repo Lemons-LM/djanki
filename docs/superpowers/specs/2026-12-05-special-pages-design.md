@@ -177,13 +177,16 @@ Both models are written by `apps/core/services/links.py`:
 
 1. Trim whitespace; strip a `#fragment` suffix; drop a target that is empty after
    stripping (a pure section link is not a page reference).
-2. Strip one leading `:` so `[[:Category:Foo]]` references the category page
-   instead of the main-namespace title `Category:Foo`.
+2. Note a leading `:` and remove it; it forces the main namespace after namespace
+   parsing (`[[:Category:Foo]]` references the category page, and `{{:Foo}}`
+   transcludes a main-namespace page).
 3. Map the `Image:` alias to the configured `File` namespace name before
    normalization (`[[Image:Foo]]` is a file reference).
-4. Normalize with `normalize_title(raw, MAIN)`; skip invalid titles. Store the
-   normalized `namespace`/`normalized_title` and a `display_title` without the
-   fragment or leading colon.
+4. Normalize with `normalize_title(raw, MAIN)` for `kind=link` and
+   `normalize_title(raw, TEMPLATE)` for `kind=transclusion`, except that a leading
+   colon forces `MAIN`. Skip invalid titles. Store the normalized
+   `namespace`/`normalized_title` and a `display_title` without the fragment or
+   leading colon.
 
 No `target_page` FK: resolution is always joined against active `TitleBinding`
 rows. This avoids stale targets when titles are created, moved or deleted.
