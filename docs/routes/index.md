@@ -63,6 +63,11 @@ See [API app](../apps/api/index.md) for request/response details.
 | GET/POST | `/upload/` |
 | GET | `/wiki/Category:{name}` |
 | GET | `/search/?q=...` |
+| GET | `/special/` |
+| GET | `/special/<slug>/` |
+| GET | `/special/random/` |
+| GET | `/special/maintenance/` |
+| POST | `/special/maintenance/<slug>/` |
 | GET | `/api/schema/`, `/api/docs/` |
 
 `{revid-or-slug}` accepts a decimal global revid or `p{page_id}-r{page_rev_number}`.

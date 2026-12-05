@@ -1,0 +1,35 @@
+{% extends "webui/special/base.html" %}
+{% block title %}{{ listing.title }}{% endblock %}
+{% block content %}
+  <h1>{{ listing.title }}</h1>
+  <p>{{ listing.description }}</p>
+  <table>
+    <thead>
+      <tr>
+        {% for column in columns %}<th>{{ column.label }}</th>{% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+        <tr>
+          {% for cell in row %}
+            <td>{% if cell.url %}<a href="{{ cell.url }}">{{ cell.text }}</a>{% else %}{{ cell.text }}{% endif %}</td>
+          {% endfor %}
+        </tr>
+      {% empty %}
+        <tr><td colspan="{{ columns|length }}">{{ listing.empty_message }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if page_obj.has_other_pages %}
+    <p>
+      {% if page_obj.has_previous %}
+        <a href="?page={{ page_obj.previous_page_number }}{{ page_query }}">Newer</a>
+      {% endif %}
+      Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+      {% if page_obj.has_next %}
+        <a href="?page={{ page_obj.next_page_number }}{{ page_query }}">Older</a>
+      {% endif %}
+    </p>
+  {% endif %}
+{% endblock %}

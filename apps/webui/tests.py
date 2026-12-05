@@ -551,3 +551,32 @@ def test_page_titles_can_contain_action_like_suffixes(user):
     assert b"Parent page" not in viewed.content
     assert edited.status_code == 200
     assert b"Child page" in edited.content
+
+
+def test_special_index_and_listing_render(user):
+    """The special index and a registered listing render for readers."""
+    create_page(title="Visible Special", main_content="[[Gone]]", author=user)
+    client = Client()
+    client.force_login(user)
+
+    assert client.get("/special/").status_code == 200
+    response = client.get("/special/new-pages/")
+
+    assert response.status_code == 200
+    assert b"Visible Special" in response.content
+
+
+def test_special_listing_requires_read(plain_user):
+    """A caller without core.read is rejected."""
+    client = Client()
+    client.force_login(plain_user)
+
+    assert client.get("/special/new-pages/").status_code == 403
+
+
+def test_unknown_special_listing_is_404(user):
+    """An unregistered slug is not a listing."""
+    client = Client()
+    client.force_login(user)
+
+    assert client.get("/special/nope/").status_code == 404

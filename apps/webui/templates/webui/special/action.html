@@ -1,0 +1,27 @@
+{% extends "webui/special/base.html" %}
+{% block title %}Maintenance actions{% endblock %}
+{% block content %}
+  <h1>Maintenance actions</h1>
+  {% if actions %}
+    <ul>
+      {% for action in actions %}
+        <li>
+          <h2>{{ action.label }}</h2>
+          <p>{{ action.description }}</p>
+          <form method="post" action="{% url 'wiki-special-action' action.slug %}">
+            {% csrf_token %}
+            {% if action.supports_check %}
+              <button type="submit" name="mode" value="check">Check</button>
+            {% endif %}
+            {% if action.requires_confirm %}
+              <label><input type="checkbox" name="confirm" value="yes"> I understand</label>
+            {% endif %}
+            <button type="submit" name="mode" value="run">Run</button>
+          </form>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>No maintenance actions are registered.</p>
+  {% endif %}
+{% endblock %}

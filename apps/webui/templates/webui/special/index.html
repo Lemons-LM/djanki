@@ -1,0 +1,19 @@
+{% extends "webui/special/base.html" %}
+{% block title %}Special pages{% endblock %}
+{% block content %}
+  <h1>Special pages</h1>
+  {% for section, listings in sections %}
+    <h2>{{ section|title }}</h2>
+    <ul>
+      {% for listing in listings %}
+        <li>
+          <a href="{% url 'wiki-special-listing' listing.slug %}">{{ listing.title }}</a>
+          — {{ listing.description }}
+        </li>
+      {% endfor %}
+    </ul>
+  {% empty %}
+    <p>No listings are registered.</p>
+  {% endfor %}
+  <p><a href="{{ maintenance_url }}">Maintenance actions</a></p>
+{% endblock %}

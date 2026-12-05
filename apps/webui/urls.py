@@ -11,6 +11,13 @@ from apps.webui.views.navigation import (
     watchlist_view,
 )
 from apps.webui.views.pages import edit_view, page_view, watch_view, upload_view
+from apps.webui.views.special import (
+    special_action_view,
+    special_index_view,
+    special_listing_view,
+    special_maintenance_view,
+    special_random_view,
+)
 
 urlpatterns = [
     path("", home_view, name="wiki-home"),
@@ -18,6 +25,19 @@ urlpatterns = [
     path("watchlist/", watchlist_view, name="wiki-watchlist"),
     path("upload/", upload_view, name="wiki-upload"),
     path("search/", search_view, name="wiki-search"),
+    path("special/", special_index_view, name="wiki-special-index"),
+    path(
+        "special/maintenance/",
+        special_maintenance_view,
+        name="wiki-special-maintenance",
+    ),
+    path(
+        "special/maintenance/<slug:action>/",
+        special_action_view,
+        name="wiki-special-action",
+    ),
+    path("special/random/", special_random_view, name="wiki-special-random"),
+    path("special/<slug:listing>/", special_listing_view, name="wiki-special-listing"),
     path("r/<str:lookup>", revision_view, name="wiki-revision"),
     path("edit/<path:title>", edit_view, name="wiki-edit"),
     path("history/<path:title>", history_view, name="wiki-history"),
