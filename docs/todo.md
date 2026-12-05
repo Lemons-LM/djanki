@@ -100,9 +100,9 @@ tracks the remaining work. Development guides are in
   `revision.deleted` and `revision.restored` are written in the write transaction;
   `relay_outbox` delivers them at least once, records failures for retry and marks
   delivered events.
-- Browser navigation: revision history, revision permalinks, recent changes, search
-  and a home page (Main Page redirect or page index), with links from rendered pages
-  and suppressed-revision filtering.
+- Browser navigation: revision history, revision permalinks, `?oldid=` links,
+  recent changes, search and a home page (Main Page redirect or page index), with
+  links from rendered pages and suppressed-revision filtering.
 - Search ranking: title matches rank before text/property matches, with newest-first
   ordering inside each tier; the search-v1 contract still leaves order unspecified.
 - MediaWiki `action=query&prop=revisions`: `rvlimit`/`rvprop` select revision fields

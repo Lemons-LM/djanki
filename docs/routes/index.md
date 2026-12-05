@@ -49,7 +49,7 @@ See [API app](../apps/api/index.md) for request/response details.
 | GET | `/internal/v1/search` (shared internal token) |
 | GET/POST | `/api.php` |
 | GET | `/` |
-| GET | `/wiki/{title}` |
+| GET | `/wiki/{title}` (`?oldid=` redirects to `/r/...`) |
 | GET | `/wiki/{title}/history` |
 | GET/POST | `/wiki/{title}/edit` |
 | GET | `/r/{revid-or-slug}` |
@@ -63,5 +63,4 @@ See [API app](../apps/api/index.md) for request/response details.
 
 Page rendering, canonical redirects, main-slot editing, revision history, revision
 permalinks, recent changes, browser search, a home page and basic wikitext HTML
-rendering (headings, links, lists, emphasis) are implemented. Tables, image/file links, `oldid` URLs and
-broader navigation remain future work.
+rendering (headings, links, lists, emphasis) are implemented. Tables, image/file links and broader navigation remain future work.

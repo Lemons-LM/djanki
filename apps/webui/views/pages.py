@@ -15,16 +15,18 @@ from apps.core.constants import SlotRole
 from apps.core.exceptions import (
     ContentValidationError,
     EditConflict,
+    InvalidRevisionSlug,
     InvalidTitle,
     PageNotFound,
     PermissionDenied,
     RedirectLoop,
+    RevisionNotFound,
 )
 from apps.core.namespaces import namespace_name
-from apps.core.permissions import can
+from apps.core.permissions import can, can_review_suppressed
 from apps.core.services.pages import edit_page
 from apps.core.services.parser import render_wikitext
-from apps.core.services.revisions import get_revision_state
+from apps.core.services.revisions import get_revision_state, resolve_revision
 from apps.core.services.titles import resolve_title
 from apps.template.services.transclusion import expand_templates
 
@@ -41,6 +43,18 @@ def page_view(request, title: str) -> HttpResponse:
     page = resolution.page
     if not can(request.user, "read", page):
         raise Http404
+
+    oldid = request.GET.get("oldid")
+    if oldid:
+        try:
+            target_revision = resolve_revision(oldid)
+        except (InvalidRevisionSlug, RevisionNotFound) as exc:
+            raise Http404 from exc
+        if target_revision.page_id != page.pk:
+            raise Http404
+        if target_revision.suppressed and not can_review_suppressed(request.user):
+            raise Http404
+        return HttpResponseRedirect(reverse("wiki-revision", kwargs={"lookup": oldid}))
 
     if resolution.is_alias or resolution.is_redirect:
         canonical_path = reverse(

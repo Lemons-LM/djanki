@@ -182,6 +182,36 @@ def test_home_respects_the_read_policy(user):
     assert response.status_code == 404
 
 
+def test_page_view_oldid_redirects_to_the_revision_permalink(user):
+    """``?oldid=`` resolves to the canonical revision permalink."""
+    page = create_page(title="Oldid Page", main_content="One", author=user).value
+    first_revid = page.current_revision_id
+    assert first_revid is not None
+    edit_page(page_id=page.pk, author=user, base_revid=first_revid, main="Two")
+    client = Client()
+    client.force_login(user)
+
+    response = client.get("/wiki/Oldid_Page", {"oldid": str(first_revid)})
+
+    assert response.status_code == 302
+    assert response["Location"] == f"/r/{first_revid}"
+
+
+def test_page_view_rejects_cross_page_and_missing_oldid(user):
+    """A revision from another page, or a missing revision, is a 404."""
+    first = create_page(title="Oldid One", main_content="One", author=user).value
+    second = create_page(title="Oldid Two", main_content="Two", author=user).value
+    client = Client()
+    client.force_login(user)
+
+    cross_page = client.get("/wiki/Oldid_One", {"oldid": str(second.current_revision_id)})
+    missing = client.get("/wiki/Oldid_One", {"oldid": "999999"})
+
+    assert first.pk != second.pk
+    assert cross_page.status_code == 404
+    assert missing.status_code == 404
+
+
 def test_history_view_lists_revisions_and_links_permalinks(user):
     """The history route lists every revision with a permalink."""
     page = create_page(title="History Page", main_content="One", author=user).value
