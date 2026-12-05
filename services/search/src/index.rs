@@ -149,6 +149,37 @@ fn ceiling_boundary(text: &str, mut index: usize) -> usize {
     index
 }
 
+/// Serialize a document as a JSON object.
+pub fn document_json(document: &Document) -> String {
+    format!(
+        "{{\"page_id\":{},\"revision_id\":{},\"title\":\"{}\",\"text\":\"{}\",\"properties\":\"{}\"}}",
+        document.page_id,
+        document.revision_id,
+        crate::json::escape(&document.title),
+        crate::json::escape(&document.text),
+        crate::json::escape(&document.properties)
+    )
+}
+
+/// Build a document from a persisted JSON object.
+pub fn document_from_json(value: &crate::json::Json) -> Option<Document> {
+    let page_id = match value.get("page_id")? {
+        crate::json::Json::Number(number) => *number as u64,
+        _ => return None,
+    };
+    let revision_id = match value.get("revision_id")? {
+        crate::json::Json::Number(number) => *number as u64,
+        _ => page_id,
+    };
+    Some(Document {
+        page_id,
+        revision_id,
+        title: value.get("title")?.as_str()?.to_string(),
+        text: value.get("text")?.as_str()?.to_string(),
+        properties: value.get("properties")?.as_str()?.to_string(),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

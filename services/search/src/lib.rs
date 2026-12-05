@@ -6,5 +6,6 @@
 
 pub mod index;
 pub mod json;
+pub mod store;
 
 pub use index::{Document, Hit, Index};

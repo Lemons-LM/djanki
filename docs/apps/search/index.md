@@ -36,7 +36,8 @@ makes search replaceable. Two implementations satisfy search-v1:
   `GET /internal/v1/search`, plus `POST /internal/v1/index`,
   `DELETE /internal/v1/index/{page_id}` and `POST /internal/v1/index/reset` on
   `DJANKI_SEARCH_BIND` (default `127.0.0.1:8788`), gated by
-  `DJANKI_INTERNAL_TOKEN`.
+  `DJANKI_INTERNAL_TOKEN`. Set `DJANKI_SEARCH_INDEX_PATH` to persist the index as
+  an append-only JSONL log replayed at startup; without it the index is in memory.
 - **Database projection** — `SearchDocument` with `icontains` matching, the default
   query path for the public REST API and the web UI.
 
@@ -63,7 +64,8 @@ the index and push every visible current page.
 
 ## Limitations
 
-The Rust index is in memory: a restart requires `push_search_index`. Persistence and
-relevance ranking (tantivy/OpenSearch) remain. The database projection stays the
+The Rust index persists through `DJANKI_SEARCH_INDEX_PATH` (append-only JSONL,
+replayed at startup); if that variable is unset, a restart requires
+`push_search_index`. Relevance ranking (tantivy/OpenSearch) remains. The database projection stays the
 public read path until the gateway tier is built; both satisfy the same contract.
 Ranking prefers title matches, then update time, and is not fixed by search-v1.

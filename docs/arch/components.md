@@ -136,8 +136,8 @@ A component is replaceable only when every box is checked:
 | Contracts and catalog | Delivered for parser (parse-v1, render-v1), search (search-v1) and events (events-v1), with conformance suites in CI |
 | Rust parser service | Delivered: `services/parser` passes both fixtures; Django uses it with `DJANKI_PARSER_SERVICE_URL` |
 | Transactional outbox | Delivered: revision and page events are written in the write transaction and relayed at least once |
-| Rust search indexer/query | Delivered: `services/search` passes search-v1, is fed by the outbox sink, and supports full rebuilds; the index is in memory |
-| Search persistence and ranking | Remaining: durable index storage (tantivy/OpenSearch) and relevance tuning |
+| Rust search indexer/query | Delivered: `services/search` passes search-v1, is fed by the outbox sink, supports full rebuilds and persists through an append-only log |
+| Search ranking and scale | Remaining: relevance tuning and a dedicated engine (tantivy/OpenSearch) at scale |
 | Go read/gateway tier | Not built; measurement-gated by origin read QPS or framework CPU, not scheduled |
 | Core implementation-language change | Not planned |
 

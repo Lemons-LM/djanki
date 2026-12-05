@@ -16,6 +16,7 @@ use std::time::Duration;
 
 use djanki_search::index::{Document, Index};
 use djanki_search::json::{self, Json};
+use djanki_search::store::EventLog;
 
 const MAX_BODY_BYTES: usize = 2_000_000;
 const MAX_HEADER_BYTES: usize = 64 * 1024;
@@ -48,14 +49,16 @@ fn main() {
             "configured"
         }
     );
-    let index = Arc::new(Mutex::new(Index::new()));
+    let log = Arc::new(EventLog::from_env());
+    let index = Arc::new(Mutex::new(log.load()));
     for stream in listener.incoming() {
         match stream {
             Ok(stream) => {
                 let config = config.clone();
                 let index = Arc::clone(&index);
+                let log = Arc::clone(&log);
                 thread::spawn(move || {
-                    if let Err(error) = handle(stream, &config, &index) {
+                    if let Err(error) = handle(stream, &config, &index, &log) {
                         eprintln!("request failed: {error}");
                     }
                 });
@@ -65,7 +68,12 @@ fn main() {
     }
 }
 
-fn handle(stream: TcpStream, config: &Config, index: &Arc<Mutex<Index>>) -> std::io::Result<()> {
+fn handle(
+    stream: TcpStream,
+    config: &Config,
+    index: &Arc<Mutex<Index>>,
+    log: &Arc<EventLog>,
+) -> std::io::Result<()> {
     stream.set_read_timeout(Some(Duration::from_secs(10)))?;
     stream.set_write_timeout(Some(Duration::from_secs(10)))?;
     let mut writer = stream.try_clone()?;
@@ -162,12 +170,13 @@ fn handle(stream: TcpStream, config: &Config, index: &Arc<Mutex<Index>>) -> std:
     }
 
     match (method.as_str(), path.as_str()) {
-        ("POST", "/internal/v1/index") => handle_index(&mut writer, index, &body),
+        ("POST", "/internal/v1/index") => handle_index(&mut writer, index, log, &body),
         ("DELETE", path) if path.starts_with("/internal/v1/index/") => {
             let page_id = path.trim_start_matches("/internal/v1/index/");
             match page_id.parse::<u64>() {
                 Ok(page_id) => {
                     index.lock().expect("index lock").remove(page_id);
+                    log.append_remove(page_id);
                     respond(&mut writer, "200 OK", "application/json", "{\"ok\":true}", None)
                 }
                 Err(_) => respond_json_error(&mut writer, "400 Bad Request", "validation_error", "invalid page id"),
@@ -175,6 +184,7 @@ fn handle(stream: TcpStream, config: &Config, index: &Arc<Mutex<Index>>) -> std:
         }
         ("POST", "/internal/v1/index/reset") => {
             index.lock().expect("index lock").reset();
+            log.append_reset();
             respond(&mut writer, "200 OK", "application/json", "{\"ok\":true}", None)
         }
         ("GET", "/internal/v1/search") => handle_search(&mut writer, index, &query),
@@ -192,6 +202,7 @@ fn handle(stream: TcpStream, config: &Config, index: &Arc<Mutex<Index>>) -> std:
 fn handle_index(
     writer: &mut TcpStream,
     index: &Arc<Mutex<Index>>,
+    log: &Arc<EventLog>,
     body: &[u8],
 ) -> std::io::Result<()> {
     let Ok(text) = std::str::from_utf8(body) else {
@@ -239,19 +250,33 @@ fn handle_index(
         _ => None,
     });
     let mut index = index.lock().expect("index lock");
-    let page_id = match page_id {
-        Some(page_id) => {
-            index.upsert(Document {
+    let document = match page_id {
+        Some(page_id) => Document {
+            page_id,
+            revision_id: revision_id.unwrap_or(page_id),
+            title: title.to_string(),
+            text: document_text.to_string(),
+            properties,
+        },
+        None => {
+            let properties = properties.clone();
+            let page_id = index.index_anonymous(
+                title.to_string(),
+                document_text.to_string(),
+                properties.clone(),
+            );
+            Document {
                 page_id,
-                revision_id: revision_id.unwrap_or(page_id),
+                revision_id: page_id * 100,
                 title: title.to_string(),
                 text: document_text.to_string(),
                 properties,
-            });
-            page_id
+            }
         }
-        None => index.index_anonymous(title.to_string(), document_text.to_string(), properties),
     };
+    let page_id = document.page_id;
+    index.upsert(document.clone());
+    log.append_upsert(&document);
     let body = format!("{{\"ok\":true,\"page_id\":{page_id}}}");
     respond(writer, "200 OK", "application/json", &body, None)
 }
