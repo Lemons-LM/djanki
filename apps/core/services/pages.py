@@ -20,6 +20,7 @@ from apps.core.exceptions import (
     TitleConflict,
 )
 from apps.core.models.content import Content
+from apps.core.models.link_binding import ExternalLinkBinding, LinkBinding
 from apps.core.hooks import emit_operation
 from apps.core.models.page import Page
 from apps.core.models.revision import Revision
@@ -289,7 +290,7 @@ def edit_page(
 
 
 def _release_active_projections(page: Page, revision) -> None:
-    """Release active title, category and file-usage bindings for a page."""
+    """Release active title, category, file-usage and link bindings for a page."""
     now = timezone.now()
     page.title_bindings.filter(released_at__isnull=True).update(
         released_at=now,
@@ -300,6 +301,14 @@ def _release_active_projections(page: Page, revision) -> None:
         released_revision=revision,
     )
     page.file_usage_bindings.filter(released_at__isnull=True).update(
+        released_at=now,
+        released_revision=revision,
+    )
+    LinkBinding.objects.filter(source_page=page, released_at__isnull=True).update(
+        released_at=now,
+        released_revision=revision,
+    )
+    ExternalLinkBinding.objects.filter(source_page=page, released_at__isnull=True).update(
         released_at=now,
         released_revision=revision,
     )

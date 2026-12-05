@@ -1,9 +1,11 @@
 """Tests for the link and external-link projections."""
 
 import pytest
+from django.core.management import call_command
 
 from apps.core.models.link_binding import ExternalLinkBinding, LinkBinding
 from apps.core.services.links import rebuild_link_bindings
+from apps.core.services.pages import delete_page, restore_page
 from tests.factories import make_page, make_revision
 
 pytestmark = pytest.mark.django_db
@@ -75,3 +77,25 @@ def test_rebuild_check_reports_drift(user):
     report = rebuild_link_bindings(check_only=True)
     assert report.drift == 1
     assert not LinkBinding.objects.filter(source_page=page).exists()
+
+
+def test_delete_releases_links_and_restore_recreates_them(user):
+    """Soft delete releases references; restore resynchronizes them."""
+    page = make_page(title="Lifecycle", main="[[Kept]]", author=user)
+    assert page.current_revision_id is not None
+    delete_page(page_id=page.pk, author=user, base_revid=page.current_revision_id)
+    assert not LinkBinding.objects.filter(source_page=page, released_at__isnull=True).exists()
+
+    page.refresh_from_db()
+    assert page.current_revision_id is not None
+    restore_page(page_id=page.pk, author=user, base_revid=page.current_revision_id)
+    assert LinkBinding.objects.filter(source_page=page, released_at__isnull=True).exists()
+
+
+def test_rebuild_command_check_reports_drift(user, capsys):
+    """The management command prints the report including drift."""
+    page = make_page(title="Command", main="[[One]]", author=user)
+    LinkBinding.objects.filter(source_page=page).delete()
+    call_command("rebuild_link_bindings", "--check")
+    output = capsys.readouterr().out
+    assert "drift=1" in output

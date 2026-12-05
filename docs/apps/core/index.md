@@ -157,6 +157,8 @@ New domain errors: `paragraph_locked` (409), `merge_proposal_not_found` (404),
 
 - `rebuild_title_bindings [--check]` — rebuild the title projection from current
   revisions.
+- `rebuild_link_bindings [--check]` — rebuild `LinkBinding` and
+  `ExternalLinkBinding` rows from every current revision and report drift.
 - `gc_content [--check] [--batch-size N]` — delete `Content` rows that no revision
   slot references and report reclaimed bytes. Referenced rows are never touched
   (`RevisionSlot.content` is `on_delete=PROTECT`).
