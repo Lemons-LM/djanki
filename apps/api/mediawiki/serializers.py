@@ -45,6 +45,7 @@ class MediaWikiActionSerializer(serializers.Serializer):
         required=False,
         default="ids|timestamp|user|comment|size|flags",
     )
+    inprop = serializers.CharField(required=False, allow_blank=True, default="")
     list = serializers.CharField(required=False, default="")
     aplimit = serializers.IntegerField(required=False, default=10, min_value=1, max_value=500)
     srlimit = serializers.IntegerField(required=False, default=10, min_value=1, max_value=500)
@@ -86,6 +87,7 @@ class MediaWikiActionSerializer(serializers.Serializer):
     SUPPORTED_RVPROPS = frozenset(
         {"ids", "timestamp", "user", "comment", "size", "flags", "content"}
     )
+    SUPPORTED_INPROPS = frozenset({"url", "protection"})
     SUPPORTED_LISTS = frozenset(
         {"allpages", "allimages", "search", "recentchanges", "prefixsearch", "logevents"}
     )
@@ -158,8 +160,13 @@ class MediaWikiActionSerializer(serializers.Serializer):
             unknown_rvprops = rvprops - self.SUPPORTED_RVPROPS
             if unknown_rvprops:
                 raise serializers.ValidationError({"rvprop": sorted(unknown_rvprops)})
+            inprops = self._csv_set(attrs["inprop"])
+            unknown_inprops = inprops - self.SUPPORTED_INPROPS
+            if unknown_inprops:
+                raise serializers.ValidationError({"inprop": sorted(unknown_inprops)})
             attrs["prop_set"] = props
             attrs["rvprop_set"] = rvprops
+            attrs["inprop_set"] = inprops
             attrs["list_set"] = list_modules
         elif attrs["list"]:
             raise serializers.ValidationError({"list": "List modules are query-only."})

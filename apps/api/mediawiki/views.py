@@ -140,7 +140,31 @@ class MediaWikiActionView(APIView):
             page_payload["links"] = self._link_rows(main_content.text)
         if "images" in props:
             page_payload["images"] = self._image_rows(main_content.text)
+        if "info" in props:
+            inprops = values.get("inprop_set", set())
+            if "url" in inprops:
+                full_title = _full_title(page.primary_title, page.namespace)
+                page_payload["fullurl"] = reverse("wiki-page", kwargs={"title": full_title})
+                page_payload["editurl"] = reverse("wiki-edit", kwargs={"title": full_title})
+            if "protection" in inprops:
+                page_payload["protection"] = self._protection_rows(page)
         return Response({"query": {"pages": {str(page.pk): page_payload}}})
+
+    def _protection_rows(self, page) -> list[dict]:
+        """Return active protection rows in the MediaWiki info shape."""
+        return [
+            {
+                "type": protection.action,
+                "level": protection.level,
+                "expiry": (
+                    protection.expires_at.isoformat()
+                    if protection.expires_at is not None
+                    else "infinite"
+                ),
+            }
+            for protection in page.protections.order_by("action")
+            if protection.is_active
+        ]
 
     def _image_info(self, request, title: str, file_namespace: int) -> Response:
         """Return metadata for a File-namespace title."""

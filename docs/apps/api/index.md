@@ -222,7 +222,9 @@ key back (including `continue`) to fetch the next page. `allpages`/`prefixsearch
 tokens are title keys, while `search`/`recentchanges`/`logevents` tokens are offsets.
 An exhausted module omits `continue`.
 
-`action=query` supports `prop=info|revisions|categories|links|images|imageinfo`. `categories` reads
+`action=query` supports `prop=info|revisions|categories|links|images|imageinfo`.
+`inprop=url|protection` adds `fullurl`/`editurl` and active protection rows to
+`prop=info`; unknown inprops are a `400`. `categories` reads
 the properties slot and emits registered category-namespace titles; `links` uses the
 parser's link extraction, strips fragments, deduplicates and resolves namespace
 prefixes; `images` lists unique file links as File-namespace titles; `imageinfo` on a

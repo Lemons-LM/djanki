@@ -150,6 +150,8 @@ tracks the remaining work. Development guides are in
   main-slot diffs with page, suppression and parent checks.
 - Renderer definition lists: `;`/`:` lines become `dl`/`dt`/`dd`, including the
   same-line `; term : definition` form.
+- MediaWiki `prop=info&inprop=url|protection`: page/edit URLs and active
+  protection rows with explicit validation for unknown inprops.
 - Contract conformance is an explicit CI step (`parser`, `search`, `outbox` suites),
   and `docs/common/index.md` now documents the real `common/` helpers and the
   intentional `infrastructure/` placeholder.

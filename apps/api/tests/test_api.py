@@ -531,6 +531,46 @@ def test_mediawiki_list_allimages(user, api_client, settings, tmp_path):
     assert "continue" not in second.data
 
 
+def test_mediawiki_prop_info_inprop(user, api_client):
+    """``inprop=url|protection`` adds URLs and active protection rows."""
+    from apps.core.services.protection import protect_page
+
+    created = api_client.post(
+        "/api/v1/pages/", {"title": "Compat Info", "main": "Text"}, format="json"
+    )
+    page_id = created.data["id"]
+    revision_id = created.data["current_revision"]["revid"]
+    protect_page(
+        page_id=page_id,
+        author=user,
+        protection={"edit": "sysop"},
+        base_revid=revision_id,
+        reason="test",
+    )
+
+    response = api_client.get(
+        "/api.php",
+        {
+            "action": "query",
+            "title": "Compat Info",
+            "prop": "info",
+            "inprop": "url|protection",
+        },
+    )
+    unknown = api_client.get(
+        "/api.php",
+        {"action": "query", "title": "Compat Info", "inprop": "watchers"},
+    )
+
+    assert response.status_code == 200
+    page = response.data["query"]["pages"][str(page_id)]
+    assert page["fullurl"] == "/wiki/Compat%20Info"
+    assert page["editurl"] == "/wiki/Compat%20Info/edit"
+    assert page["protection"] == [{"type": "edit", "level": "sysop", "expiry": "infinite"}]
+    assert unknown.status_code == 400
+    assert "inprop" in unknown.data["error"]["details"]
+
+
 def test_mediawiki_query_prop_images(api_client):
     """``prop=images`` returns unique file links as File-namespace titles."""
     created = api_client.post(
