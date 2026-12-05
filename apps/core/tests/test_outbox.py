@@ -1,5 +1,7 @@
 """Tests for transactional outbox recording and relay."""
 
+import logging
+
 import pytest
 from django.core.management import call_command
 
@@ -145,6 +147,24 @@ def test_relay_honours_the_limit(user):
 
     assert relay_outbox(limit=1, sink=lambda envelope: None) == 1
     assert OutboxEvent.objects.filter(delivered_at__isnull=True).count() == 1
+
+
+def test_default_sink_does_not_log_user_content(user, caplog):
+    """The default sink logs routing metadata; payload text stays out of info logs."""
+    create_page(
+        title="Outbox Privacy",
+        main_content="Text",
+        author=user,
+        comment="secret edit summary",
+    )
+
+    with caplog.at_level(logging.INFO):
+        assert relay_outbox() == 1
+
+    assert "revision.created" in caplog.text
+    assert "secret edit summary" not in caplog.text
+    assert "Outbox Privacy" not in caplog.text
+    assert '"aggregate"' in caplog.text
 
 
 def test_relay_command_uses_the_configured_sink(user, settings):

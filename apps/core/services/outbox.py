@@ -25,8 +25,17 @@ OutboxSink = Callable[[dict[str, object]], None]
 
 
 def log_sink(envelope: dict[str, object]) -> None:
-    """Default sink: write the envelope to the application log as JSON."""
-    logger.info("outbox event %s", json.dumps(envelope, ensure_ascii=False, sort_keys=True))
+    """Default sink: log envelope metadata without user content.
+
+    Payloads can contain titles, comments and actor names, so the info log carries
+    only routing metadata; the full envelope is available at debug level. Point
+    ``DJANKI_OUTBOX_SINK`` at a real sink to consume the payload.
+    """
+    metadata = {
+        key: envelope[key] for key in ("id", "type", "version", "occurred_at", "aggregate")
+    }
+    logger.info("outbox event %s", json.dumps(metadata, ensure_ascii=False, sort_keys=True))
+    logger.debug("outbox payload %s", json.dumps(envelope, ensure_ascii=False, sort_keys=True))
 
 
 def resolve_sink(path: str | None = None) -> OutboxSink:

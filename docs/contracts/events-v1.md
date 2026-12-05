@@ -81,7 +81,10 @@ uv run python manage.py relay_outbox --limit 100
 ```
 
 The sink defaults to `DJANKI_OUTBOX_SINK`, a dotted path to a callable that accepts
-one envelope. The built-in default logs the envelope as JSON. Override per run with
+one envelope. The built-in default logs routing metadata only (`id`, `type`,
+`version`, `occurred_at`, `aggregate`) at info level and the full envelope at debug
+level, so user titles, comments and actor names do not land in normal logs. Point the
+setting at a real sink to consume payloads; override per run with
 `--sink dotted.path.callable`.
 
 ## Versioning rules
