@@ -17,6 +17,7 @@ from apps.core.exceptions import PageNotFound
 from apps.core.services.pages import delete_page, edit_page, restore_page
 from apps.core.services.parser import parse_wikitext, render_wikitext
 from apps.core.services.protection import protect_page
+from apps.file.services.files import upload_file
 from apps.core.services.revisions import get_revision_state
 from apps.core.services.titles import resolve_title
 from apps.search.services.index import search_documents, search_snippet
@@ -69,7 +70,7 @@ def _full_title(display_title: str | None, namespace: int) -> str:
 
 
 class MediaWikiActionView(APIView):
-    """Expose the supported query, parse, edit, move, delete and undelete actions."""
+    """Expose the supported query, parse, edit, move, delete, undelete, protect and upload actions."""
 
     serializer_class = MediaWikiActionSerializer
 
@@ -103,6 +104,8 @@ class MediaWikiActionView(APIView):
             return self._undelete(request, values)
         if action == "protect":
             return self._protect(request, values)
+        if action == "upload":
+            return self._upload(request, values)
         return self._move(request, values)
 
     def _query(self, request, values: dict) -> Response:
@@ -526,6 +529,27 @@ class MediaWikiActionView(APIView):
                         {action: level} for action, level in values["protection_set"].items()
                     ],
                     "expiry": values["expiry"] or "infinite",
+                }
+            }
+        )
+
+    def _upload(self, request, values: dict) -> Response:
+        """Store a multipart file through the file service."""
+        uploaded = request.FILES.get("file")
+        if uploaded is None:
+            raise serializers.ValidationError({"file": "This field is required."})
+        file_record = upload_file(
+            uploaded_file=uploaded,
+            author=request.user,
+            title=values.get("filename"),
+            comment=values["comment"],
+        ).value
+        return Response(
+            {
+                "upload": {
+                    "result": "Success",
+                    "filename": file_record.title,
+                    "size": file_record.size,
                 }
             }
         )

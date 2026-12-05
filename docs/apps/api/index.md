@@ -179,7 +179,7 @@ Domain errors: 409 `paragraph_locked`, 404 `merge_proposal_not_found`, 409
 ## MediaWiki compatibility
 
 `/api.php` supports a deliberately small
-`action=query/parse/edit/move/delete/undelete/protect` subset. Queries use
+`action=query/parse/edit/move/delete/undelete/protect/upload` subset. Queries use
 GET; edits and moves use POST and require `baserevid`. Namespace prefixes from the
 current namespace registry are recognized. Requests are translated to the same core
 services as REST; unsupported actions and properties are not emulated. Success uses
@@ -190,6 +190,10 @@ The domain model remains independent of MediaWiki response shapes.
 `baserevid`/`reason`, and call `delete_page` / `restore_page`; the service enforces
 the delete permission. Undelete finds the soft-deleted page through its released
 title-binding history.
+
+`action=upload` is POST-only multipart, takes `file` plus optional `filename` and
+`comment`, and stores the file through the file service (which enforces the upload
+right).
 
 `action=protect` is POST-only, takes `title`, `protections` in MediaWiki's
 `edit=sysop|move=autoconfirmed` form, an optional ISO-8601 or `infinite` `expiry`, and

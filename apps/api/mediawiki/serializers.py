@@ -9,10 +9,19 @@ from rest_framework import serializers
 
 
 class MediaWikiActionSerializer(serializers.Serializer):
-    """Validate query, parse, edit, move, delete and undelete parameters."""
+    """Validate query, parse, edit, move, lifecycle, protection and upload parameters."""
 
     action = serializers.ChoiceField(
-        choices=["query", "parse", "edit", "move", "delete", "undelete", "protect"]
+        choices=[
+            "query",
+            "parse",
+            "edit",
+            "move",
+            "delete",
+            "undelete",
+            "protect",
+            "upload",
+        ]
     )
     format = serializers.ChoiceField(choices=["json"], required=False)
     title = serializers.CharField(required=False)
@@ -29,6 +38,7 @@ class MediaWikiActionSerializer(serializers.Serializer):
     reason = serializers.CharField(required=False, allow_blank=True, default="")
     protections = serializers.CharField(required=False, allow_blank=True, default="")
     expiry = serializers.CharField(required=False, allow_blank=True, default="")
+    filename = serializers.CharField(required=False, allow_blank=False, max_length=255)
     prop = serializers.CharField(required=False, default="info")
     rvlimit = serializers.IntegerField(required=False, default=10, min_value=1, max_value=500)
     rvprop = serializers.CharField(
@@ -123,7 +133,7 @@ class MediaWikiActionSerializer(serializers.Serializer):
 
     def validate(self, attrs):
         """Require the parameters appropriate to the selected action."""
-        allowed_parameters = {*self.fields, "from", "to", "continue"}
+        allowed_parameters = {*self.fields, "from", "to", "continue", "file"}
         unsupported = set(self.initial_data) - allowed_parameters
         if unsupported:
             raise serializers.ValidationError({"unsupported_parameters": sorted(unsupported)})
@@ -152,6 +162,8 @@ class MediaWikiActionSerializer(serializers.Serializer):
             raise serializers.ValidationError({"list": "List modules are query-only."})
         if attrs["action"] == "parse" and "page" not in attrs and "title" not in attrs:
             raise serializers.ValidationError({"page": "Parse requires a page or title."})
+        if attrs["action"] == "upload" and "file" not in self.initial_data:
+            raise serializers.ValidationError({"file": "This field is required."})
         if attrs["action"] == "protect":
             attrs["protection_set"] = self._parse_protections(attrs["protections"])
             attrs["expiry_at"] = self._parse_expiry(attrs["expiry"])
@@ -163,6 +175,7 @@ class MediaWikiActionSerializer(serializers.Serializer):
             "delete": ("title",),
             "undelete": ("title",),
             "protect": ("title",),
+            "upload": (),
         }[attrs["action"]]
         missing = [field for field in required_fields if field not in attrs]
         if missing:

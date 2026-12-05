@@ -289,6 +289,42 @@ def test_mediawiki_parse_enforces_read_permission(user):
     assert response.status_code == 403
 
 
+def test_mediawiki_upload_action(api_client, settings, tmp_path):
+    """Multipart uploads go through the file service."""
+    settings.MEDIA_ROOT = str(tmp_path)
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    upload = SimpleUploadedFile("compat.txt", b"hello world", content_type="text/plain")
+
+    response = api_client.post(
+        "/api.php",
+        {
+            "action": "upload",
+            "filename": "Compat File.txt",
+            "file": upload,
+            "comment": "first upload",
+        },
+        format="multipart",
+    )
+
+    assert response.status_code == 200
+    assert response.data["upload"]["result"] == "Success"
+    assert response.data["upload"]["filename"] == "Compat File.txt"
+    assert response.data["upload"]["size"] == len(b"hello world")
+
+
+def test_mediawiki_upload_requires_a_file_and_post(api_client):
+    """Upload without a file, or over GET, is rejected."""
+    missing = api_client.post(
+        "/api.php", {"action": "upload", "filename": "Missing.txt"}, format="json"
+    )
+    get_request = api_client.get("/api.php", {"action": "upload", "filename": "Missing.txt"})
+
+    assert missing.status_code == 400
+    assert "file" in missing.data["error"]["details"]
+    assert get_request.status_code == 400
+
+
 def test_mediawiki_protect_action(api_client):
     """Protect parses MediaWiki protection pairs and calls the core service."""
     created = api_client.post(
