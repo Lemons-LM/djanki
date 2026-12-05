@@ -160,3 +160,41 @@ def test_blocks_list_shows_active_only(user):
     body = client.get("/special/blocks/").content.decode()
 
     assert "banned-user" in body
+
+
+def test_action_requires_import_permission(plain_user):
+    """Only callers with core.import_data may run maintenance."""
+    client = Client()
+    client.force_login(plain_user)
+
+    assert client.post("/special/maintenance/rebuild-link-bindings/").status_code == 403
+
+
+def test_action_rejects_get(user):
+    """Maintenance actions are POST-only."""
+    client = Client()
+    client.force_login(user)
+
+    assert client.get("/special/maintenance/rebuild-link-bindings/").status_code == 405
+
+
+def test_action_runs_and_audits_once(user):
+    """A run executes the service and records one audit row."""
+    client = Client()
+    client.force_login(user)
+
+    response = client.post("/special/maintenance/rebuild-link-bindings/", {"mode": "run"})
+
+    assert response.status_code == 200
+    assert OperationLog.objects.filter(event="maintenance.link_bindings").count() == 1
+
+
+def test_gc_run_requires_confirmation(user):
+    """GC refuses to run without an explicit confirmation."""
+    client = Client()
+    client.force_login(user)
+
+    response = client.post("/special/maintenance/gc-content/", {"mode": "run"})
+
+    assert response.status_code == 400
+    assert "confirm" in response.content.decode()

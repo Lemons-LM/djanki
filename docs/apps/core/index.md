@@ -43,6 +43,7 @@ properties JSON.
 | `services/protection.py` | `protect_page` (re-exported from `services.pages` for compatibility) |
 | `services/titles.py` | `sync_title_bindings`, `resolve_title`, `rebuild_title_bindings` |
 | `services/links.py` | `sync_link_bindings`, `rebuild_link_bindings` |
+| `services/gc.py` | `gc_unreferenced_content` |
 | `services/moves.py` | `move_page` (rename, redirect, swap) |
 | `services/paragraphs.py` | `split_paragraph_segments`, `join_segments`, `apply_paragraph_ops`, `three_way_merge`, `hunks_from_ops` |
 | `services/locks.py` | `claim_paragraph_lock`, `release_paragraph_lock`, `active_paragraph_locks`, `locked_paragraph_conflicts` |

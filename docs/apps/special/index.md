@@ -29,10 +29,14 @@ paginates at 50 and applies read/visibility checks.
 The catalogue currently covers new pages, broken redirects, lonely pages and active
 user/IP/range blocks (ADR 0012).
 
-## Follow-up
+## Maintenance actions
 
-- Maintenance entry points that call existing commands (`rebuild_title_bindings`,
-  `rebuild_category_bindings`, `gc_content`) behind permissions.
+`GET /special/maintenance/` lists the six actions: rebuild title bindings, category
+bindings, link bindings, file usage and template bindings, plus content garbage
+collection. Each action is a CSRF-protected `POST /special/maintenance/<slug>/`
+requiring `core.import_data`; `mode=check` is read-only, `mode=run` writes and
+records one `maintenance.*` operation-log row. GC additionally requires
+`confirm=yes` for a run.
 
 ## Non-goals
 
