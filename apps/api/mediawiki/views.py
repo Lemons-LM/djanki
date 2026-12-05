@@ -10,9 +10,11 @@ from apps.core.namespaces import NAMESPACE_NAMES, namespace_name
 from apps.core.permissions import can_view_deleted, require
 from apps.core.services.moves import move_page
 from apps.core.services.pages import edit_page
+from apps.core.services.parser import render_wikitext
 from apps.core.services.revisions import get_revision_state
 from apps.core.services.titles import resolve_title
 from apps.search.services.index import search_documents, search_snippet
+from apps.template.services.transclusion import expand_templates
 
 NAMESPACE_IDS_BY_NAME = {
     name.casefold(): namespace_id for namespace_id, name in NAMESPACE_NAMES.items() if name
@@ -37,7 +39,7 @@ def _full_title(display_title: str | None, namespace: int) -> str:
 
 
 class MediaWikiActionView(APIView):
-    """Expose the supported ``query``, ``edit`` and ``move`` actions."""
+    """Expose the supported ``query``, ``parse``, ``edit`` and ``move`` actions."""
 
     serializer_class = MediaWikiActionSerializer
 
@@ -55,12 +57,14 @@ class MediaWikiActionView(APIView):
         serializer.is_valid(raise_exception=True)
         values = serializer.validated_data
         action = values["action"]
-        if is_get and action != "query":
+        if is_get and action not in ("query", "parse"):
             raise serializers.ValidationError("Write actions require POST.")
         if action == "query":
             if values.get("list_set"):
                 return self._list_query(request, values)
             return self._query(request, values)
+        if action == "parse":
+            return self._parse(request, values)
         if action == "edit":
             return self._edit(request, values)
         return self._move(request, values)
@@ -86,6 +90,29 @@ class MediaWikiActionView(APIView):
         if "revisions" in values.get("prop_set", set()):
             page_payload["revisions"] = self._revisions(request, page, values)
         return Response({"query": {"pages": {str(page.pk): page_payload}}})
+
+    def _parse(self, request, values: dict) -> Response:
+        """Render a page's current revision to HTML through the parser boundary."""
+        raw_title = values.get("page") or values["title"]
+        title, namespace = _split_title(raw_title, values["namespace"])
+        resolution = resolve_title(title, namespace)
+        page = resolution.page
+        require(request.user, "read", page)
+        revision = page.current_revision
+        if revision is None:
+            raise serializers.ValidationError("The page has no current revision.")
+        main_text = get_revision_state(revision)["main"].text
+        html = render_wikitext(expand_templates(main_text, user=request.user))
+        return Response(
+            {
+                "parse": {
+                    "title": _full_title(page.primary_title, page.namespace),
+                    "pageid": page.pk,
+                    "revid": revision.pk,
+                    "text": {"*": html},
+                }
+            }
+        )
 
     def _list_query(self, request, values: dict) -> Response:
         """Return the requested ``list`` modules for the caller."""

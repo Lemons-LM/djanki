@@ -65,7 +65,7 @@ See [ADR 0006](../../arch/decisions/0006-drf-api-and-versioning.md).
 | POST | `/api/v1/pages/{id}/merge-proposals/{pid}/decide/` | Adopt/reject paragraphs |
 | POST | `/api/v1/pages/{id}/merge-proposals/{pid}/apply/` | Land adopted paragraphs as a revision |
 | POST | `/api/v1/pages/{id}/merge-proposals/{pid}/withdraw/` | Withdraw a pending proposal |
-| GET/POST | `/api.php` | MediaWiki-compatible `query`, `edit` and `move` actions |
+| GET/POST | `/api.php` | MediaWiki-compatible `query`, `parse`, `edit` and `move` actions |
 
 `/api/v1/operations/` accepts optional `event`, `target_type`, `target_id`,
 `target_title`, `since`, and `until` filters; `since` and `until` are inclusive
@@ -178,12 +178,16 @@ Domain errors: 409 `paragraph_locked`, 404 `merge_proposal_not_found`, 409
 
 ## MediaWiki compatibility
 
-`/api.php` supports a deliberately small `action=query/edit/move` subset. Queries use
+`/api.php` supports a deliberately small `action=query/parse/edit/move` subset. Queries use
 GET; edits and moves use POST and require `baserevid`. Namespace prefixes from the
 current namespace registry are recognized. Requests are translated to the same core
 services as REST; unsupported actions and properties are not emulated. Success uses
 MediaWiki-style response objects, while errors keep Djanki's standard error envelope.
 The domain model remains independent of MediaWiki response shapes.
+
+`action=parse` (GET or POST) takes `page` (or `title`) plus the namespace and
+returns `parse: {title, pageid, revid, text: {"*": html}}`, where the HTML is
+produced by `expand_templates` + `render_wikitext` under the caller's read rights.
 
 `action=query` supports `list=allpages|search` as an alternative to `title`.
 `allpages` returns active primary titles ordered by namespace and title (with

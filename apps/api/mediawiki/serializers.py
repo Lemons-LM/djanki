@@ -6,11 +6,12 @@ from rest_framework import serializers
 
 
 class MediaWikiActionSerializer(serializers.Serializer):
-    """Validate query, edit and move action parameters."""
+    """Validate query, parse, edit and move action parameters."""
 
-    action = serializers.ChoiceField(choices=["query", "edit", "move"])
+    action = serializers.ChoiceField(choices=["query", "parse", "edit", "move"])
     format = serializers.ChoiceField(choices=["json"], required=False)
     title = serializers.CharField(required=False)
+    page = serializers.CharField(required=False)
     namespace = serializers.IntegerField(required=False, default=0)
     text = serializers.CharField(required=False, allow_blank=True)
     baserevid = serializers.IntegerField(required=False, min_value=1)
@@ -86,8 +87,11 @@ class MediaWikiActionSerializer(serializers.Serializer):
             attrs["list_set"] = list_modules
         elif attrs["list"]:
             raise serializers.ValidationError({"list": "List modules are query-only."})
+        if attrs["action"] == "parse" and "page" not in attrs and "title" not in attrs:
+            raise serializers.ValidationError({"page": "Parse requires a page or title."})
         required_fields = {
             "query": () if list_modules else ("title",),
+            "parse": (),
             "edit": ("title", "text", "baserevid"),
             "move": ("from_title", "to_title", "baserevid"),
         }[attrs["action"]]

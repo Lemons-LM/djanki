@@ -110,6 +110,8 @@ tracks the remaining work. Development guides are in
 - MediaWiki `action=query&list=allpages|search`: alphabetical active titles with
   `aplimit`, and search-service hits with `srsearch`/`srlimit`; unknown list modules
   and missing search terms are explicit validation errors.
+- MediaWiki `action=parse`: renders the current revision through the parser and
+  renderer boundaries, returning MediaWiki's `text.*` shape under read permission.
 
 ## Remaining backlog
 

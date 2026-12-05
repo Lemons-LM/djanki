@@ -242,6 +242,51 @@ def test_mediawiki_query_revisions_honours_rvprop_selection(api_client):
     assert set(row) == {"revid", "parentid"}
 
 
+def test_mediawiki_parse_action_renders_html(api_client):
+    """``action=parse`` returns the rendered current revision with metadata."""
+    created = api_client.post(
+        "/api/v1/pages/",
+        {"title": "Compat Parse", "main": "== History ==\nSee [[Other]]"},
+        format="json",
+    )
+
+    response = api_client.get(
+        "/api.php",
+        {"action": "parse", "page": "Compat_Parse"},
+    )
+
+    assert response.status_code == 200
+    parsed = response.data["parse"]
+    assert parsed["pageid"] == created.data["id"]
+    assert parsed["revid"] == created.data["current_revision"]["revid"]
+    assert parsed["title"] == "Compat Parse"
+    assert "<h2>History</h2>" in parsed["text"]["*"]
+    assert '<a href="/wiki/Other">Other</a>' in parsed["text"]["*"]
+
+
+def test_mediawiki_parse_requires_a_page(api_client):
+    """Parsing without page or title is an explicit validation error."""
+    response = api_client.get("/api.php", {"action": "parse"})
+
+    assert response.status_code == 400
+    assert "page" in response.data["error"]["details"]
+
+
+def test_mediawiki_parse_enforces_read_permission(user):
+    """An anonymous parse follows the site's read policy."""
+    from apps.core.models.site import SiteConfig
+    from tests.factories import make_page
+
+    make_page(title="Private Parse", main="Secret", author=user)
+    config = SiteConfig.get_solo()
+    config.anonymous_read = False
+    config.save(update_fields=["anonymous_read"])
+
+    response = APIClient().get("/api.php", {"action": "parse", "page": "Private Parse"})
+
+    assert response.status_code == 403
+
+
 def test_mediawiki_query_list_allpages_orders_titles(api_client):
     """``list=allpages`` returns active primary titles in title order."""
     api_client.post("/api/v1/pages/", {"title": "Zeta Page", "main": "Z"}, format="json")
