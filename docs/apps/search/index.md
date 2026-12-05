@@ -26,25 +26,44 @@ database backend, an independent in-memory backend and a deliberately broken
 backend, so the suite cannot pass vacuously. Result ordering is not part of v1:
 switching from update-time order to relevance ranking does not change the contract.
 
-## Component boundary and target language
+## Rust service and indexing
 
 [ADR 0014](../../arch/decisions/0014-replaceable-components-and-language-neutrality.md)
-makes search a replaceable component. The in-process `SearchDocument`
-projection is the first implementation. The production target splits it in two:
+makes search replaceable. Two implementations satisfy search-v1:
 
-- An indexer that consumes `revision.created` / `revision.deleted` events from the
-  transactional outbox and maintains the index. It is a Rust service and the first
-  engine is tantivy; the event contract does not name the engine.
-- A query service behind `GET /internal/v1/search` returning the same result shape as
-  the current API: page ids, titles, revision ids and snippets.
+- **Rust service** — `services/search` (zero dependencies, in-memory index).
+  `cargo test` runs the checked-in search-v1 fixture. It serves
+  `GET /internal/v1/search`, plus `POST /internal/v1/index`,
+  `DELETE /internal/v1/index/{page_id}` and `POST /internal/v1/index/reset` on
+  `DJANKI_SEARCH_BIND` (default `127.0.0.1:8788`), gated by
+  `DJANKI_INTERNAL_TOKEN`.
+- **Database projection** — `SearchDocument` with `icontains` matching, the default
+  query path for the public REST API and the web UI.
 
-The query contract is engine-neutral, so tantivy can be replaced by OpenSearch or
-another engine without changing callers. The indexer must be idempotent by event
-`id` and support a full rebuild.
+Django switches the internal search endpoint to the Rust service when
+`DJANKI_SEARCH_SERVICE_URL` is set. Index maintenance is driven by the outbox:
+
+```bash
+# keep the Rust index in step with revision/page events
+DJANKI_OUTBOX_SINK=apps.search.services.remote.push_event \
+DJANKI_SEARCH_SERVICE_URL=http://127.0.0.1:8788 \
+DJANKI_INTERNAL_TOKEN=... \
+uv run python manage.py relay_outbox
+
+# full rebuild after a restart (the index is in memory)
+DJANKI_SEARCH_SERVICE_URL=http://127.0.0.1:8788 \
+DJANKI_INTERNAL_TOKEN=... \
+uv run python manage.py push_search_index
+```
+
+The sink upserts the current document on `revision.created/deleted/restored` and
+`page.restored`, and removes it on `page.deleted`. Documents are only indexed when
+the page is live and its current revision is not suppressed. Full rebuilds reset
+the index and push every visible current page.
 
 ## Limitations
 
-Database substring matching is the first-release backend; large installations
-should evaluate a dedicated full-text index before scaling. Ranking prefers title
-matches, then orders each tier by most recent page update. Result order is not part
-of the search-v1 contract, so a later relevance engine can change it.
+The Rust index is in memory: a restart requires `push_search_index`. Persistence and
+relevance ranking (tantivy/OpenSearch) remain. The database projection stays the
+public read path until the gateway tier is built; both satisfy the same contract.
+Ranking prefers title matches, then update time, and is not fixed by search-v1.

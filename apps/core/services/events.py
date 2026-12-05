@@ -20,6 +20,8 @@ EVENT_ENVELOPE_VERSION = 1
 REVISION_CREATED = "revision.created"
 REVISION_DELETED = "revision.deleted"
 REVISION_RESTORED = "revision.restored"
+PAGE_DELETED = "page.deleted"
+PAGE_RESTORED = "page.restored"
 
 
 def record_event(
@@ -74,6 +76,11 @@ def revision_created_payload(
         "minor": minor,
         "bot": bot,
     }
+
+
+def page_lifecycle_payload(*, page_id: int) -> dict[str, Any]:
+    """Return the payload for ``page.deleted`` / ``page.restored``."""
+    return {"page_id": page_id}
 
 
 def revision_visibility_payload(

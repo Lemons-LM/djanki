@@ -53,6 +53,14 @@ restore and paragraph-proposal application goes through.
 | `minor` | `boolean` | Minor edit flag. |
 | `bot` | `boolean` | Bot edit flag. |
 
+### `page.deleted` / `page.restored` (version 1)
+
+Emitted by `delete_page` and `restore_page`.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `page_id` | `integer` | Page id. |
+
 ### `revision.deleted` / `revision.restored` (version 1)
 
 Emitted by `suppress_revision` when a revision's visibility changes.

@@ -27,6 +27,19 @@ curl -G http://127.0.0.1:8000/internal/v1/search \
 - The route is excluded from the public OpenAPI document; deployments must also keep
   `/internal/` out of the public ingress.
 
+Two implementations satisfy this contract:
+
+- the Django route above, backed by the database projection;
+- the Rust service in `services/search` (in-memory index), which passes
+  `apps/search/contracts/search-v1.json` under `cargo test` and serves
+  `GET /internal/v1/search` plus index maintenance routes
+  (`POST /internal/v1/index`, `DELETE /internal/v1/index/{page_id}`,
+  `POST /internal/v1/index/reset`).
+
+Set `DJANKI_SEARCH_SERVICE_URL` to make the Django internal endpoint query the Rust
+service. The outbox sink `apps.search.services.remote.push_event` keeps the index in
+step, and `push_search_index` performs a full rebuild.
+
 ## Index document
 
 An indexer receives one document per current page revision:

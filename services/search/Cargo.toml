@@ -1,0 +1,18 @@
+[package]
+name = "djanki-search"
+version = "0.1.0"
+edition = "2021"
+description = "Djanki search-v1 service (zero dependencies)"
+license = "GPL-3.0-only"
+
+[lib]
+name = "djanki_search"
+path = "src/lib.rs"
+
+[[bin]]
+name = "djanki-search"
+path = "src/main.rs"
+
+[profile.release]
+lto = true
+strip = true

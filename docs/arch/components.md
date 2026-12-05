@@ -33,12 +33,12 @@ an implementation detail behind that contract.
 | Core write service (`core`) | Pages, revisions, slots, content, titles, protection, permissions, blocks | `/internal/v1/...` + outbox events | Django/Python | Django/Python | Write throughput or a team boundary (unlikely) |
 | Public API (`api`) | MediaWiki-compatible REST surface | OpenAPI 3 at `/api/schema/` | DRF/Python | DRF/Python, optionally fronted by a Go gateway | Origin read QPS, auth or rate-limit needs |
 | Parser (`parser`) | Stateless wikitext facts and HTML conversion | `POST /internal/v1/parse` (parse-v1), render-v1 | Rust service `services/parser` + Python fallback | Rust renderer (parse-v1 and render-v1 delivered) | Decided: first production implementation is Rust |
-| Search indexer (`search`) | Search index state derived from changes | Event consumer for `revision.*` | Database `icontains` projection | Rust + tantivy | Search feature and index scale |
-| Search query (`search`) | Query results and snippets | `GET /internal/v1/search` | Database `icontains` | Rust + tantivy, or OpenSearch | Search relevance and scale |
-| Read API / gateway (to build) | Stateless reads, auth, aggregation, rate limiting | Public OpenAPI | Not implemented | Go | Web UI work or read-scale profiling |
-| Web UI (`webui`) | Browser presentation | Public API only | Not implemented | TBD | UI work |
-| File service (`file`) | File metadata and binary storage | Metadata API + S3-compatible storage | Metadata model only | TBD | Upload/storage work |
-| Workers (`core`, `search`) | Rebuilds, cache invalidation, indexing | Event and job contracts | Django management commands | Go or Rust workers | Batch scale |
+| Search indexer (`search`) | Search index state derived from changes | Event consumer for `revision.*` / `page.*` | Rust service `services/search`, fed by the outbox sink and full rebuilds | Persistence + tantivy | Index persistence and scale |
+| Search query (`search`) | Query results and snippets | `GET /internal/v1/search` | Rust service `services/search`; database projection fallback | Rust + tantivy, or OpenSearch | Search relevance and scale |
+| Read API / gateway | Stateless reads, auth, aggregation, rate limiting | Public OpenAPI | Not built | Go | Measurement-gated: origin read QPS or framework CPU |
+| Web UI (`webui`) | Browser presentation | Public API only | Django templates (implemented) | TBD | UI work |
+| File service (`file`) | File metadata, binary storage and usage | Metadata API + S3-compatible storage | Django storage + `FileUsageBinding` (implemented) | TBD | Storage scale |
+| Workers (`core`, `search`) | Rebuilds, cache invalidation, indexing | Event and job contracts | Django management commands + outbox relay | Go or Rust workers | Batch scale |
 
 The catalog is intentionally small. Splitting a row into several services requires a
 new ADR that names the consistency boundary and the failure model.
@@ -51,16 +51,16 @@ new ADR that names the consistency boundary and the failure model.
 | Public API | OpenAPI 3 at `/api/schema/` | `apps/api/tests/` |
 | Core write service | Not yet written as `/internal/v1/` contract; covered by service tests | `apps/core/tests/` |
 | Internal endpoints | [parse-v1](../contracts/parse-v1.md) over `POST /internal/v1/parse`; [search-v1](../contracts/search-v1.md) over `GET /internal/v1/search`; shared-token gated | `apps/api/tests/test_internal_api.py` |
-| Search | [search-v1](../contracts/search-v1.md), fixture `apps/search/contracts/search-v1.json` | `apps/search/tests.py` — database backend, independent in-memory backend, and a deliberately broken backend |
-| Events / outbox | [events-v1](../contracts/events-v1.md); `revision.created`, `revision.deleted`, `revision.restored` written transactionally | `apps/core/tests/test_outbox.py` — recording, rollback, relay retry and idempotent re-run |
+| Search | [search-v1](../contracts/search-v1.md), fixture `apps/search/contracts/search-v1.json` | `apps/search/tests.py` (database, stub and broken backends) and `services/search` `cargo test` (Rust) |
+| Events / outbox | [events-v1](../contracts/events-v1.md); `revision.created/deleted/restored` and `page.deleted/restored` written transactionally | `apps/core/tests/test_outbox.py` — recording, rollback, relay retry and idempotent re-run |
 
-Phase 0 is now largely complete: parser (facts and rendering), search and the event
-envelope have checked-in contracts and tests that a different implementation can
-pass, and CI runs those suites as an explicit contract-conformance step. Phase 1 is
-delivered for parse-v1 and render-v1: the Rust service in `services/parser` passes
-both conformance fixtures, and Django can call it through
-`DJANKI_PARSER_SERVICE_URL`. The outbox-driven search indexer remains; the core
-write service still lacks a written `/internal/v1/` request contract.
+Parser (facts and rendering), search and events have checked-in contracts and
+tests that a different implementation can pass, and CI runs those suites as an
+explicit contract-conformance step. The Rust parser passes both fixtures and Django
+calls it through `DJANKI_PARSER_SERVICE_URL`. The Rust search service passes
+search-v1, is fed by the outbox sink, and supports full rebuilds; its index is in
+memory, so durable storage and relevance tuning remain. The core write service still
+lacks a written `/internal/v1/` request contract.
 
 ## Contracts
 
@@ -129,20 +129,17 @@ A component is replaceable only when every box is checked:
 - [ ] Observability: structured logs, metrics and traces with correlation ids.
 - [ ] A rollback and data-migration plan is documented.
 
-## Phased extraction
+## Delivered and remaining work
 
-| Phase | Work | Exit criterion |
-| --- | --- | --- |
-| 0 | Keep the modular monolith; define contracts and the catalog | Contracts and tests are checked in |
-| 1 | Rust parser service | Delivered for parse-v1 and render-v1: `services/parser` passes both fixtures and Django calls it |
-| 2 | Transactional outbox and event envelope | Events are delivered at least once; replay works |
-| 3 | Rust search indexer and query service | Index/query conformance tests pass; full rebuild works |
-| 4 | Go read/gateway tier | Read p95 and cost targets are met |
-| 5 | Core implementation-language change (optional) | New ADR with migration and rollback plan |
-
-Phase 0 costs nothing beyond writing the contracts. Phase 1 is done for parse-v1
-and render-v1; phases 2–3 are the remaining planned Rust work. Phase 4 happens only
-when measurements justify it. Phase 5 is not planned.
+| Item | Status |
+| --- | --- |
+| Contracts and catalog | Delivered for parser (parse-v1, render-v1), search (search-v1) and events (events-v1), with conformance suites in CI |
+| Rust parser service | Delivered: `services/parser` passes both fixtures; Django uses it with `DJANKI_PARSER_SERVICE_URL` |
+| Transactional outbox | Delivered: revision and page events are written in the write transaction and relayed at least once |
+| Rust search indexer/query | Delivered: `services/search` passes search-v1, is fed by the outbox sink, and supports full rebuilds; the index is in memory |
+| Search persistence and ranking | Remaining: durable index storage (tantivy/OpenSearch) and relevance tuning |
+| Go read/gateway tier | Not built; measurement-gated by origin read QPS or framework CPU, not scheduled |
+| Core implementation-language change | Not planned |
 
 ## Non-goals
 

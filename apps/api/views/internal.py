@@ -20,6 +20,7 @@ from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.permissions import can
 from apps.core.services.parser import (
     PARSER_CONTRACT_NAME,
     PARSER_CONTRACT_VERSION,
@@ -32,6 +33,7 @@ from apps.search.conformance import (
     MAX_LIMIT as SEARCH_MAX_LIMIT,
 )
 from apps.search.services.index import search_documents, search_snippet
+from apps.search.services.remote import get_client
 from apps.user.models import WikiUser
 
 
@@ -100,6 +102,21 @@ class InternalSearchView(APIView):
         serializer.is_valid(raise_exception=True)
         params = serializer.validated_data
         actor = _resolve_actor(params.get("user"))
+        if not can(actor, "read"):
+            raise PermissionDenied("You may not search this wiki")
+        client = get_client()
+        if client is not None:
+            response = Response(
+                {
+                    "results": client.search(
+                        params["q"],
+                        limit=params["limit"],
+                        offset=params["offset"],
+                    )
+                }
+            )
+            response["X-Djanki-Contract"] = f"{SEARCH_CONTRACT_NAME}/{SEARCH_CONTRACT_VERSION}"
+            return response
         documents = list(
             search_documents(query=params["q"], user=actor)[
                 params["offset"] : params["offset"] + params["limit"]

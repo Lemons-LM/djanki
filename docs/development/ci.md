@@ -18,16 +18,17 @@
 
 The matrix catches syntax and typing differences between supported Python versions.
 
-### `rust-parser`
+### `rust-services`
 
-Builds `services/parser` with `cargo build --release` and runs
-`cargo test --manifest-path services/parser/Cargo.toml`, which executes the
-checked-in parse-v1 conformance fixture against the Rust implementation.
+Builds `services/parser` and `services/search` with `cargo build --release` and runs
+`cargo test` for each manifest, executing the checked-in parse-v1, render-v1 and
+search-v1 conformance fixtures against the Rust implementations.
 
 Run it locally with:
 
 ```bash
 cargo test --manifest-path services/parser/Cargo.toml
+cargo test --manifest-path services/search/Cargo.toml
 ```
 
 ### `postgres`

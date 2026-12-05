@@ -33,8 +33,11 @@ from apps.core.services.content import (
     validate_properties,
 )
 from apps.core.services.events import (
+    PAGE_DELETED,
+    PAGE_RESTORED,
     REVISION_DELETED,
     REVISION_RESTORED,
+    page_lifecycle_payload,
     record_event,
     revision_visibility_payload,
 )
@@ -320,6 +323,12 @@ def delete_page(*, page_id: int, author, base_revid: int, reason: str = "") -> W
                 reason=reason,
                 details={"revision_id": page.current_revision_id},
             )
+            record_event(
+                event_type=PAGE_DELETED,
+                aggregate_type="page",
+                aggregate_id=page.pk,
+                data=page_lifecycle_payload(page_id=page.pk),
+            )
     return WriteResult(None)
 
 
@@ -352,6 +361,12 @@ def restore_page(*, page_id: int, author, base_revid: int, reason: str = "") -> 
         )
         page.is_deleted = False
         page.save(update_fields=["is_deleted", "updated_at"])
+        record_event(
+            event_type=PAGE_RESTORED,
+            aggregate_type="page",
+            aggregate_id=page.pk,
+            data=page_lifecycle_payload(page_id=page.pk),
+        )
         emit_operation(
             "page.restored",
             target_type="page",
