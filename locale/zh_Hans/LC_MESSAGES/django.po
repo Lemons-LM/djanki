@@ -1,26 +1,20 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Djanki 1.0\n"
-"PO-Revision-Date: 2026-11-30 00:00+0000\n"
-"Last-Translator: Djanki contributors\n"
-"Language-Team: Djanki contributors\n"
+"Project-Id-Version: Djanki\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-05 19:10+0800\n"
+"PO-Revision-Date: 2026-12-05 19:10+0800\n"
+"Last-Translator: Djanki\n"
+"Language-Team: Simplified Chinese\n"
 "Language: zh_Hans\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-msgid "English"
-msgstr "英语"
 
-msgid "Simplified Chinese"
-msgstr "简体中文"
-
-msgid "Operation log"
-msgstr "操作日志"
-
-msgid "Operation logs"
-msgstr "操作日志"
+msgid "Validation failed"
+msgstr "校验失败"
 
 msgid "Event"
 msgstr "事件"
@@ -34,9 +28,6 @@ msgstr "目标 ID"
 msgid "Target title"
 msgstr "目标标题"
 
-msgid "Actor"
-msgstr "操作者"
-
 msgid "Actor name"
 msgstr "操作者名称"
 
@@ -49,6 +40,15 @@ msgstr "详情"
 msgid "Created at"
 msgstr "创建时间"
 
+msgid "Actor"
+msgstr "操作者"
+
+msgid "Operation log"
+msgstr "操作日志"
+
+msgid "Operation logs"
+msgstr "操作日志"
+
 msgid "Since"
 msgstr "起始时间"
 
@@ -59,10 +59,683 @@ msgid "Must be at or after since"
 msgstr "必须不早于起始时间"
 
 msgid "You may not read operation history"
-msgstr "您无权查看操作历史"
+msgstr "你没有查看操作历史的权限"
 
-msgid "Permission denied"
-msgstr "权限不足"
+msgid "Page content"
+msgstr "页面内容"
 
-msgid "Validation failed"
-msgstr "输入验证失败"
+msgid "Edit summary"
+msgstr "编辑摘要"
+
+msgid "What did you change?"
+msgstr "你改了什么？"
+
+msgid "File"
+msgstr "文件"
+
+msgid "File name"
+msgstr "文件名"
+
+msgid "Comment"
+msgstr "备注"
+
+msgid "Username"
+msgstr "用户名"
+
+msgid "Password"
+msgstr "密码"
+
+msgid "Email (optional)"
+msgstr "邮箱（可选）"
+
+msgid "Language"
+msgstr "语言"
+
+msgid "Change"
+msgstr "切换"
+
+msgid "Pagination"
+msgstr "分页"
+
+msgid "Page %(number)s of %(total)s"
+msgstr "第 %(number)s 页，共 %(total)s 页"
+
+msgid "Site navigation"
+msgstr "站点导航"
+
+msgid "Navigate"
+msgstr "浏览"
+
+msgid "Recent changes"
+msgstr "最近更改"
+
+msgid "Watchlist"
+msgstr "监视列表"
+
+msgid "Search"
+msgstr "搜索"
+
+msgid "Tools"
+msgstr "工具"
+
+msgid "Special pages"
+msgstr "特殊页面"
+
+msgid "Upload"
+msgstr "上传"
+
+msgid "A wiki engine where every page is a document with a history."
+msgstr "一个把每个页面都当作带修订历史的文档来对待的 Wiki 引擎。"
+
+msgid "Skip to content"
+msgstr "跳到正文"
+
+msgid "Search pages"
+msgstr "搜索页面"
+
+msgid "Sign out"
+msgstr "退出登录"
+
+msgid "Sign in"
+msgstr "登录"
+
+msgid "Menu"
+msgstr "菜单"
+
+msgid "Djanki — a free wiki engine under GPL-3.0."
+msgstr "Djanki —— 以 GPL-3.0 发布的自由 Wiki 引擎。"
+
+msgid "Category"
+msgstr "分类"
+
+msgid "Edit category description"
+msgstr "编辑分类说明"
+
+msgid "Category tree"
+msgstr "分类树"
+
+msgid "Pages in this category"
+msgstr "本分类下的页面"
+
+msgid "%(counter)s page"
+msgid_plural "%(counter)s pages"
+msgstr[0] "%(counter)s 个页面"
+
+msgid "No pages in this category"
+msgstr "本分类下还没有页面"
+
+msgid "A page joins a category by listing it in its categories property."
+msgstr "页面通过在自己的分类属性中列出分类来加入分类。"
+
+msgid "Changes to %(title)s"
+msgstr "%(title)s 的更改"
+
+msgid "From revision %(old)s to revision %(new)s."
+msgstr "从修订 %(old)s 到修订 %(new)s。"
+
+msgid "View the newer revision"
+msgstr "查看较新的修订"
+
+msgid "View the older revision"
+msgstr "查看较旧的修订"
+
+msgid "No textual difference"
+msgstr "没有文本差异"
+
+msgid "The two revisions have the same text in this slot."
+msgstr "两个修订在这个槽位中的文本相同。"
+
+msgid "Editing %(title)s"
+msgstr "正在编辑 %(title)s"
+
+msgid "Back to the page"
+msgstr "返回页面"
+
+msgid "Your changes were not saved"
+msgstr "你的修改没有保存"
+
+msgid "The whole page is replaced by what you save here."
+msgstr "保存后，整页内容会被这里的文本替换。"
+
+msgid "One line, shown in the history and in recent changes."
+msgstr "一句话，会显示在历史与最近更改中。"
+
+msgid "Publish changes"
+msgstr "发布更改"
+
+msgid "Cancel"
+msgstr "取消"
+
+msgid "Editing revision %(rev)s"
+msgstr "正在编辑修订 %(rev)s"
+
+msgid "File description"
+msgstr "文件说明"
+
+msgid "Download"
+msgstr "下载"
+
+msgid "File facts"
+msgstr "文件信息"
+
+msgid "Original name"
+msgstr "原始文件名"
+
+msgid "Size"
+msgstr "大小"
+
+msgid "Type"
+msgstr "类型"
+
+msgid "Versions"
+msgstr "版本数"
+
+msgid "Uploaded"
+msgstr "上传时间"
+
+msgid "Checksum"
+msgstr "校验和"
+
+msgid "Pages show this file by linking to it with its File: title."
+msgstr "页面通过链接到该文件的 File: 标题来展示它。"
+
+msgid "History of %(title)s"
+msgstr "%(title)s 的历史"
+
+msgid "Revision history"
+msgstr "修订历史"
+
+msgid "Paragraphs"
+msgstr "段落"
+
+msgid "Date"
+msgstr "日期"
+
+msgid "Editor"
+msgstr "编辑者"
+
+msgid "Summary"
+msgstr "摘要"
+
+msgid "Revision"
+msgstr "修订"
+
+msgid "Unknown"
+msgstr "未知"
+
+msgid "No edit summary"
+msgstr "无编辑摘要"
+
+msgid "minor"
+msgstr "小编辑"
+
+msgid "bot"
+msgstr "机器人"
+
+msgid "suppressed"
+msgstr "已隐藏"
+
+msgid "compare"
+msgstr "对比"
+
+msgid "Newer"
+msgstr "较新"
+
+msgid "Older"
+msgstr "较旧"
+
+msgid "No revisions yet"
+msgstr "还没有修订"
+
+msgid "This page has never been saved."
+msgstr "这个页面从未保存过。"
+
+msgid "%(counter)s save"
+msgid_plural "%(counter)s saves"
+msgstr[0] "%(counter)s 次保存"
+
+msgid "Start here"
+msgstr "从这里开始"
+
+msgid "The page this wiki wants you to read first."
+msgstr "这个 Wiki 希望你首先阅读的页面。"
+
+msgid "Read the main page"
+msgstr "阅读首页正文"
+
+msgid "Recently changed"
+msgstr "最近更改"
+
+msgid "Untitled"
+msgstr "无标题"
+
+msgid "All recent changes"
+msgstr "全部最近更改"
+
+msgid "Nothing has been written yet"
+msgstr "还没有任何内容"
+
+msgid "The first save on this wiki will appear here."
+msgstr "这个 Wiki 的第一次保存会出现在这里。"
+
+msgid "Browse"
+msgstr "浏览"
+
+msgid "All pages"
+msgstr "所有页面"
+
+msgid "New pages"
+msgstr "新页面"
+
+msgid "Random page"
+msgstr "随机页面"
+
+msgid "Every save is signed. Signing in puts your name on yours."
+msgstr "每次保存都会署名。登录后，你的保存会写上你的名字。"
+
+msgid "Could not sign you in"
+msgstr "无法登录"
+
+msgid "Create an account"
+msgstr "创建账号"
+
+msgid "%(title)s (page does not exist)"
+msgstr "%(title)s（页面不存在）"
+
+msgid "This page does not exist yet."
+msgstr "这个页面还不存在。"
+
+msgid "Create this page"
+msgstr "创建这个页面"
+
+msgid "Search for this title"
+msgstr "搜索这个标题"
+
+msgid "You are looking at a gap in the wiki"
+msgstr "你看到的是一处 Wiki 空缺"
+
+msgid "Any link to this title leads here. Writing the first revision turns it into a page that every later link will reach."
+msgstr "指向这个标题的链接都会到这里。写下第一个修订，它就会变成之后所有链接都能到达的页面。"
+
+msgid "Last edited"
+msgstr "最后编辑"
+
+msgid "By"
+msgstr "编辑者"
+
+msgid "Revisions"
+msgstr "修订数"
+
+msgid "Edit"
+msgstr "编辑"
+
+msgid "History"
+msgstr "历史"
+
+msgid "Unwatch"
+msgstr "取消监视"
+
+msgid "Watch"
+msgstr "监视"
+
+msgid "On this page"
+msgstr "本页目录"
+
+msgid "Revision %(rev)s"
+msgstr "修订 %(rev)s"
+
+msgid "Permanent link"
+msgstr "永久链接"
+
+msgid "Page information"
+msgstr "页面信息"
+
+msgid "Paragraphs of %(name)s"
+msgstr "%(name)s 的段落"
+
+msgid "Paragraph review"
+msgstr "段落审阅"
+
+msgid "Each paragraph is edited against base revision %(rev)s. A lock is exclusive and expires on its own."
+msgstr "每个段落都基于修订 %(rev)s 编辑。锁是排他的，并会自动过期。"
+
+msgid "locked"
+msgstr "已锁定"
+
+msgid "Locked by %(who)s until %(until)s"
+msgstr "由 %(who)s 锁定，直到 %(until)s"
+
+msgid "Release the lock"
+msgstr "释放锁"
+
+msgid "Lock this paragraph"
+msgstr "锁定此段落"
+
+msgid "Paragraph text"
+msgstr "段落文本"
+
+msgid "Apply the stale-base merge immediately when it is conflict-free"
+msgstr "当无冲突时立即应用基于旧版本的合并"
+
+msgid "Save paragraph"
+msgstr "保存段落"
+
+msgid "Delete paragraph"
+msgstr "删除段落"
+
+msgid "This revision has no paragraphs"
+msgstr "这个修订没有段落"
+
+msgid "Paragraph tools appear once the page has text."
+msgstr "页面有文本后，段落工具才会出现。"
+
+msgid "Pending merge proposals"
+msgstr "待处理的合并提案"
+
+msgid "Proposal %(id)s"
+msgstr "提案 %(id)s"
+
+msgid "Proposed by %(who)s, based on revision %(base)s, targeting revision %(target)s."
+msgstr "由 %(who)s 提出，基于修订 %(base)s，目标修订 %(target)s。"
+
+msgid "Paragraph"
+msgstr "段落"
+
+msgid "Conflict"
+msgstr "冲突"
+
+msgid "Base"
+msgstr "原文"
+
+msgid "Proposed"
+msgstr "提案文本"
+
+msgid "Decision"
+msgstr "决定"
+
+msgid "Review"
+msgstr "审阅"
+
+msgid "conflict"
+msgstr "有冲突"
+
+msgid "clean"
+msgstr "无冲突"
+
+msgid "Adopt"
+msgstr "采纳"
+
+msgid "Reject"
+msgstr "拒绝"
+
+msgid "Record"
+msgstr "记录"
+
+msgid "Apply adopted paragraphs"
+msgstr "应用已采纳的段落"
+
+msgid "Withdraw proposal"
+msgstr "撤回提案"
+
+msgid "No pending proposals"
+msgstr "没有待处理的提案"
+
+msgid "A merge proposal appears here when a paragraph edit is made against an older revision."
+msgstr "当段落编辑基于较旧的修订时，合并提案会出现在这里。"
+
+msgid "Every save across the wiki, newest first."
+msgstr "全站每一次保存，最新的在前。"
+
+msgid "Page"
+msgstr "页面"
+
+msgid "No changes yet"
+msgstr "还没有更改"
+
+msgid "When someone saves a page, the save appears here."
+msgstr "有人保存页面时，那次保存会出现在这里。"
+
+msgid "An account lets you edit, keep a watchlist, and have your name attached to what you write."
+msgstr "账号让你可以编辑、维护监视列表，并让你写的内容署上你的名字。"
+
+msgid "Registration is closed"
+msgstr "注册已关闭"
+
+msgid "This wiki is not accepting new accounts right now. Ask an administrator to create one for you."
+msgstr "这个 Wiki 目前不接受新账号。请联系管理员为你创建一个。"
+
+msgid "The account was not created"
+msgstr "账号没有创建"
+
+msgid "At least %(counter)s character."
+msgid_plural "At least %(counter)s characters."
+msgstr[0] "至少 %(counter)s 个字符。"
+
+msgid "Create account"
+msgstr "创建账号"
+
+msgid "I already have one"
+msgstr "我已有账号"
+
+msgid "Revision %(rev)s of %(title)s"
+msgstr "%(title)s 的修订 %(rev)s"
+
+msgid "This is an old revision of this page."
+msgstr "这是此页面的一个旧修订。"
+
+msgid "It may differ substantially from the current page, and links shown here reflect the text as it was saved."
+msgstr "它可能与当前页面差别很大，此处的链接反映的是保存时的文本。"
+
+msgid "Saved"
+msgstr "保存于"
+
+msgid "Compare with the previous revision"
+msgstr "与上一个修订对比"
+
+msgid "%(counter)s page matches “%(term)s”"
+msgid_plural "%(counter)s pages match “%(term)s”"
+msgstr[0] "有 %(counter)s 个页面匹配“%(term)s”"
+
+msgid "Type in the search field above to look through page titles and text."
+msgstr "在上方搜索框中输入内容，即可检索页面标题与正文。"
+
+msgid "Previous"
+msgstr "上一页"
+
+msgid "Next"
+msgstr "下一页"
+
+msgid "Nothing matches “%(query)s”"
+msgstr "没有匹配“%(query)s”的结果"
+
+msgid "Check the spelling, try fewer words, or start the page yourself."
+msgstr "检查一下拼写，少用几个词，或者由你来创建这个页面。"
+
+msgid "Create “%(query)s”"
+msgstr "创建“%(query)s”"
+
+msgid "Maintenance actions"
+msgstr "维护操作"
+
+msgid "Operations that rebuild projections or report on drift. Every action can be checked before it is run."
+msgstr "重建投影或报告漂移的操作。每个操作都可以先检查再运行。"
+
+msgid "Result: %(label)s"
+msgstr "结果：%(label)s"
+
+msgid "check only"
+msgstr "仅检查"
+
+msgid "Check first"
+msgstr "先检查"
+
+msgid "I understand this changes stored projections."
+msgstr "我明白这会修改已存储的投影。"
+
+msgid "Run"
+msgstr "运行"
+
+msgid "No maintenance actions are registered"
+msgstr "没有注册维护操作"
+
+msgid "Actions are declared by the apps that own the projections they rebuild."
+msgstr "操作由拥有对应投影的应用声明。"
+
+msgid "Categories nested the way they nest each other."
+msgstr "按分类之间实际的嵌套关系展开。"
+
+msgid "No categories."
+msgstr "没有分类。"
+
+msgid "Reports and maintenance actions that look at the whole wiki, not at one page."
+msgstr "面向整个 Wiki 而非单个页面的报告与维护操作。"
+
+msgid "No listings are registered"
+msgstr "没有注册列表"
+
+msgid "Special page listings are declared by installed apps."
+msgstr "特殊页面列表由已安装的应用声明。"
+
+msgid "Facts about one page: size, categories, templates, links."
+msgstr "关于单个页面的事实：大小、分类、模板、链接。"
+
+msgid "Categories nested by their own membership."
+msgstr "按成员关系嵌套的分类。"
+
+msgid "Somewhere to start when you have no title in mind."
+msgstr "没有想好标题时的起点。"
+
+msgid "Statistics"
+msgstr "统计"
+
+msgid "How much there is: pages, revisions, files, users."
+msgstr "有多少内容：页面、修订、文件、用户。"
+
+msgid "Namespaces"
+msgstr "命名空间"
+
+msgid "The identifier, name and case rule of each namespace."
+msgstr "每个命名空间的编号、名称与大小写规则。"
+
+msgid "Version"
+msgstr "版本"
+
+msgid "Which Djanki, Django and Python are running."
+msgstr "正在运行的是哪个 Djanki、Django 与 Python。"
+
+msgid "Filter"
+msgstr "筛选"
+
+msgid "Each namespace separates one kind of page from another. The case rule decides when two titles are the same title."
+msgstr "每个命名空间把一类页面与其他页面分开。大小写规则决定两个标题何时是同一个标题。"
+
+msgid "ID"
+msgstr "编号"
+
+msgid "Name"
+msgstr "名称"
+
+msgid "Case"
+msgstr "大小写"
+
+msgid "(main)"
+msgstr "（主）"
+
+msgid "Facts about a single page, including what it includes and what points at it."
+msgstr "单个页面的事实，包括它引用了什么、什么指向它。"
+
+msgid "Title"
+msgstr "标题"
+
+msgid "Show"
+msgstr "查看"
+
+msgid "Page ID"
+msgstr "页面 ID"
+
+msgid "Namespace"
+msgstr "命名空间"
+
+msgid "Main-slot size"
+msgstr "主槽位大小"
+
+msgid "Protection"
+msgstr "保护状态"
+
+msgid "none"
+msgstr "无"
+
+msgid "Categories"
+msgstr "分类"
+
+msgid "Templates"
+msgstr "模板"
+
+msgid "Files"
+msgstr "文件"
+
+msgid "Outbound links"
+msgstr "出站链接"
+
+msgid "Inbound links"
+msgstr "入站链接"
+
+msgid "Counts of the things this wiki holds."
+msgstr "这个 Wiki 所拥有内容的数量。"
+
+msgid "Pages"
+msgstr "页面"
+
+msgid "Users"
+msgstr "用户"
+
+msgid "Active blocks"
+msgstr "生效中的封禁"
+
+msgid "Generated %(when)s."
+msgstr "生成于 %(when)s。"
+
+msgid "What is running right now."
+msgstr "当前正在运行的组件。"
+
+msgid "Djanki"
+msgstr "Djanki"
+
+msgid "Django"
+msgstr "Django"
+
+msgid "Python"
+msgstr "Python"
+
+msgid "Upload a file"
+msgstr "上传文件"
+
+msgid "Files up to %(limit)s are accepted."
+msgstr "可接受最大 %(limit)s 的文件。"
+
+msgid "The file was not uploaded"
+msgstr "文件没有上传"
+
+msgid "Leave empty to use the file's own name."
+msgstr "留空则使用文件自身的名称。"
+
+msgid "Pages you asked to keep an eye on."
+msgstr "你要求留意的页面。"
+
+msgid "No watched pages."
+msgstr "没有监视中的页面。"
+
+msgid "Open a page and choose Watch to follow its changes."
+msgstr "打开一个页面并选择“监视”，即可跟进它的更改。"
+
+msgid "See what is changing"
+msgstr "看看有什么在变"
+
+msgid "That username and password do not match."
+msgstr "用户名与密码不匹配。"
+
+msgid "English"
+msgstr "English"
+
+msgid "Simplified Chinese"
+msgstr "简体中文"

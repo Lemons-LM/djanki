@@ -1,0 +1,10 @@
+{% load i18n %}{% comment %}
+  The fragment shell: what a History API navigation needs and nothing else.
+  The page template fills the same blocks it fills for a full document, so the
+  client and the browser are served by one set of templates.
+{% endcomment %}
+<meta name="djanki-title" content="{% block title %}Djanki{% endblock %}">
+<meta name="djanki-path" content="{{ request.get_full_path }}">
+<div data-fragment>
+  {% block content %}{% endblock %}
+</div>

@@ -142,20 +142,20 @@ def test_edit_view_forbids_user_without_edit_permission(plain_user, user):
     assert response.status_code == 403
 
 
-def test_home_redirects_to_a_readable_main_page(user):
-    """``/`` sends readers to Main Page when it exists and is readable."""
+def test_home_links_to_a_readable_main_page(user):
+    """``/`` is a hub: it points at Main Page instead of becoming it."""
     create_page(title="Main Page", main_content="Welcome", author=user)
     client = Client()
     client.force_login(user)
 
     response = client.get("/")
 
-    assert response.status_code == 302
-    assert response["Location"] == "/wiki/Main%20Page"
+    assert response.status_code == 200
+    assert b"/wiki/Main%20Page" in response.content
 
 
-def test_home_lists_visible_pages_without_main_page(user):
-    """Without Main Page, ``/`` renders an index of visible pages."""
+def test_home_orientates_a_reader_without_a_main_page(user):
+    """Without Main Page, ``/`` still shows what changed and where to browse."""
     create_page(title="Beta Page", main_content="B", author=user)
     create_page(title="Alpha Page", main_content="A", author=user)
     client = Client()
@@ -166,6 +166,7 @@ def test_home_lists_visible_pages_without_main_page(user):
     assert response.status_code == 200
     assert b"Alpha Page" in response.content
     assert b"Beta Page" in response.content
+    assert b"/special/all-pages/" in response.content
 
 
 def test_home_respects_the_read_policy(user):
@@ -651,3 +652,157 @@ def test_unknown_special_listing_is_404(user):
     client.force_login(user)
 
     assert client.get("/special/nope/").status_code == 404
+
+
+def test_login_signs_in_and_returns_to_the_requested_page(user):
+    """A valid credential starts a session and honours a safe ``next``."""
+    user.set_password("long-enough-password")
+    user.save()
+    client = Client()
+
+    response = client.post(
+        "/login/",
+        {"username": user.username, "password": "long-enough-password", "next": "/recent-changes/"},
+    )
+
+    assert response.status_code == 302
+    assert response["Location"] == "/recent-changes/"
+    assert client.get("/watchlist/").status_code == 200
+
+
+def test_login_rejects_a_wrong_password(user):
+    """A wrong password leaves the reader signed out and explains why."""
+    user.set_password("long-enough-password")
+    user.save()
+    client = Client()
+
+    response = client.post("/login/", {"username": user.username, "password": "wrong"})
+
+    assert response.status_code == 200
+    assert b"do not match" in response.content
+    assert client.get("/watchlist/").status_code == 403
+
+
+def test_login_ignores_an_offsite_next_host(user):
+    """``next`` never redirects off this host."""
+    user.set_password("long-enough-password")
+    user.save()
+    client = Client()
+
+    response = client.post(
+        "/login/",
+        {
+            "username": user.username,
+            "password": "long-enough-password",
+            "next": "https://elsewhere.example/",
+        },
+    )
+
+    assert response["Location"] == "/"
+
+
+def test_logout_requires_post(user):
+    """Signing out is a POST so a stray link cannot do it."""
+    client = Client()
+    client.force_login(user)
+
+    assert client.get("/logout/").status_code == 405
+    assert client.post("/logout/").status_code == 302
+
+
+def test_registration_creates_an_account_and_signs_it_in():
+    """Open registration creates the account and starts its session."""
+    from apps.user.models import WikiUser
+
+    client = Client()
+
+    response = client.post(
+        "/register/",
+        {"username": "newcomer", "email": "", "password": "long-enough-password"},
+    )
+
+    assert response.status_code == 302
+    assert WikiUser.objects.filter(username="newcomer").exists()
+    assert client.get("/watchlist/").status_code == 200
+
+
+def test_registration_rejects_a_short_password():
+    """The password policy is enforced before the user row is created."""
+    from apps.user.models import WikiUser
+
+    response = Client().post("/register/", {"username": "shorty", "email": "", "password": "abc"})
+
+    assert response.status_code == 400
+    assert not WikiUser.objects.filter(username="shorty").exists()
+
+
+def test_registration_is_refused_when_the_site_closes_it():
+    """A closed registration page explains itself and creates nothing."""
+    from apps.core.models import SiteConfig
+    from apps.user.models import WikiUser
+
+    site = SiteConfig.get_solo()
+    site.open_registration = False
+    site.save()
+
+    response = Client().post(
+        "/register/",
+        {"username": "latecomer", "email": "", "password": "long-enough-password"},
+    )
+
+    assert response.status_code == 400
+    assert not WikiUser.objects.filter(username="latecomer").exists()
+    assert b"Registration is closed" in response.content
+
+
+def test_page_is_translated_for_chinese_readers(user):
+    """The interface follows Accept-Language; the article text is untouched."""
+    create_page(title="Locale Page", main_content="Body text", author=user)
+    client = Client()
+    client.force_login(user)
+
+    response = client.get("/wiki/Locale_Page", HTTP_ACCEPT_LANGUAGE="zh-hans")
+
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert 'lang="zh-hans"' in body
+    assert "编辑" in body
+    assert "修订数" in body
+
+
+def test_language_switch_keeps_the_reader_on_the_page(user):
+    """Choosing a language is a POST that returns to the same URL in that language."""
+    client = Client()
+
+    response = client.post("/i18n/setlang/", {"language": "zh-hans", "next": "/recent-changes/"})
+
+    assert response.status_code == 302
+    assert response["Location"] == "/recent-changes/"
+    assert "搜索" in client.get("/recent-changes/").content.decode()
+
+
+def test_fragment_request_returns_only_the_content_region(user):
+    """A History API request gets the same page without the document shell."""
+    create_page(title="Fragment Page", main_content="Body text", author=user)
+    client = Client()
+    client.force_login(user)
+
+    response = client.get("/wiki/Fragment_Page", HTTP_X_DJANKI_FRAGMENT="1")
+
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert "data-fragment" in body
+    assert "<!doctype html>" not in body
+    assert 'class="site-header"' not in body
+    assert "Fragment Page" in body
+
+
+def test_fragment_request_carries_the_document_title(user):
+    """The client reads the new document title out of the fragment."""
+    create_page(title="Titled Page", main_content="Body", author=user)
+    client = Client()
+    client.force_login(user)
+
+    response = client.get("/wiki/Titled_Page", HTTP_X_DJANKI_FRAGMENT="1")
+
+    assert b'name="djanki-title" content="Titled Page' in response.content

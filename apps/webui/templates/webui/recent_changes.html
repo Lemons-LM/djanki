@@ -1,43 +1,62 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Recent changes</title>
-  </head>
-  <body>
-    <main>
-      <nav>
-        <a href="{% url 'wiki-home' %}">Home</a> ·
-        <a href="{% url 'wiki-search' %}">Search</a>{% if user.is_authenticated %} ·
-        <a href="{% url 'wiki-upload' %}">Upload</a>{% endif %}
-      </nav>
-      <h1>Recent changes</h1>
-      <ul>
-        {% for row in rows %}
-          <li>
-            <a href="{{ row.page_url }}">{{ row.revision.page.primary_title|default:"Untitled" }}</a>
-            <a href="{{ row.revision_url }}">rev {{ row.revision.pk }}</a>
-            by {{ row.revision.author_name|default:"unknown" }}
-            {% if row.revision.minor %}(minor){% endif %}
-            {% if row.revision.comment %}— {{ row.revision.comment }}{% endif %}
-            <small>{{ row.revision.created_at }}</small>
-          </li>
-        {% empty %}
-          <li>No changes yet.</li>
-        {% endfor %}
-      </ul>
-      {% if page_obj.has_other_pages %}
-        <p>
-          {% if page_obj.has_previous %}
-            <a href="?page={{ page_obj.previous_page_number }}">Newer</a>
-          {% endif %}
-          Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
-          {% if page_obj.has_next %}
-            <a href="?page={{ page_obj.next_page_number }}">Older</a>
-          {% endif %}
-        </p>
-      {% endif %}
-    </main>
-  </body>
-</html>
+{% extends base_template|default:"webui/base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Recent changes" %} — Djanki{% endblock %}
+
+{% block content %}
+<div class="page-column">
+  <header class="doc-head">
+    <h1 class="doc-title">{% translate "Recent changes" %}</h1>
+    <p class="doc-subtitle">{% translate "Every save across the wiki, newest first." %}</p>
+  </header>
+
+  {% if rows %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th scope="col">{% translate "Date" %}</th>
+            <th scope="col">{% translate "Page" %}</th>
+            <th scope="col">{% translate "Editor" %}</th>
+            <th scope="col">{% translate "Summary" %}</th>
+            <th scope="col" class="is-numeric">{% translate "Revision" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            <tr>
+              <td class="is-nowrap">
+                <a href="{{ row.revision_url }}">
+                  <time datetime="{{ row.revision.created_at|date:'c' }}">{{ row.revision.created_at|date:"j M Y, H:i" }}</time>
+                </a>
+              </td>
+              <td>
+                <a href="{{ row.page_url }}">{% if row.revision.page.primary_title %}{{ row.revision.page.primary_title }}{% else %}{% translate "Untitled" %}{% endif %}</a>
+              </td>
+              <td class="is-nowrap">
+                {% if row.revision.author_name %}{{ row.revision.author_name }}{% else %}{% translate "Unknown" %}{% endif %}
+              </td>
+              <td>
+                {% if row.revision.comment %}{{ row.revision.comment }}{% else %}<span class="faint">{% translate "No edit summary" %}</span>{% endif %}
+                {% if row.revision.minor %}<span class="chip">{% translate "minor" %}</span>{% endif %}
+                {% if row.revision.bot %}<span class="chip">{% translate "bot" %}</span>{% endif %}
+              </td>
+              <td class="is-numeric is-nowrap">
+                <span class="faint">rev {{ row.revision.pk }}</span>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% translate "Newer" as prev_label %}
+    {% translate "Older" as next_label %}
+    {% include "webui/_pager.html" with prev_label=prev_label next_label=next_label %}
+  {% else %}
+    <div class="empty">
+      <span class="empty__title">{% translate "No changes yet" %}</span>
+      {% translate "When someone saves a page, the save appears here." %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

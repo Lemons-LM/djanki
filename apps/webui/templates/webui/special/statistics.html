@@ -1,13 +1,23 @@
 {% extends "webui/special/base.html" %}
-{% block title %}Statistics{% endblock %}
-{% block content %}
-  <h1>Statistics</h1>
-  <dl>
-    <dt>Pages</dt><dd>{{ pages }}</dd>
-    <dt>Revisions</dt><dd>{{ revisions }}</dd>
-    <dt>Files</dt><dd>{{ files }}</dd>
-    <dt>Users</dt><dd>{{ users }}</dd>
-    <dt>Active blocks</dt><dd>{{ active_blocks }}</dd>
+{% load i18n %}
+
+{% block title %}{% translate "Statistics" %} — Djanki{% endblock %}
+
+{% block special %}
+  <header class="doc-head">
+    <h1 class="doc-title">{% translate "Statistics" %}</h1>
+    <p class="doc-subtitle">{% translate "Counts of the things this wiki holds." %}</p>
+  </header>
+
+  <dl class="facts">
+    <dt>{% translate "Pages" %}</dt><dd>{{ pages }}</dd>
+    <dt>{% translate "Revisions" %}</dt><dd>{{ revisions }}</dd>
+    <dt>{% translate "Files" %}</dt><dd>{{ files }}</dd>
+    <dt>{% translate "Users" %}</dt><dd>{{ users }}</dd>
+    <dt>{% translate "Active blocks" %}</dt><dd>{{ active_blocks }}</dd>
   </dl>
-  <p><small>Generated {{ generated_at }}</small></p>
+
+  <p class="faint">
+    {% blocktranslate with when=generated_at|date:"j M Y, H:i" %}Generated {{ when }}.{% endblocktranslate %}
+  </p>
 {% endblock %}

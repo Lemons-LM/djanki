@@ -1,27 +1,33 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ title }}</title>
-  </head>
-  <body>
-    <main>
-      <nav>
-        <a href="{% url 'wiki-home' %}">Home</a> ·
-        <a href="{% url 'wiki-search' %}">Search</a> ·
-        <a href="{% url 'wiki-recent-changes' %}">Recent changes</a>
-      </nav>
-      <h1>{{ title }}</h1>
-      <p><a href="{{ download_url }}">Download</a></p>
-      <dl>
-        <dt>Original name</dt><dd>{{ file.original_name }}</dd>
-        <dt>Size</dt><dd>{{ file.size }} bytes</dd>
-        <dt>MIME type</dt><dd>{{ file.mime_type }}</dd>
-        <dt>SHA-1</dt><dd>{{ file.sha1 }}</dd>
-        <dt>Versions</dt><dd>{{ file.revision_count }}</dd>
-        <dt>Uploaded</dt><dd>{{ file.created_at }}</dd>
-      </dl>
-    </main>
-  </body>
-</html>
+{% extends base_template|default:"webui/base.html" %}
+{% load i18n %}
+
+{% block title %}{{ title }} — Djanki{% endblock %}
+
+{% block content %}
+<div class="page-column">
+  <header class="doc-head">
+    <h1 class="doc-title">{{ title }}</h1>
+    <p class="doc-subtitle">{% translate "File description" %}</p>
+    <div class="doc-actions">
+      <a class="button button--primary" href="{{ download_url }}">{% translate "Download" %}</a>
+    </div>
+  </header>
+
+  <section class="section">
+    <h2 class="section__title">{% translate "File facts" %}</h2>
+    <dl class="facts">
+      <dt>{% translate "Original name" %}</dt><dd>{{ file.original_name }}</dd>
+      <dt>{% translate "Size" %}</dt><dd>{{ file.size|filesizeformat }}</dd>
+      <dt>{% translate "Type" %}</dt><dd>{{ file.mime_type }}</dd>
+      <dt>{% translate "Versions" %}</dt><dd>{{ file.revision_count }}</dd>
+      <dt>{% translate "Uploaded" %}</dt>
+      <dd><time datetime="{{ file.created_at|date:'c' }}">{{ file.created_at|date:"j M Y, H:i" }}</time></dd>
+      <dt>{% translate "Checksum" %}</dt><dd><code>{{ file.sha1 }}</code></dd>
+    </dl>
+  </section>
+
+  <p class="muted">
+    {% translate "Pages show this file by linking to it with its File: title." %}
+  </p>
+</div>
+{% endblock %}

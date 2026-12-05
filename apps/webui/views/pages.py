@@ -1,5 +1,6 @@
 """Browser-facing page rendering, editing and canonical redirects."""
 
+from django.conf import settings
 from django.http import (
     Http404,
     HttpResponse,
@@ -10,6 +11,7 @@ from django.http import (
 )
 from django.shortcuts import render
 from django.urls import reverse
+from django.utils.translation import get_language
 
 from apps.core.constants import ContentModel, SlotRole
 from apps.core.exceptions import (
@@ -39,6 +41,7 @@ from apps.template.services.transclusion import expand_templates
 
 from apps.webui.forms import EditPageForm, UploadFileForm
 from apps.webui.links import wiki_edit_url
+from apps.webui.seo import article_json_ld, plain_text_summary
 
 
 def page_view(request, title: str) -> HttpResponse:
@@ -158,15 +161,24 @@ def page_view(request, title: str) -> HttpResponse:
                 hide_suppressed_revisions=not can_review_suppressed(request.user),
             )
         ]
+    summary = plain_text_summary(content)
     return render(
         request,
         "webui/page.html",
         {
-            "title": _full_title(
-                resolution.canonical_binding.namespace,
-                resolution.canonical_binding.display_title,
-            ),
+            "title": canonical_title,
+            "page": page,
+            "revision": revision,
             "content": content,
+            "meta_description": summary,
+            "meta_structured_data": article_json_ld(
+                title=canonical_title,
+                url=request.build_absolute_uri(request.path),
+                description=summary,
+                modified=revision.created_at.isoformat(),
+                author=revision.author_name or None,
+                language=get_language() or None,
+            ),
             "category_rows": category_rows,
             "watching": watching,
             "watch_action": "unwatch" if watching else "watch",
@@ -394,12 +406,18 @@ def upload_view(request) -> HttpResponse:
     if not request.user.is_authenticated or not can(request.user, "upload"):
         return HttpResponseForbidden("You do not have permission to upload files.")
 
+    context = {"form": UploadFileForm(), "max_bytes": settings.MAX_FILE_UPLOAD_BYTES}
     if request.method == "GET":
-        return render(request, "webui/upload.html", {"form": UploadFileForm()})
+        return render(request, "webui/upload.html", context)
 
     form = UploadFileForm(request.POST, request.FILES)
     if not form.is_valid():
-        return render(request, "webui/upload.html", {"form": form}, status=400)
+        return render(
+            request,
+            "webui/upload.html",
+            {"form": form, "max_bytes": settings.MAX_FILE_UPLOAD_BYTES},
+            status=400,
+        )
     try:
         file_record = upload_file(
             uploaded_file=form.cleaned_data["file"],
@@ -409,7 +427,12 @@ def upload_view(request) -> HttpResponse:
         ).value
     except (FileConflict, ContentValidationError, InvalidTitle) as exc:
         form.add_error(None, exc.message if hasattr(exc, "message") else str(exc))
-        return render(request, "webui/upload.html", {"form": form}, status=400)
+        return render(
+            request,
+            "webui/upload.html",
+            {"form": form, "max_bytes": settings.MAX_FILE_UPLOAD_BYTES},
+            status=400,
+        )
     return HttpResponseRedirect(
         reverse(
             "wiki-page",

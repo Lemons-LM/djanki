@@ -1,30 +1,45 @@
 {% extends "webui/special/base.html" %}
-{% block title %}Page information{% endblock %}
-{% block content %}
-  <h1>Page information</h1>
-  <form method="get">
-    <label>Title <input name="title" value="{{ title }}"></label>
-    <button type="submit">Show</button>
+{% load i18n %}
+
+{% block title %}{% translate "Page information" %} — Djanki{% endblock %}
+
+{% block special %}
+  <header class="doc-head">
+    <h1 class="doc-title">{% translate "Page information" %}</h1>
+    <p class="doc-subtitle">{% translate "Facts about a single page, including what it includes and what points at it." %}</p>
+  </header>
+
+  <form class="form" method="get">
+    <div class="inline-form">
+      <div class="field">
+        <label class="field__label" for="page-info-title">{% translate "Title" %}</label>
+        <input class="input" id="page-info-title" name="title" value="{{ title }}">
+      </div>
+      <button class="button button--primary" type="submit">{% translate "Show" %}</button>
+    </div>
   </form>
+
   {% if page %}
-    <h2>{{ page.primary_title|default:"Untitled" }}</h2>
-    <dl>
-      <dt>Page ID</dt><dd>{{ page.pk }}</dd>
-      <dt>Namespace</dt><dd>{{ page.namespace }}</dd>
-      <dt>Revisions</dt><dd>{{ page.revision_count }}</dd>
-      <dt>Main-slot size</dt><dd>{{ size }} bytes</dd>
-      <dt>Protection</dt>
-      <dd>
-        {% for row in protections %}{{ row.action }}:{{ row.level }} {% empty %}none{% endfor %}
-      </dd>
-      <dt>Categories</dt>
-      <dd>{% for category in categories %}{{ category }} {% empty %}none{% endfor %}</dd>
-      <dt>Templates</dt>
-      <dd>{% for template in templates %}{{ template }} {% empty %}none{% endfor %}</dd>
-      <dt>Files</dt>
-      <dd>{% for file in files %}{{ file }} {% empty %}none{% endfor %}</dd>
-      <dt>Outbound links</dt><dd>{{ outbound_links }}</dd>
-      <dt>Inbound links</dt><dd>{{ inbound_links }}</dd>
-    </dl>
+    <section class="section">
+      <h2 class="section__title">{{ page.primary_title|default:title }}</h2>
+      <dl class="facts">
+        <dt>{% translate "Page ID" %}</dt><dd>{{ page.pk }}</dd>
+        <dt>{% translate "Namespace" %}</dt><dd>{{ page.namespace }}</dd>
+        <dt>{% translate "Revisions" %}</dt><dd>{{ page.revision_count }}</dd>
+        <dt>{% translate "Main-slot size" %}</dt><dd>{{ size|filesizeformat }}</dd>
+        <dt>{% translate "Protection" %}</dt>
+        <dd>
+          {% for row in protections %}<span class="chip">{{ row.action }}: {{ row.level }}</span> {% empty %}{% translate "none" %}{% endfor %}
+        </dd>
+        <dt>{% translate "Categories" %}</dt>
+        <dd>{% for category in categories %}{{ category }} {% empty %}{% translate "none" %}{% endfor %}</dd>
+        <dt>{% translate "Templates" %}</dt>
+        <dd>{% for template in templates %}{{ template }} {% empty %}{% translate "none" %}{% endfor %}</dd>
+        <dt>{% translate "Files" %}</dt>
+        <dd>{% for file in files %}{{ file }} {% empty %}{% translate "none" %}{% endfor %}</dd>
+        <dt>{% translate "Outbound links" %}</dt><dd>{{ outbound_links }}</dd>
+        <dt>{% translate "Inbound links" %}</dt><dd>{{ inbound_links }}</dd>
+      </dl>
+    </section>
   {% endif %}
 {% endblock %}

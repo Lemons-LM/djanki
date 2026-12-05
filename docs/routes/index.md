@@ -50,7 +50,11 @@ See [API app](../apps/api/index.md) for request/response details.
 | POST | `/internal/v1/parse` (shared internal token) |
 | GET | `/internal/v1/search` (shared internal token) |
 | GET/POST | `/api.php` |
-| GET | `/` |
+| GET | `/` (site home: masthead, search, recent saves, browse links) |
+| GET/POST | `/login/` |
+| POST | `/logout/` |
+| GET/POST | `/register/` |
+| POST | `/i18n/setlang/` (language switch) |
 | GET | `/wiki/{title}` (`?oldid=`, `?diff=prev&oldid=`, `?diff=N&oldid=M`) |
 | GET | `/wiki/File:{name}` (file description page) |
 | GET | `/history/{title}` |
@@ -87,8 +91,23 @@ See [API app](../apps/api/index.md) for request/response details.
 
 The server-rendered UI covers page rendering, canonical redirects, main-slot editing,
 revision history, revision permalinks and diffs, recent changes, browser search, a home
-page, category and file-description pages, watchlist and upload. Wikitext and Markdown
-render through the render-v1/markdown-v1 contracts, including linked-image `<img>`
-rendering and thumbnails, and the MediaWiki compatibility routes above mirror the same
-actions. Paragraph locks, paragraph edits and merge-proposal review are available at
+page, sign-in, sign-out and self-service registration, category and file-description
+pages, watchlist and upload. Wikitext and Markdown render through the
+render-v1/markdown-v1 contracts, including linked-image `<img>` rendering and
+thumbnails, and the MediaWiki compatibility routes above mirror the same actions.
+Paragraph locks, paragraph edits and merge-proposal review are available at
 `/paragraphs/{title}` (ADR 0013), with the REST API remaining the programmatic surface.
+
+`/` is a hub rather than a redirect: it names the site, offers search, links to the
+main page when the wiki has one, shows the most recent saves and points at the browse
+listings. The complete page list lives at `/special/all-pages/`.
+
+Every route renders a whole document. A request carrying `X-Djanki-Fragment: 1`
+receives the same page template with a fragment base, so `djanki.js` can swap the
+content region during History API navigation (ADR 0017). No route is fragment-only,
+and nothing requires JavaScript.
+
+The interface is translated through Django's `gettext` catalogs (`en`, `zh-hans`);
+`/i18n/setlang/` switches language and returns to the page the reader was on. Design
+tokens, component rationale and breakpoints are documented in
+[the web UI design](../apps/webui/design.md).

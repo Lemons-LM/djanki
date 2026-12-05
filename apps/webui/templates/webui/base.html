@@ -1,0 +1,102 @@
+{% load i18n static %}<!doctype html>
+{% get_current_language as CURRENT_LANGUAGE %}
+<html lang="{{ CURRENT_LANGUAGE }}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    {% translate "A wiki engine where every page is a document with a history." as default_description %}
+    <title>{% block title %}Djanki{% endblock %}</title>
+    <meta name="description" content="{{ meta_description|default:default_description }}">
+    <link rel="canonical" href="{{ canonical_url }}">
+    {% block robots %}{% endblock %}
+    <meta property="og:site_name" content="Djanki">
+    <meta property="og:type" content="{% block og_type %}website{% endblock %}">
+    <meta property="og:title" content="{% block og_title %}Djanki{% endblock %}">
+    <meta property="og:description" content="{{ meta_description|default:default_description }}">
+    <meta property="og:url" content="{{ canonical_url }}">
+    <meta name="twitter:card" content="summary">
+    {% block open_graph_extra %}{% endblock %}
+    <link rel="stylesheet" href="{% static 'webui/djanki.css' %}">
+    <script defer src="{% static 'webui/djanki.js' %}"></script>
+    {% comment %}
+      Site-wide styles and scripts go here. This is the seam for the
+      MediaWiki:Common.css / MediaWiki:Gadget-*.css / MediaWiki:Common.js
+      equivalents: interface administrators publish them as pages in the
+      MediaWiki namespace, and a gadget registry appends to these blocks.
+    {% endcomment %}
+    {% block site_styles %}{% endblock %}
+    {% block head_extra %}{% endblock %}
+    {% block site_scripts %}{% endblock %}
+  </head>
+  <body>
+    <a class="skip-link" href="#content">{% translate "Skip to content" %}</a>
+    <div class="visually-hidden" role="status" aria-live="polite" data-announcer></div>
+
+    <header class="site-header">
+      <div class="shell site-header__inner">
+        <a class="brand" href="{% url 'wiki-home' %}">Djanki</a>
+
+        <form class="search" method="get" action="{% url 'wiki-search' %}" role="search">
+          <label class="visually-hidden" for="site-search">{% translate "Search pages" %}</label>
+          <input
+            class="search__input"
+            id="site-search"
+            type="search"
+            name="q"
+            value="{{ query|default:'' }}"
+            placeholder="{% translate 'Search pages' %}"
+            maxlength="255"
+            autocomplete="off"
+          >
+          <button class="visually-hidden" type="submit">{% translate "Search" %}</button>
+        </form>
+
+        <div class="account">
+          {% if user.is_authenticated %}
+            <span class="account__name">{{ user.get_username }}</span>
+            <form class="account__form" method="post" action="{% url 'wiki-logout' %}">
+              {% csrf_token %}
+              <button class="button button--link account__button" type="submit">{% translate "Sign out" %}</button>
+            </form>
+          {% else %}
+            <a class="account__link" href="{% url 'wiki-login' %}?next={{ request.get_full_path|urlencode }}">{% translate "Sign in" %}</a>
+          {% endif %}
+        </div>
+
+        <details class="menu">
+          <summary class="menu__summary">
+            <span class="visually-hidden">{% translate "Menu" %}</span>
+            <span aria-hidden="true">≡</span>
+          </summary>
+          <div class="menu__panel">
+            {% include "webui/_site_nav.html" %}
+            {% include "webui/_language_switch.html" with switch_id="language-menu" %}
+          </div>
+        </details>
+      </div>
+    </header>
+
+    <div class="shell shell--split">
+      <aside class="site-sidebar">
+        {% include "webui/_site_nav.html" %}
+        {% include "webui/_language_switch.html" with switch_id="language-sidebar" %}
+      </aside>
+
+      <main class="main" id="content">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+
+    <footer class="shell">
+      <div class="doc-foot">
+        <span class="doc-foot__label">{% translate "Djanki — a free wiki engine under GPL-3.0." %}</span>
+        <div class="doc-foot__links">
+          <a href="{% url 'wiki-special-index' %}">{% translate "Special pages" %}</a>
+          <a href="{% url 'wiki-recent-changes' %}">{% translate "Recent changes" %}</a>
+          <a href="{% url 'wiki-search' %}">{% translate "Search" %}</a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

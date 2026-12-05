@@ -1,44 +1,65 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>History of {{ title }}</title>
-  </head>
-  <body>
-    <main>
-      <nav>
-        <a href="{% url 'wiki-page' title=title %}">Back to page</a> ·
-        <a href="{% url 'wiki-home' %}">Home</a> ·
-        <a href="{% url 'wiki-search' %}">Search</a> ·
-        <a href="{% url 'wiki-recent-changes' %}">Recent changes</a>
-      </nav>
-      <h1>History of {{ title }}</h1>
-      <ol>
-        {% for row in rows %}
-          <li>
-            <a href="{{ row.revision_url }}">{{ row.revision.created_at }}</a>
-            by {{ row.revision.author_name|default:"unknown" }}
-            {% if row.revision.minor %}(minor){% endif %}
-            {% if row.revision.suppressed %}(suppressed){% endif %}
-            — {{ row.revision.comment }}
-            <small>rev {{ row.revision.pk }} / #{{ row.revision.page_rev_number }}</small>
-          </li>
-        {% empty %}
-          <li>No revisions.</li>
-        {% endfor %}
-      </ol>
-      {% if page_obj.has_other_pages %}
-        <p>
-          {% if page_obj.has_previous %}
-            <a href="?page={{ page_obj.previous_page_number }}">Newer</a>
-          {% endif %}
-          Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
-          {% if page_obj.has_next %}
-            <a href="?page={{ page_obj.next_page_number }}">Older</a>
-          {% endif %}
-        </p>
-      {% endif %}
-    </main>
-  </body>
-</html>
+{% extends base_template|default:"webui/base.html" %}
+{% load i18n %}
+
+{% block title %}{% blocktranslate %}History of {{ title }}{% endblocktranslate %} — Djanki{% endblock %}
+
+{% block content %}
+<div class="page-column">
+  <header class="doc-head">
+    <h1 class="doc-title">{{ title }}</h1>
+    <p class="doc-subtitle">{% translate "Revision history" %}</p>
+    <div class="doc-actions">
+      <a class="button button--primary" href="{% url 'wiki-page' title=title %}">{% translate "Back to the page" %}</a>
+      <a class="button" href="{% url 'wiki-paragraphs' title=title %}">{% translate "Paragraphs" %}</a>
+    </div>
+  </header>
+
+  {% if rows %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th scope="col">{% translate "Date" %}</th>
+            <th scope="col">{% translate "Editor" %}</th>
+            <th scope="col">{% translate "Summary" %}</th>
+            <th scope="col" class="is-numeric">{% translate "Revision" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            <tr>
+              <td class="is-nowrap">
+                <a href="{{ row.revision_url }}">
+                  <time datetime="{{ row.revision.created_at|date:'c' }}">{{ row.revision.created_at|date:"j M Y, H:i" }}</time>
+                </a>
+              </td>
+              <td class="is-nowrap">
+                {% if row.revision.author_name %}{{ row.revision.author_name }}{% else %}{% translate "Unknown" %}{% endif %}
+              </td>
+              <td>
+                {% if row.revision.comment %}{{ row.revision.comment }}{% else %}<span class="faint">{% translate "No edit summary" %}</span>{% endif %}
+                {% if row.revision.minor %}<span class="chip">{% translate "minor" %}</span>{% endif %}
+                {% if row.revision.bot %}<span class="chip">{% translate "bot" %}</span>{% endif %}
+                {% if row.revision.suppressed %}<span class="chip chip--danger">{% translate "suppressed" %}</span>{% endif %}
+              </td>
+              <td class="is-numeric is-nowrap">
+                <a href="{% url 'wiki-page' title=title %}?diff=prev&amp;oldid={{ row.revision.pk }}">{% translate "compare" %}</a>
+                <span class="faint">#{{ row.revision.page_rev_number }}</span>
+                <span class="faint">{{ row.revision.pk }}</span>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% translate "Newer" as prev_label %}
+    {% translate "Older" as next_label %}
+    {% include "webui/_pager.html" with prev_label=prev_label next_label=next_label %}
+  {% else %}
+    <div class="empty">
+      <span class="empty__title">{% translate "No revisions yet" %}</span>
+      {% translate "This page has never been saved." %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

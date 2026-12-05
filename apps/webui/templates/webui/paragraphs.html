@@ -1,92 +1,158 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ title }} — Paragraphs</title>
-  </head>
-  <body>
-    <main>
-      <nav>
-        <a href="{% url 'wiki-home' %}">Home</a> ·
-        <a href="{{ page_url }}">{{ title }}</a>
-      </nav>
-      <h1>{{ title }} — Paragraphs</h1>
-      <p><small>Base revision {{ base_revid }}. Locks expire automatically.</small></p>
+{% extends base_template|default:"webui/base.html" %}
+{% load i18n %}
 
-      {% for paragraph in paragraphs %}
-        <section>
-          <h2>Paragraph {{ paragraph.index }}</h2>
-          <pre>{{ paragraph.text }}</pre>
-          <p><small>sha1 {{ paragraph.sha1 }}</small></p>
+{% block title %}{% blocktranslate with name=title %}Paragraphs of {{ name }}{% endblocktranslate %} — Djanki{% endblock %}
+
+{% block content %}
+<div class="page-column">
+  <header class="doc-head">
+    <h1 class="doc-title">{{ title }}</h1>
+    <p class="doc-subtitle">{% translate "Paragraph review" %}</p>
+    <div class="doc-actions">
+      <a class="button button--primary" href="{{ page_url }}">{% translate "Back to the page" %}</a>
+      <a class="button" href="{% url 'wiki-history' title=title %}">{% translate "History" %}</a>
+    </div>
+  </header>
+
+  <p class="muted">
+    {% blocktranslate with rev=base_revid %}Each paragraph is edited against base revision {{ rev }}. A lock is exclusive and expires on its own.{% endblocktranslate %}
+  </p>
+
+  <section class="section">
+    <h2 class="section__title">{% translate "Paragraphs" %}</h2>
+
+    {% for paragraph in paragraphs %}
+      <details class="paragraph">
+        <summary class="paragraph__summary">
+          <span class="paragraph__index">{{ paragraph.index }}</span>
+          <span class="paragraph__preview">{{ paragraph.text|truncatechars:160 }}</span>
           {% if paragraph.lock %}
-            <p>
-              Locked by {{ paragraph.lock.holder_name|default:"unknown" }}
-              until {{ paragraph.lock.expires_at }}.
-            </p>
-            {% if paragraph.locked_by_me or user.is_superuser %}
-              <form method="post" action="{% url 'wiki-paragraph-lock' title=title %}">
-                {% csrf_token %}
-                <input type="hidden" name="paragraph_index" value="{{ paragraph.index }}">
-                <input type="hidden" name="action" value="release">
-                <button type="submit">Release lock</button>
-              </form>
+            <span class="chip chip--attention">{% translate "locked" %}</span>
+          {% endif %}
+        </summary>
+
+        <div class="paragraph__body">
+          <pre class="paragraph__text">{{ paragraph.text }}</pre>
+
+          <div class="paragraph__meta">
+            <span>sha1 <code>{{ paragraph.sha1|truncatechars:12 }}</code></span>
+            {% if paragraph.lock %}
+              <span class="chip chip--attention">
+                {% blocktranslate with who=paragraph.lock.holder_name|default:"unknown" until=paragraph.lock.expires_at|date:"j M, H:i" %}Locked by {{ who }} until {{ until }}{% endblocktranslate %}
+              </span>
             {% endif %}
-          {% elif can_edit %}
-            <form method="post" action="{% url 'wiki-paragraph-lock' title=title %}">
+          </div>
+
+          {% if paragraph.lock and paragraph.locked_by_me or paragraph.lock and user.is_superuser %}
+            <form class="inline-form" method="post" action="{% url 'wiki-paragraph-lock' title=title %}">
+              {% csrf_token %}
+              <input type="hidden" name="paragraph_index" value="{{ paragraph.index }}">
+              <input type="hidden" name="action" value="release">
+              <button class="button button--quiet" type="submit">{% translate "Release the lock" %}</button>
+            </form>
+          {% elif can_edit and not paragraph.lock %}
+            <form class="inline-form" method="post" action="{% url 'wiki-paragraph-lock' title=title %}">
               {% csrf_token %}
               <input type="hidden" name="paragraph_index" value="{{ paragraph.index }}">
               <input type="hidden" name="action" value="claim">
-              <button type="submit">Claim lock</button>
+              <button class="button button--quiet" type="submit">{% translate "Lock this paragraph" %}</button>
             </form>
           {% endif %}
+
           {% if can_edit %}
-            <form method="post" action="{% url 'wiki-paragraph-edit' title=title %}">
+            <form class="paragraph__forms" method="post" action="{% url 'wiki-paragraph-edit' title=title %}">
               {% csrf_token %}
               <input type="hidden" name="paragraph_index" value="{{ paragraph.index }}">
-              <label>Edit <textarea name="text" rows="4" cols="80">{{ paragraph.text }}</textarea></label>
-              <label>Comment <input name="comment"></label>
-              <label><input type="checkbox" name="apply" value="yes"> Apply stale-base merge immediately when conflict-free</label>
-              <button type="submit">Save paragraph</button>
-              <button type="submit" name="delete" value="1">Delete paragraph</button>
+              <div class="field">
+                <label class="field__label" for="paragraph-text-{{ paragraph.index }}">{% translate "Paragraph text" %}</label>
+                <textarea
+                  class="textarea textarea--source"
+                  id="paragraph-text-{{ paragraph.index }}"
+                  name="text"
+                  rows="6"
+                >{{ paragraph.text }}</textarea>
+              </div>
+              <div class="field">
+                <label class="field__label" for="paragraph-comment-{{ paragraph.index }}">{% translate "Edit summary" %}</label>
+                <input
+                  class="input"
+                  id="paragraph-comment-{{ paragraph.index }}"
+                  name="comment"
+                  maxlength="500"
+                  placeholder="{% translate 'What did you change?' %}"
+                >
+              </div>
+              <label class="checkbox">
+                <input type="checkbox" name="apply" value="yes">
+                {% translate "Apply the stale-base merge immediately when it is conflict-free" %}
+              </label>
+              <div class="form-actions">
+                <button class="button button--primary" type="submit">{% translate "Save paragraph" %}</button>
+                <button class="button button--danger" type="submit" name="delete" value="1">{% translate "Delete paragraph" %}</button>
+              </div>
             </form>
           {% endif %}
-        </section>
-      {% empty %}
-        <p>This revision has no paragraphs.</p>
-      {% endfor %}
+        </div>
+      </details>
+    {% empty %}
+      <div class="empty">
+        <span class="empty__title">{% translate "This revision has no paragraphs" %}</span>
+        {% translate "Paragraph tools appear once the page has text." %}
+      </div>
+    {% endfor %}
+  </section>
 
-      <h2>Pending merge proposals</h2>
-      {% for row in proposals %}
-        <section>
-          <h3>Proposal {{ row.proposal.pk }}</h3>
-          <p>
-            Proposed by {{ row.proposal.proposer_name|default:"unknown" }};
-            based on revision {{ row.proposal.base_revid }}, targeting {{ row.proposal.target_revid }}.
-          </p>
-          <table>
+  <section class="section">
+    <h2 class="section__title">{% translate "Pending merge proposals" %}</h2>
+
+    {% for row in proposals %}
+      <div class="section">
+        <h3 class="section__title">
+          {% blocktranslate with id=row.proposal.pk %}Proposal {{ id }}{% endblocktranslate %}
+        </h3>
+        <p class="muted">
+          {% blocktranslate with who=row.proposal.proposer_name|default:"unknown" base=row.proposal.base_revid target=row.proposal.target_revid %}Proposed by {{ who }}, based on revision {{ base }}, targeting revision {{ target }}.{% endblocktranslate %}
+        </p>
+
+        <div class="table-wrap">
+          <table class="table">
             <thead>
-              <tr><th>Paragraph</th><th>Change</th><th>Conflict</th><th>Base</th><th>Proposed</th><th>Decision</th><th>Review</th></tr>
+              <tr>
+                <th scope="col">{% translate "Paragraph" %}</th>
+                <th scope="col">{% translate "Change" %}</th>
+                <th scope="col">{% translate "Conflict" %}</th>
+                <th scope="col">{% translate "Base" %}</th>
+                <th scope="col">{% translate "Proposed" %}</th>
+                <th scope="col">{% translate "Decision" %}</th>
+                <th scope="col">{% translate "Review" %}</th>
+              </tr>
             </thead>
             <tbody>
               {% for item in row.items %}
                 <tr>
-                  <td>{{ item.paragraph_index }}</td>
+                  <td class="is-numeric">{{ item.paragraph_index }}</td>
                   <td>{{ item.change_type }}</td>
-                  <td>{% if item.conflict %}yes{% else %}no{% endif %}</td>
+                  <td>
+                    {% if item.conflict %}
+                      <span class="chip chip--danger">{% translate "conflict" %}</span>
+                    {% else %}
+                      <span class="chip chip--success">{% translate "clean" %}</span>
+                    {% endif %}
+                  </td>
                   <td><pre>{{ item.base_text }}</pre></td>
                   <td><pre>{{ item.proposed_text }}</pre></td>
                   <td>{{ item.decision }}</td>
                   <td>
                     {% if item.decision == "pending" and can_edit %}
-                      <form method="post" action="{% url 'wiki-paragraph-proposal-decide' title=title proposal_id=row.proposal.pk %}">
+                      <form class="inline-form" method="post" action="{% url 'wiki-paragraph-proposal-decide' title=title proposal_id=row.proposal.pk %}">
                         {% csrf_token %}
                         <input type="hidden" name="item_id" value="{{ item.pk }}">
-                        <select name="decision">
-                          <option value="adopted">Adopt</option>
-                          <option value="rejected">Reject</option>
+                        <label class="visually-hidden" for="decision-{{ item.pk }}">{% translate "Decision" %}</label>
+                        <select class="select" id="decision-{{ item.pk }}" name="decision">
+                          <option value="adopted">{% translate "Adopt" %}</option>
+                          <option value="rejected">{% translate "Reject" %}</option>
                         </select>
-                        <button type="submit">Record</button>
+                        <button class="button button--quiet" type="submit">{% translate "Record" %}</button>
                       </form>
                     {% endif %}
                   </td>
@@ -94,22 +160,27 @@
               {% endfor %}
             </tbody>
           </table>
-          {% if can_edit %}
-            <form method="post" action="{% url 'wiki-paragraph-proposal-apply' title=title proposal_id=row.proposal.pk %}">
-              {% csrf_token %}
-              <button type="submit">Apply adopted paragraphs</button>
-            </form>
-          {% endif %}
-          {% if row.proposal.proposer_id == user.pk or user.is_superuser %}
-            <form method="post" action="{% url 'wiki-paragraph-proposal-withdraw' title=title proposal_id=row.proposal.pk %}">
-              {% csrf_token %}
-              <button type="submit">Withdraw proposal</button>
-            </form>
-          {% endif %}
-        </section>
-      {% empty %}
-        <p>No pending proposals.</p>
-      {% endfor %}
-    </main>
-  </body>
-</html>
+        </div>
+
+        {% if can_edit %}
+          <form class="inline-form" method="post" action="{% url 'wiki-paragraph-proposal-apply' title=title proposal_id=row.proposal.pk %}">
+            {% csrf_token %}
+            <button class="button button--primary" type="submit">{% translate "Apply adopted paragraphs" %}</button>
+          </form>
+        {% endif %}
+        {% if row.proposal.proposer_id == user.pk or user.is_superuser %}
+          <form class="inline-form" method="post" action="{% url 'wiki-paragraph-proposal-withdraw' title=title proposal_id=row.proposal.pk %}">
+            {% csrf_token %}
+            <button class="button button--quiet" type="submit">{% translate "Withdraw proposal" %}</button>
+          </form>
+        {% endif %}
+      </div>
+    {% empty %}
+      <div class="empty">
+        <span class="empty__title">{% translate "No pending proposals" %}</span>
+        {% translate "A merge proposal appears here when a paragraph edit is made against an older revision." %}
+      </div>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}

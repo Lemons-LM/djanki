@@ -1,0 +1,41 @@
+{% extends base_template|default:"webui/base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Sign in" %} — Djanki{% endblock %}
+{% block og_title %}{% translate "Sign in" %}{% endblock %}
+{% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+
+{% block content %}
+<div class="page-column page-column--narrow">
+  <header class="doc-head">
+    <h1 class="doc-title">{% translate "Sign in" %}</h1>
+    <p class="doc-subtitle">{% translate "Every save is signed. Signing in puts your name on yours." %}</p>
+  </header>
+
+  {% if form.non_field_errors %}
+    <div class="notice notice--danger" role="alert">
+      <span class="notice__title">{% translate "Could not sign you in" %}</span>
+      {{ form.non_field_errors }}
+    </div>
+  {% endif %}
+
+  <form class="form" method="post">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next }}">
+    <div class="field">
+      {{ form.username.label_tag }}
+      {{ form.username }}
+      {{ form.username.errors }}
+    </div>
+    <div class="field">
+      {{ form.password.label_tag }}
+      {{ form.password }}
+      {{ form.password.errors }}
+    </div>
+    <div class="form-actions">
+      <button class="button button--primary" type="submit">{% translate "Sign in" %}</button>
+      <a class="button button--link" href="{% url 'wiki-register' %}">{% translate "Create an account" %}</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

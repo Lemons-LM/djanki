@@ -128,3 +128,27 @@ through the core visibility rules so deleted/suppressed pages never appear.
 - REST: `POST/DELETE /api/v1/pages/{id}/watch`, `GET /api/v1/watchlist/`.
 - MediaWiki: `action=watch` (with `unwatch=true`) and `list=watchlist`.
 - Web UI: a Watch/Unwatch button on pages and `/watchlist/`.
+
+
+## Registration and sign-in
+
+`apps.user.services.accounts.register_user` creates an account inside
+`transaction.atomic()` and refuses when:
+
+- `SiteConfig.open_registration` is false (registration closed by the site);
+- the username is empty, longer than 150 characters, or already taken
+  (case-insensitive);
+- the password is shorter than `MIN_PASSWORD_LENGTH` (8).
+
+The service never starts a session. The browser views in
+`apps.webui.views.accounts` authenticate afterwards:
+
+| Route | Behaviour |
+| --- | --- |
+| `GET/POST /login/` | Renders `LoginForm`, authenticates, and redirects to a safe `next` (off-host targets are ignored) or `/`. |
+| `POST /logout/` | Ends the session; GET returns 405 so a link cannot sign a reader out. |
+| `GET/POST /register/` | Renders `RegisterForm`, calls `register_user`, then signs the new account in. A closed site renders the page with an explanation and creates nothing. |
+
+No email round-trip is performed: the wiki has no verification mailer, so password
+length is the only enforced policy, and the form is the only self-service path.
+Administrators can still create accounts through the Django admin.

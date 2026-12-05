@@ -87,6 +87,8 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "apps.webui.context_processors.fragment_base",
+                "apps.webui.context_processors.page_meta",
             ],
         },
     },

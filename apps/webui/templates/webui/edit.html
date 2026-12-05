@@ -1,28 +1,50 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Edit {{ title }}</title>
-  </head>
-  <body>
-    <main>
-      <nav>
-        <a href="{% url 'wiki-home' %}">Home</a> ·
-        <a href="{% url 'wiki-search' %}">Search</a> ·
-        <a href="{% url 'wiki-recent-changes' %}">Recent changes</a> ·
-        <a href="{% url 'wiki-history' title=title %}">History</a>
-      </nav>
-      <h1>Editing {{ title }}</h1>
-      <form method="post">
-        {% csrf_token %}
-        {{ form.non_field_errors }}
-        {{ form.base_revid }}
-        <p>{{ form.main.label_tag }} {{ form.main }} {{ form.main.errors }}</p>
-        <p>{{ form.comment.label_tag }} {{ form.comment }} {{ form.comment.errors }}</p>
-        <button type="submit">Publish changes</button>
-      </form>
-      <p><a href="{% url 'wiki-page' title=title %}">Cancel</a></p>
-    </main>
-  </body>
-</html>
+{% extends base_template|default:"webui/base.html" %}
+{% load i18n %}
+
+{% block title %}{% blocktranslate %}Editing {{ title }}{% endblocktranslate %} — Djanki{% endblock %}
+
+{% block content %}
+<div class="page-column">
+  <header class="doc-head">
+    <h1 class="doc-title">{% blocktranslate %}Editing {{ title }}{% endblocktranslate %}</h1>
+    <p class="doc-subtitle">
+      <a href="{% url 'wiki-page' title=title %}">{% translate "Back to the page" %}</a>
+    </p>
+  </header>
+
+  {% if form.non_field_errors %}
+    <div class="notice notice--danger" role="alert">
+      <span class="notice__title">{% translate "Your changes were not saved" %}</span>
+      {{ form.non_field_errors }}
+    </div>
+  {% endif %}
+
+  <form class="form" method="post">
+    {% csrf_token %}
+    {{ form.base_revid }}
+
+    <div class="field">
+      {{ form.main.label_tag }}
+      {{ form.main }}
+      {{ form.main.errors }}
+      <p class="field__hint">{% translate "The whole page is replaced by what you save here." %}</p>
+    </div>
+
+    <div class="field">
+      {{ form.comment.label_tag }}
+      {{ form.comment }}
+      {{ form.comment.errors }}
+      <p class="field__hint">{% translate "One line, shown in the history and in recent changes." %}</p>
+    </div>
+
+    <div class="form-actions">
+      <button class="button button--primary" type="submit">{% translate "Publish changes" %}</button>
+      <a class="button button--link" href="{% url 'wiki-page' title=title %}">{% translate "Cancel" %}</a>
+      <span class="form-actions__spacer"></span>
+      {% if form.base_revid.value %}
+        <span class="faint">{% blocktranslate with rev=form.base_revid.value %}Editing revision {{ rev }}{% endblocktranslate %}</span>
+      {% endif %}
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,43 +1,54 @@
 {% extends "webui/special/base.html" %}
-{% block title %}{{ listing.title }}{% endblock %}
-{% block content %}
-  <h1>{{ listing.title }}</h1>
-  <p>{{ listing.description }}</p>
+{% load i18n %}
+
+{% block title %}{{ listing.title }} — Djanki{% endblock %}
+
+{% block special %}
+  <header class="doc-head">
+    <h1 class="doc-title">{{ listing.title }}</h1>
+    <p class="doc-subtitle">{{ listing.description }}</p>
+  </header>
+
   {% if param_inputs %}
-    <form method="get">
-      {% for param in param_inputs %}
-        <label>{{ param.label }} <input name="{{ param.name }}" value="{{ param.value }}"></label>
-      {% endfor %}
-      <button type="submit">Filter</button>
+    <form class="form" method="get">
+      <div class="inline-form">
+        {% for param in param_inputs %}
+          <div class="field">
+            <label class="field__label" for="param-{{ param.name }}">{{ param.label }}</label>
+            <input class="input" id="param-{{ param.name }}" name="{{ param.name }}" value="{{ param.value }}">
+          </div>
+        {% endfor %}
+        <button class="button button--quiet" type="submit">{% translate "Filter" %}</button>
+      </div>
     </form>
   {% endif %}
-  <table>
-    <thead>
-      <tr>
-        {% for column in columns %}<th>{{ column.label }}</th>{% endfor %}
-      </tr>
-    </thead>
-    <tbody>
-      {% for row in rows %}
+
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
         <tr>
-          {% for cell in row %}
-            <td data-kind="{{ cell.kind }}">{% if cell.url %}<a href="{{ cell.url }}">{{ cell.text }}</a>{% else %}{{ cell.text }}{% endif %}</td>
-          {% endfor %}
+          {% for column in columns %}<th scope="col">{{ column.label }}</th>{% endfor %}
         </tr>
-      {% empty %}
-        <tr><td colspan="{{ columns|length }}">{{ listing.empty_message }}</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  {% if page_obj.has_other_pages %}
-    <p>
-      {% if page_obj.has_previous %}
-        <a href="?page={{ page_obj.previous_page_number }}{{ page_query }}">Newer</a>
-      {% endif %}
-      Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
-      {% if page_obj.has_next %}
-        <a href="?page={{ page_obj.next_page_number }}{{ page_query }}">Older</a>
-      {% endif %}
-    </p>
-  {% endif %}
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          <tr>
+            {% for cell in row %}
+              <td data-kind="{{ cell.kind }}">{% if cell.url %}<a href="{{ cell.url }}">{{ cell.text }}</a>{% else %}{{ cell.text }}{% endif %}</td>
+            {% endfor %}
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="{{ columns|length }}">
+              <span class="faint">{{ listing.empty_message }}</span>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% translate "Newer" as prev_label %}
+  {% translate "Older" as next_label %}
+  {% include "webui/_pager.html" with prev_label=prev_label next_label=next_label query_suffix=page_query %}
 {% endblock %}

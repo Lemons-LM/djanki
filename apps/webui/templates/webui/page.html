@@ -1,41 +1,92 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ title }}</title>
-  </head>
-  <body>
-    <main>
-      <nav>
-        <a href="{% url 'wiki-home' %}">Home</a> ·
-        <a href="{% url 'wiki-search' %}">Search</a>{% if user.is_authenticated %} ·
-        <a href="{% url 'wiki-upload' %}">Upload</a>{% endif %} ·
-        <a href="{% url 'wiki-recent-changes' %}">Recent changes</a> ·
-        {% if user.is_authenticated %}<a href="{% url 'wiki-watchlist' %}">Watchlist</a>{% endif %}
-      </nav>
-      <h1>{{ title }}</h1>
-      <p>
-        <a href="{% url 'wiki-history' title=title %}">History</a>
-        · <a href="{% url 'wiki-paragraphs' title=title %}">Paragraphs</a>
-        {% if can_edit %} · <a href="{{ edit_url }}">Edit this page</a>{% endif %}
-        {% if user.is_authenticated %}
-          · <form method="post" action="{% url 'wiki-watch' title=title %}" style="display:inline">
-            {% csrf_token %}
-            <input type="hidden" name="action" value="{{ watch_action }}">
-            <button type="submit">{{ watch_label }}</button>
-          </form>
-        {% endif %}
-      </p>
-      <div class="wikitext">{{ content|safe }}</div>
-      {% if category_rows %}
-        <h2>Pages in this category</h2>
-        <ul>
+{% extends base_template|default:"webui/base.html" %}
+{% load i18n %}
+
+{% block title %}{{ title }} — Djanki{% endblock %}
+{% block og_type %}article{% endblock %}
+{% block og_title %}{{ title }}{% endblock %}
+{% block open_graph_extra %}
+  <meta property="article:modified_time" content="{{ revision.created_at|date:'c' }}">
+  {% if meta_structured_data %}
+    <script type="application/ld+json">{{ meta_structured_data|safe }}</script>
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+<article class="doc doc--outlined">
+  <header class="doc-head">
+    <dl class="running-head">
+      {% if revision %}
+        <div class="running-head__pair">
+          <dt>{% translate "Last edited" %}</dt>
+          <dd><time datetime="{{ revision.created_at|date:'c' }}">{{ revision.created_at|date:"j M Y, H:i" }}</time></dd>
+        </div>
+        <div class="running-head__pair">
+          <dt>{% translate "By" %}</dt>
+          <dd>{% if revision.author_name %}{{ revision.author_name }}{% else %}{% translate "Unknown" %}{% endif %}</dd>
+        </div>
+      {% endif %}
+      <div class="running-head__pair">
+        <dt>{% translate "Revisions" %}</dt>
+        <dd><a href="{% url 'wiki-history' title=title %}">{{ page.revision_count }}</a></dd>
+      </div>
+    </dl>
+
+    <h1 class="doc-title">{{ title }}</h1>
+
+    <div class="doc-actions">
+      {% if can_edit %}
+        <a class="button button--primary" href="{{ edit_url }}">{% translate "Edit" %}</a>
+      {% endif %}
+      <a class="button" href="{% url 'wiki-history' title=title %}">{% translate "History" %}</a>
+      <a class="button" href="{% url 'wiki-paragraphs' title=title %}">{% translate "Paragraphs" %}</a>
+      {% if user.is_authenticated %}
+        <form class="doc-actions__form" method="post" action="{% url 'wiki-watch' title=title %}">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="{{ watch_action }}">
+          <button class="button" type="submit">{% if watching %}{% translate "Unwatch" %}{% else %}{% translate "Watch" %}{% endif %}</button>
+        </form>
+      {% endif %}
+    </div>
+  </header>
+
+  <details class="outline-disclosure" data-outline-disclosure hidden>
+    <summary>{% translate "On this page" %}</summary>
+    <nav class="outline" aria-label="{% translate 'On this page' %}">
+      <ol class="outline__list" data-outline-list></ol>
+    </nav>
+  </details>
+
+  <div class="doc-body">
+    <div class="prose" data-page-body>{{ content|safe }}</div>
+
+    {% if category_rows %}
+      <section class="section">
+        <h2 class="section__title">{% translate "Pages in this category" %}</h2>
+        <ul class="list">
           {% for row in category_rows %}
-            <li><a href="{{ row.page_url }}">{{ row.title }}</a></li>
+            <li class="list__item">
+              <a class="list__title" href="{{ row.page_url }}">{{ row.title }}</a>
+            </li>
           {% endfor %}
         </ul>
-      {% endif %}
-    </main>
-  </body>
-</html>
+      </section>
+    {% endif %}
+  </div>
+
+  <aside class="doc-margin">
+    <nav class="outline" aria-label="{% translate 'On this page' %}">
+      <p class="outline__heading">{% translate "On this page" %}</p>
+      <ol class="outline__list" data-outline-list></ol>
+    </nav>
+  </aside>
+
+  <footer class="doc-foot">
+    <span class="doc-foot__label">{% blocktranslate with rev=revision.pk %}Revision {{ rev }}{% endblocktranslate %}</span>
+    <div class="doc-foot__links">
+      <a href="{% url 'wiki-revision' lookup=revision.pk %}">{% translate "Permanent link" %}</a>
+      <a href="{% url 'wiki-history' title=title %}">{% translate "Revision history" %}</a>
+      <a href="{% url 'wiki-special-page-info' %}?title={{ title|urlencode }}">{% translate "Page information" %}</a>
+    </div>
+  </footer>
+</article>
+{% endblock %}

@@ -1,26 +1,37 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ title }}</title>
-  </head>
-  <body>
-    <main>
-      <nav>
-        <a href="{% url 'wiki-home' %}">Home</a> ·
-        <a href="{% url 'wiki-search' %}">Search</a>
-      </nav>
-      <h1>{{ title }}</h1>
-      <p><a href="{{ edit_url }}">Edit category description</a></p>
-      <h2>Pages in this category</h2>
-      <ul>
-        {% for row in rows %}
-          <li><a href="{{ row.page_url }}">{{ row.title }}</a></li>
-        {% empty %}
-          <li>No pages in this category.</li>
-        {% endfor %}
-      </ul>
-    </main>
-  </body>
-</html>
+{% extends base_template|default:"webui/base.html" %}
+{% load i18n %}
+
+{% block title %}{{ title }} — Djanki{% endblock %}
+
+{% block content %}
+<div class="page-column">
+  <header class="doc-head">
+    <h1 class="doc-title">{{ title }}</h1>
+    <p class="doc-subtitle">{% translate "Category" %}</p>
+    <div class="doc-actions">
+      <a class="button button--primary" href="{{ edit_url }}">{% translate "Edit category description" %}</a>
+      <a class="button" href="{% url 'wiki-special-category-tree' %}">{% translate "Category tree" %}</a>
+    </div>
+  </header>
+
+  <h2 class="section__title">
+    {% translate "Pages in this category" %}
+    <span class="faint">{% blocktranslate count counter=rows|length %}{{ counter }} page{% plural %}{{ counter }} pages{% endblocktranslate %}</span>
+  </h2>
+
+  {% if rows %}
+    <ul class="list">
+      {% for row in rows %}
+        <li class="list__item">
+          <a class="list__title" href="{{ row.page_url }}">{{ row.title }}</a>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <div class="empty">
+      <span class="empty__title">{% translate "No pages in this category" %}</span>
+      {% translate "A page joins a category by listing it in its categories property." %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

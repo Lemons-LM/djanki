@@ -21,7 +21,10 @@ before rendering. Linked uploaded files render through an image map, including `
 
 | Route | View | Purpose |
 | --- | --- | --- |
-| `/` | `navigation.home_view` | Redirect to Main Page, or list visible pages |
+| `/` | `navigation.home_view` | Site home: masthead, search, main-page link, recent saves, browse links |
+| `/login/` | `accounts.login_view` | Sign-in form; starts a session and honours a safe `next` |
+| `/logout/` | `accounts.logout_view` | POST-only sign-out |
+| `/register/` | `accounts.register_view` | Self-service account creation, gated by `SiteConfig.open_registration` |
 | `/wiki/{title}` | `pages.page_view` | Read a page, canonicalize titles, `?oldid=` permalink, `?diff=` unified diff |
 | `/wiki/File:{name}` | `pages.page_view` (`_file_view`) | File description page with metadata and download link |
 | `/history/{title}` | `navigation.history_view` | Paginated revision history with permalinks |
@@ -48,11 +51,39 @@ suppressed pages follow the same read-permission rules as the REST API.
 - History and recent-changes lists paginate at 50 rows; search returns at most 50
   hits with plain-text snippets.
 
+## Presentation
+
+All templates extend `webui/base.html` through
+`{% extends base_template|default:"webui/base.html" %}`; the
+`fragment_base` context processor substitutes `webui/_fragment.html` when a request
+carries `X-Djanki-Fragment: 1`, which is how History API navigation fetches the content
+region alone (ADR 0017).
+
+- `static/webui/djanki.css` holds the design system: tokens, layout and components,
+  organised in cascade layers (`reset`, `tokens`, `base`, `layout`, `components`,
+  `utilities`) so no selector fights another.
+- `static/webui/djanki.js` adds heading anchors and the margin outline, and upgrades
+  same-origin link clicks into client-side transitions. Both features are optional.
+- `static/webui/fonts/` self-hosts Literata and Schibsted Grotesk (OFL, latin and
+  latin-ext woff2). CJK falls back to the platform's serif/sans stack.
+- `seo.py` derives the meta description, canonical URL and `Article` JSON-LD from the
+  rendered page; `context_processors.page_meta` supplies the canonical URL and language.
+- `templatetags/webui_tags.py` provides `diff_rows`, which classifies unified-diff lines
+  for the diff view.
+- `base.html` exposes `{% block site_styles %}`, `{% block site_scripts %}` and
+  `{% block head_extra %}` as the insertion points for site-level CSS/JS
+  (`MediaWiki:Common.css`/`Common.js`, `MediaWiki:Gadget-*`), and navigation lives in
+  `webui/_site_nav.html` so a `MediaWiki:Sidebar` equivalent can replace its contents
+  without touching the layout.
+
+The full design rationale — tokens, breakpoints, and why each component exists — is in
+[design.md](design.md).
+
 ## Interfaces
 
 - Consumes: `resolve_title`, `resolve_revision`, `get_revision_state`, `page_history`,
-  `visible_pages`, `search_documents`, `search_snippet`, `render_wikitext` and
-  `permissions.can`.
+  `visible_pages`, `search_documents`, `search_snippet`, `render_wikitext`,
+  `permissions.can`, `register_user` and `SiteConfig.get_solo`.
 - Renders through Django templates under `apps/webui/templates/webui/`.
 
 ## Non-goals

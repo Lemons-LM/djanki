@@ -25,3 +25,11 @@ class InvalidBlock(DomainError):
     code = "invalid_block"
     http_status = 400
     default_message = "Invalid block"
+
+
+class InvalidRegistration(DomainError):
+    """A self-service registration request cannot be satisfied."""
+
+    code = "invalid_registration"
+    http_status = 400
+    default_message = "Registration is not available"

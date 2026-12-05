@@ -1,0 +1,57 @@
+{% extends base_template|default:"webui/base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Create an account" %} — Djanki{% endblock %}
+{% block og_title %}{% translate "Create an account" %}{% endblock %}
+{% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+
+{% block content %}
+<div class="page-column page-column--narrow">
+  <header class="doc-head">
+    <h1 class="doc-title">{% translate "Create an account" %}</h1>
+    <p class="doc-subtitle">
+      {% translate "An account lets you edit, keep a watchlist, and have your name attached to what you write." %}
+    </p>
+  </header>
+
+  {% if not registration_open %}
+    <div class="notice notice--attention" role="status">
+      <span class="notice__title">{% translate "Registration is closed" %}</span>
+      {% translate "This wiki is not accepting new accounts right now. Ask an administrator to create one for you." %}
+    </div>
+  {% else %}
+    {% if form.non_field_errors %}
+      <div class="notice notice--danger" role="alert">
+        <span class="notice__title">{% translate "The account was not created" %}</span>
+        {{ form.non_field_errors }}
+      </div>
+    {% endif %}
+
+    <form class="form" method="post">
+      {% csrf_token %}
+      <div class="field">
+        {{ form.username.label_tag }}
+        {{ form.username }}
+        {{ form.username.errors }}
+      </div>
+      <div class="field">
+        {{ form.email.label_tag }}
+        {{ form.email }}
+        {{ form.email.errors }}
+      </div>
+      <div class="field">
+        {{ form.password.label_tag }}
+        {{ form.password }}
+        {{ form.password.errors }}
+        <p class="field__hint">
+          {% blocktranslate count counter=min_password_length %}At least {{ counter }} character.{% plural %}At least {{ counter }} characters.{% endblocktranslate %}
+        </p>
+      </div>
+      <div class="form-actions">
+        <button class="button button--primary" type="submit">{% translate "Create account" %}</button>
+        <a class="button button--link" href="{% url 'wiki-login' %}">{% translate "I already have one" %}</a>
+      </div>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}

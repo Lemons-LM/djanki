@@ -1,25 +1,50 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Upload file</title>
-  </head>
-  <body>
-    <main>
-      <nav>
-        <a href="{% url 'wiki-home' %}">Home</a> ·
-        <a href="{% url 'wiki-search' %}">Search</a>
-      </nav>
-      <h1>Upload file</h1>
-      <form method="post" enctype="multipart/form-data">
-        {% csrf_token %}
-        {{ form.non_field_errors }}
-        <p>{{ form.file.label_tag }} {{ form.file }} {{ form.file.errors }}</p>
-        <p>{{ form.title.label_tag }} {{ form.title }} {{ form.title.errors }}</p>
-        <p>{{ form.comment.label_tag }} {{ form.comment }} {{ form.comment.errors }}</p>
-        <button type="submit">Upload</button>
-      </form>
-    </main>
-  </body>
-</html>
+{% extends base_template|default:"webui/base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Upload a file" %} — Djanki{% endblock %}
+
+{% block content %}
+<div class="page-column">
+  <header class="doc-head">
+    <h1 class="doc-title">{% translate "Upload a file" %}</h1>
+    <p class="doc-subtitle">
+      {% blocktranslate with limit=max_bytes|filesizeformat %}Files up to {{ limit }} are accepted.{% endblocktranslate %}
+    </p>
+  </header>
+
+  {% if form.non_field_errors %}
+    <div class="notice notice--danger" role="alert">
+      <span class="notice__title">{% translate "The file was not uploaded" %}</span>
+      {{ form.non_field_errors }}
+    </div>
+  {% endif %}
+
+  <form class="form" method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+
+    <div class="field">
+      {{ form.file.label_tag }}
+      {{ form.file }}
+      {{ form.file.errors }}
+    </div>
+
+    <div class="field">
+      {{ form.title.label_tag }}
+      {{ form.title }}
+      {{ form.title.errors }}
+      <p class="field__hint">{% translate "Leave empty to use the file's own name." %}</p>
+    </div>
+
+    <div class="field">
+      {{ form.comment.label_tag }}
+      {{ form.comment }}
+      {{ form.comment.errors }}
+    </div>
+
+    <div class="form-actions">
+      <button class="button button--primary" type="submit">{% translate "Upload" %}</button>
+      <a class="button button--link" href="{% url 'wiki-home' %}">{% translate "Cancel" %}</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -2,6 +2,7 @@
 
 from django.urls import path
 
+from apps.webui.views.accounts import login_view, logout_view, register_view
 from apps.webui.views.navigation import (
     history_view,
     home_view,
@@ -34,6 +35,9 @@ from apps.webui.views.special import (
 
 urlpatterns = [
     path("", home_view, name="wiki-home"),
+    path("login/", login_view, name="wiki-login"),
+    path("logout/", logout_view, name="wiki-logout"),
+    path("register/", register_view, name="wiki-register"),
     path("recent-changes/", recent_changes_view, name="wiki-recent-changes"),
     path("watchlist/", watchlist_view, name="wiki-watchlist"),
     path("upload/", upload_view, name="wiki-upload"),

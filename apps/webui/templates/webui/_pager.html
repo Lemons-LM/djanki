@@ -1,0 +1,21 @@
+{% load i18n %}
+{% comment %}
+  One pager for every list. The caller supplies the labels, because "newer" and
+  "older" describe revisions while "previous" and "next" describe a page of
+  results, and the reader should not have to translate between the two.
+{% endcomment %}
+{% if page_obj.has_other_pages %}
+  <nav class="pager" aria-label="{% translate 'Pagination' %}">
+    <span class="pager__position">
+      {% blocktranslate with number=page_obj.number total=page_obj.paginator.num_pages %}Page {{ number }} of {{ total }}{% endblocktranslate %}
+    </span>
+    <div class="pager__links">
+      {% if page_obj.has_previous %}
+        <a href="?{{ query_prefix }}page={{ page_obj.previous_page_number }}{{ query_suffix }}">{{ prev_label }}</a>
+      {% endif %}
+      {% if page_obj.has_next %}
+        <a href="?{{ query_prefix }}page={{ page_obj.next_page_number }}{{ query_suffix }}">{{ next_label }}</a>
+      {% endif %}
+    </div>
+  </nav>
+{% endif %}

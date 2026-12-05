@@ -1,29 +1,55 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Revision {{ revision.pk }} of {{ title }}</title>
-  </head>
-  <body>
-    <main>
-      <nav>
-        <a href="{% url 'wiki-home' %}">Home</a> ·
-        <a href="{{ page_url }}">Back to page</a> ·
-        <a href="{{ history_url }}">History</a> ·
-        <a href="{% url 'wiki-recent-changes' %}">Recent changes</a>
-      </nav>
-      <h1>{{ title }}</h1>
-      <p>
-        Revision {{ revision.pk }} (#{{ revision.page_rev_number }})
-        by {{ revision.author_name|default:"unknown" }}
-        at {{ revision.created_at }}
-        {% if revision.minor %}(minor){% endif %}
-        {% if revision.bot %}(bot){% endif %}
-        {% if revision.suppressed %}(suppressed){% endif %}
-        {% if revision.comment %}— {{ revision.comment }}{% endif %}
-      </p>
-      <div class="wikitext">{{ content|safe }}</div>
-    </main>
-  </body>
-</html>
+{% extends base_template|default:"webui/base.html" %}
+{% load i18n %}
+
+{% block title %}{% blocktranslate with rev=revision.pk %}Revision {{ rev }} of {{ title }}{% endblocktranslate %} — Djanki{% endblock %}
+
+{% block content %}
+<article class="doc">
+  <header class="doc-head">
+    {% if revision.page.current_revision_id != revision.pk %}
+      <div class="notice notice--attention" role="status">
+        <span class="notice__title">{% translate "This is an old revision of this page." %}</span>
+        {% translate "It may differ substantially from the current page, and links shown here reflect the text as it was saved." %}
+      </div>
+    {% endif %}
+
+    <dl class="running-head">
+      <div class="running-head__pair">
+        <dt>{% translate "Saved" %}</dt>
+        <dd><time datetime="{{ revision.created_at|date:'c' }}">{{ revision.created_at|date:"j M Y, H:i" }}</time></dd>
+      </div>
+      <div class="running-head__pair">
+        <dt>{% translate "By" %}</dt>
+        <dd>{% if revision.author_name %}{{ revision.author_name }}{% else %}{% translate "Unknown" %}{% endif %}</dd>
+      </div>
+      <div class="running-head__pair">
+        <dt>{% translate "Revision" %}</dt>
+        <dd>{{ revision.pk }} <span class="faint">(#{{ revision.page_rev_number }})</span></dd>
+      </div>
+    </dl>
+
+    <h1 class="doc-title">{{ title }}</h1>
+
+    <div class="doc-actions">
+      <a class="button button--primary" href="{{ page_url }}">{% translate "Back to the page" %}</a>
+      <a class="button" href="{{ history_url }}">{% translate "History" %}</a>
+    </div>
+  </header>
+
+  <div class="doc-body">
+    <div class="prose">{{ content|safe }}</div>
+  </div>
+
+  <footer class="doc-foot">
+    {% if revision.comment %}
+      <span class="doc-foot__label">{{ revision.comment }}</span>
+    {% endif %}
+    <div class="doc-foot__links">
+      <a href="{% url 'wiki-page' title=title %}?diff=prev&amp;oldid={{ revision.pk }}">{% translate "Compare with the previous revision" %}</a>
+      {% if revision.minor %}<span class="chip">{% translate "minor" %}</span>{% endif %}
+      {% if revision.bot %}<span class="chip">{% translate "bot" %}</span>{% endif %}
+      {% if revision.suppressed %}<span class="chip chip--danger">{% translate "suppressed" %}</span>{% endif %}
+    </div>
+  </footer>
+</article>
+{% endblock %}

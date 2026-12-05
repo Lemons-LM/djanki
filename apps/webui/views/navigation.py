@@ -8,7 +8,6 @@ from django.http import (
     HttpResponse,
     HttpResponseForbidden,
     HttpResponsePermanentRedirect,
-    HttpResponseRedirect,
 )
 from django.shortcuts import render
 from django.urls import reverse
@@ -22,6 +21,7 @@ from apps.core.exceptions import (
     RedirectLoop,
     RevisionNotFound,
 )
+from apps.core.models import SiteConfig
 from apps.core.models.revision import Revision
 from apps.core.permissions import can, can_review_suppressed
 from apps.core.namespaces import CATEGORY
@@ -38,25 +38,56 @@ from apps.template.services.transclusion import expand_templates
 
 
 def home_view(request) -> HttpResponse:
-    """Redirect to Main Page when readable, otherwise list visible pages."""
+    """Render the site home: what this wiki is, and where to start reading.
+
+    The home is a hub, not an index. It names the site, offers the one thing a
+    reader most often needs first (search), points at the main page when the
+    wiki has one, and shows what changed lately. The complete page list is a
+    special page, because browsing everything is a different job from arriving.
+    """
     if not can(request.user, "read"):
         raise Http404
+
+    site = SiteConfig.get_solo()
+    main_page_url = None
     try:
         resolution = resolve_title("Main Page")
     except (InvalidTitle, PageNotFound, RedirectLoop):
         resolution = None
     if resolution is not None and can(request.user, "read", resolution.page):
-        return HttpResponseRedirect(_page_url(resolution.page))
+        main_page_url = _page_url(resolution.page)
 
-    page_obj = Paginator(visible_pages(request.user), 50).get_page(request.GET.get("page"))
+    visible = visible_pages(request.user)
+    recent_revisions = (
+        Revision.objects.filter(
+            page_id__in=visible.values("pk"),
+            deleted=False,
+            suppressed=False,
+        )
+        .select_related("page", "author")
+        .order_by("-created_at", "-pk")[:8]
+    )
     rows = [
-        {"page_url": _page_url(page), "title": page.primary_title or f"Page {page.pk}"}
-        for page in page_obj
+        {
+            "revision": revision,
+            "page_url": _page_url(revision.page),
+            "revision_url": reverse("wiki-revision", kwargs={"lookup": revision.pk}),
+        }
+        for revision in recent_revisions
     ]
     return render(
         request,
         "webui/home.html",
-        {"rows": rows, "page_obj": page_obj},
+        {
+            "site_name": site.site_name,
+            "main_page_url": main_page_url,
+            "rows": rows,
+            "page_count": visible.count(),
+            "revision_count": Revision.objects.filter(
+                page_id__in=visible.values("pk"),
+                deleted=False,
+            ).count(),
+        },
     )
 
 

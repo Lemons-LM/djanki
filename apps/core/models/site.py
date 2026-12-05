@@ -13,6 +13,10 @@ class SiteConfig(models.Model):
     id = models.PositiveSmallIntegerField(primary_key=True, default=1)
     site_name = models.CharField(max_length=255, default="Djanki")
     anonymous_read = models.BooleanField(default=True)
+    open_registration = models.BooleanField(
+        default=True,
+        help_text="Allow readers to create their own accounts from the browser.",
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

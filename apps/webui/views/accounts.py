@@ -1,0 +1,109 @@
+"""Browser sign-in, sign-out and self-service account creation."""
+
+from __future__ import annotations
+
+from django.contrib.auth import authenticate, login, logout
+from django.http import HttpRequest, HttpResponse, HttpResponseNotAllowed, HttpResponseRedirect
+from django.shortcuts import render
+from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.translation import gettext as _
+
+from apps.core.models import SiteConfig
+from apps.user.exceptions import InvalidRegistration
+from apps.user.services.accounts import MIN_PASSWORD_LENGTH, register_user
+from apps.webui.forms import LoginForm, RegisterForm
+
+
+def _safe_next(request: HttpRequest) -> str:
+    """Return the requested post-login destination when it stays on this host."""
+    target = request.POST.get("next") or request.GET.get("next") or ""
+    if target and url_has_allowed_host_and_scheme(
+        target,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return target
+    return ""
+
+
+def _redirect_after_auth(request: HttpRequest) -> HttpResponse:
+    """Send the reader back where they came from, or to the home page."""
+    target = _safe_next(request)
+    return HttpResponseRedirect(target or reverse("wiki-home"))
+
+
+def login_view(request: HttpRequest) -> HttpResponse:
+    """Render the sign-in form and start a session for valid credentials."""
+    if request.user.is_authenticated:
+        return HttpResponseRedirect(reverse("wiki-home"))
+    if request.method not in ("GET", "POST"):
+        return HttpResponseNotAllowed(["GET", "POST"])
+
+    form = LoginForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        user = authenticate(
+            request,
+            username=form.cleaned_data["username"],
+            password=form.cleaned_data["password"],
+        )
+        if user is None:
+            form.add_error(None, _("That username and password do not match."))
+        else:
+            login(request, user)
+            return _redirect_after_auth(request)
+
+    return render(
+        request,
+        "webui/login.html",
+        {"form": form, "next": _safe_next(request)},
+    )
+
+
+def logout_view(request: HttpRequest) -> HttpResponse:
+    """End the session. POST only, so a link cannot sign a reader out."""
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["POST"])
+    logout(request)
+    return HttpResponseRedirect(reverse("wiki-home"))
+
+
+def register_view(request: HttpRequest) -> HttpResponse:
+    """Create an account and sign it in when the site allows it."""
+    if request.user.is_authenticated:
+        return HttpResponseRedirect(reverse("wiki-home"))
+    if request.method not in ("GET", "POST"):
+        return HttpResponseNotAllowed(["GET", "POST"])
+
+    form = RegisterForm(request.POST or None)
+    registration_open = SiteConfig.get_solo().open_registration
+
+    if request.method == "POST" and registration_open and form.is_valid():
+        try:
+            register_user(
+                username=form.cleaned_data["username"],
+                password=form.cleaned_data["password"],
+                email=form.cleaned_data.get("email", ""),
+            )
+        except InvalidRegistration as exc:
+            form.add_error(None, exc.message)
+        else:
+            authenticated = authenticate(
+                request,
+                username=form.cleaned_data["username"],
+                password=form.cleaned_data["password"],
+            )
+            if authenticated is not None:
+                login(request, authenticated)
+            return HttpResponseRedirect(reverse("wiki-home"))
+
+    return render(
+        request,
+        "webui/register.html",
+        {
+            "form": form,
+            "registration_open": registration_open,
+            "min_password_length": MIN_PASSWORD_LENGTH,
+        },
+        status=400 if request.method == "POST" else 200,
+    )
