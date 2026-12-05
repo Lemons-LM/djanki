@@ -112,12 +112,15 @@ revid or p{page_id}-r{n} ─► Revision ─► slots ─► Content
 
 ## Current scope
 
-Implemented: core model and services, title and category projections, redirects,
-structured protection and protection logs, block history and expiry, permission groups
-and object checks, REST API, admin read-only views, SQLite/PostgreSQL CI, mypy, tests
-and fresh-database verification.
+Implemented: core model and services, title/category/file-usage/template projections,
+redirects, structured protection (including cascading protection), protection logs,
+block history and expiry, IP/range blocks with autoblocks, permission groups and object
+checks, REST API, admin read-only views, server-rendered web UI, file upload/storage,
+the MediaWiki action-API compatibility subset, watchlists, paragraph locks and merge
+proposals, and the Rust parse-v1/render-v1/markdown-v1/search-v1 services behind the
+contracts in [Components](components.md). SQLite/PostgreSQL CI, mypy, tests and
+fresh-database verification are in place.
 
-Not yet implemented: web UI, file upload/storage, full MediaWiki action API adapter,
-IP/range blocks, cascading protection, category pages/member listings. Parser and
-search exist as first in-process implementations; their production targets are Rust
-services behind the contracts in [Components](components.md).
+Tracked follow-ups and explicit non-goals (Scribunto/Lua, full MediaWiki action-API
+parity, non-class/id table attributes, non-numeric image sizing, the measurement-gated
+Go read tier and a core rewrite) are listed in [TODO](../todo.md).

@@ -200,6 +200,19 @@ measurement-gated decisions, not incomplete work:
   framework CPU justifies it (ADR 0014); currently not scheduled.
 - **Core implementation-language rewrite.** Not planned.
 
+## Tracked follow-ups
+
+Small, unscheduled follow-ups. They are documented in the app docs/ADRs and do not
+block the feature-complete status above:
+
+- `apps.special` management listings (recent pages, broken redirects, orphaned pages,
+  block list) and maintenance-command entry points.
+- Rate-limit style soft (edit-only) IP blocks and the block-list UI (ADR 0012).
+- Protection expiry notifications and a dedicated protection-log search/special page
+  (ADR 0009; cascading protection is implemented).
+- Web UI surfaces for paragraph locks and merge-proposal review (ADR 0013; the feature
+  is REST-only today).
+
 ## Historical note
 
 The pre-refactor audit identified circular non-null page foreign keys, three title

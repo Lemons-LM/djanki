@@ -67,8 +67,11 @@ See [API app](../apps/api/index.md) for request/response details.
 
 `{revid-or-slug}` accepts a decimal global revid or `p{page_id}-r{page_rev_number}`.
 
-## Planned (web UI enhancements)
+## Web UI
 
-Page rendering, canonical redirects, main-slot editing, revision history, revision
-permalinks, recent changes, browser search, a home page and basic wikitext HTML
-rendering (headings, links, lists, emphasis) are implemented. Embedded image rendering and broader navigation remain future work.
+The server-rendered UI covers page rendering, canonical redirects, main-slot editing,
+revision history, revision permalinks and diffs, recent changes, browser search, a home
+page, category and file-description pages, watchlist and upload. Wikitext and Markdown
+render through the render-v1/markdown-v1 contracts, including linked-image `<img>`
+rendering and thumbnails, and the MediaWiki compatibility routes above mirror the same
+actions. Paragraph editing and merge-proposal review remain REST-only (ADR 0013).

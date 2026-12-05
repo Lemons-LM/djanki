@@ -41,7 +41,8 @@ read paths.
 - The middleware is coarse by design: hard blocks stop anonymous reads too. Soft
   (edit-only) IP blocks are a follow-up if needed.
 - `WikiUser.is_currently_blocked` still reflects user blocks only — IP blocks are not
-  attributed to accounts (no autoblock triggers yet; see follow-ups).
+  attributed to accounts; derived autoblocks are placed only on explicit
+  `autoblock=True`.
 - SQLite tests exercise the same Python containment path as PostgreSQL, so behavior
   is identical across CI jobs.
 
@@ -56,6 +57,6 @@ read paths.
 
 ## Follow-up work
 
-- Autoblock triggers: on a user block with `autoblock=True`, capture the last-used IP
-  and place a derived block.
-- Rate-limit style soft blocks; block-list UI in `apps.special`.
+- Autoblock triggers (implemented): on a user block with `autoblock=True`, the
+  last-used IP is captured and a derived block is placed and lifted with its source.
+- Rate-limit style soft (edit-only) blocks; block-list UI in `apps.special`.

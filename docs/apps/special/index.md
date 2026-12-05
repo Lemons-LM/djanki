@@ -9,17 +9,20 @@ pages. The initial operation history endpoint is `GET /api/v1/operations/`.
   restore, protection, block/unblock and file events.
 - Filter history by event, target type/id/title, and inclusive `since`/`until`
   timestamps; results are paginated and require `core.read`.
-- Management listings: recent pages, broken redirects, orphaned pages, block list.
-- Maintenance entry points that call existing commands (`rebuild_title_bindings`,
-  `rebuild_category_bindings`, `gc_content`) behind permissions.
 
 ## Interfaces
 
 - `OperationLog` subscribes to the core `operation` hook. Domain events and the log
   row are written in the same transaction.
-- Maintenance listings and commands remain follow-up work.
 - All views require the permission service's checks; anonymous access follows
   `SiteConfig.anonymous_read`.
+
+## Follow-up
+
+- Management listings: recent pages, broken redirects, orphaned pages, block list.
+- Maintenance entry points that call existing commands (`rebuild_title_bindings`,
+  `rebuild_category_bindings`, `gc_content`) behind permissions.
+- Block-list UI for user/IP/range blocks (ADR 0012).
 
 ## Non-goals
 

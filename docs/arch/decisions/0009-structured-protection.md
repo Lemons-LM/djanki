@@ -40,6 +40,7 @@ a clear-all operation; pass `{"edit": "open"}` (or another action) explicitly.
 
 ## Follow-up
 
-- Cascading protection (protect pages transcluded into a protected page).
+- Cascading protection (implemented: protecting a page also protects pages transcluded
+  into it, through template bindings).
 - Protection expiry notifications.
 - A dedicated log search/special page.
