@@ -19,6 +19,7 @@ and [ADR index](../../arch/decisions/index.md).
 | `ParagraphLock` | Exclusive paragraph editing lock anchored to paragraph content |
 | `MergeProposal` | Auto-generated paragraph merge result pending editorial review |
 | `MergeProposalItem` | One paragraph change inside a proposal, with its review decision |
+| `OutboxEvent` | Transactional outbox row with a versioned delivery envelope |
 
 A revision always has exactly two slots. Unchanged slots reuse the previous `Content`
 row, so a property edit does not duplicate text and a text edit does not duplicate the
@@ -37,7 +38,9 @@ properties JSON.
 | `services/paragraphs.py` | `split_paragraph_segments`, `join_segments`, `apply_paragraph_ops`, `three_way_merge`, `hunks_from_ops` |
 | `services/locks.py` | `claim_paragraph_lock`, `release_paragraph_lock`, `active_paragraph_locks`, `locked_paragraph_conflicts` |
 | `services/proposals.py` | `submit_paragraph_edit`, `decide_merge_proposal`, `apply_merge_proposal`, `withdraw_merge_proposal` |
-| `services/parser.py` | `parse_wikitext`, `WikitextParser` protocol — the parser boundary |
+| `services/parser.py` | `parse_wikitext`, `render_wikitext`, `WikitextParser` protocol — the parser boundary |
+| `services/events.py` | `record_event`, payload builders — transactional outbox recording |
+| `services/outbox.py` | `relay_outbox`, `resolve_sink`, `log_sink` — outbox delivery |
 | `projections.py` | `register_projection_sync`, `sync_projections` — projection registry |
 | `hooks.py` | `register_hook`, `dispatch_hook`, `emit_operation` — synchronous event hooks |
 
@@ -148,6 +151,11 @@ New domain errors: `paragraph_locked` (409), `merge_proposal_not_found` (404),
 - `gc_content [--check] [--batch-size N]` — delete `Content` rows that no revision
   slot references and report reclaimed bytes. Referenced rows are never touched
   (`RevisionSlot.content` is `on_delete=PROTECT`).
+- `relay_outbox [--limit N] [--sink dotted.path]` — deliver pending
+  `OutboxEvent` rows to the sink (default `DJANKI_OUTBOX_SINK`, which logs JSON),
+  mark them delivered, and record failures for retry. The envelope is
+  [events-v1](../../contracts/events-v1.md); delivery is at least once and keyed
+  by the event UUID.
 
 ## Tests
 

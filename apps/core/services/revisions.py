@@ -20,6 +20,11 @@ from apps.core.models.page import Page
 from apps.core.models.revision import Revision
 from apps.core.models.slot import RevisionSlot
 from apps.core.projections import sync_projections
+from apps.core.services.events import (
+    REVISION_CREATED,
+    record_event,
+    revision_created_payload,
+)
 from apps.core.services.titles import sync_title_bindings
 from apps.core.services.results import WriteResult
 
@@ -148,6 +153,30 @@ def create_revision(
             page=page,
             revision=revision,
             properties=properties,
+        )
+
+        titles = properties.get("titles")
+        primary_title = ""
+        if isinstance(titles, dict) and isinstance(titles.get("primary"), str):
+            primary_title = titles["primary"]
+        record_event(
+            event_type=REVISION_CREATED,
+            aggregate_type="revision",
+            aggregate_id=revision.pk,
+            data=revision_created_payload(
+                page_id=page.pk,
+                revision_id=revision.pk,
+                page_rev_number=next_number,
+                parent_revision_id=parent.pk if parent is not None else None,
+                namespace=page.namespace,
+                title=primary_title,
+                main_sha1=main_content.sha1,
+                properties_sha1=properties_content.sha1,
+                actor=revision.author_name,
+                comment=comment,
+                minor=minor,
+                bot=bot,
+            ),
         )
 
         return WriteResult(revision)

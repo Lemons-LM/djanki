@@ -96,6 +96,10 @@ tracks the remaining work. Development guides are in
 - Wikitext rendering v1 (`docs/contracts/render-v1.md`): headings, internal links,
   lists and emphasis render to escaped HTML with canonical cases, and `/wiki/`
   pages use the renderer instead of showing source markup.
+- Transactional outbox (`docs/contracts/events-v1.md`): `revision.created`,
+  `revision.deleted` and `revision.restored` are written in the write transaction;
+  `relay_outbox` delivers them at least once, records failures for retry and marks
+  delivered events.
 
 ## Remaining backlog
 
@@ -108,7 +112,6 @@ removed. The items below are the gaps verified against the code on 2026-12-05.
 
 | Item | Location | Acceptance |
 | --- | --- | --- |
-| Transactional outbox and event envelope | `apps/core/services/` | `revision.created` / `revision.deleted` written in the same transaction as the revision and replayable by a relay (ADR 0014 phase 2). |
 | Component catalog conformance in CI | `.github/workflows/ci.yml` | The replaceability checklist is exercised by tests, not only documented. |
 
 ### P2 — MediaWiki compatibility and domain modelling

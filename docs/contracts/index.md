@@ -10,6 +10,7 @@ conformance fixture that every implementation must pass.
 | Wikitext parser (facts) | 1 | [parse-v1.md](parse-v1.md) | `apps/parser/contracts/parse-v1.json` | `apps.parser.conformance` |
 | Wikitext renderer (HTML) | 1 | [render-v1.md](render-v1.md) | `apps/parser/contracts/render-v1.json` | `apps.parser.conformance` |
 | Search | 1 | [search-v1.md](search-v1.md) | `apps/search/contracts/search-v1.json` | `apps.search.conformance` |
+| Outbox events | 1 | [events-v1.md](events-v1.md) | Envelope tests in `apps/core/tests/test_outbox.py` | `apps.core.services.events` |
 
 The public REST API contract is generated from OpenAPI at `/api/schema/` and is
 described in [API docs](../apps/api/index.md); it is not duplicated here. Internal

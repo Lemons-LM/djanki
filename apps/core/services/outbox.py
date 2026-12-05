@@ -1,0 +1,70 @@
+"""Outbox relay: deliver pending events to a configurable sink.
+
+The write path only appends :class:`~apps.core.models.outbox.OutboxEvent` rows.
+This module drains them in id order and marks ``delivered_at`` after the sink
+returns. Delivery is at least once: a crash after the sink call but before the
+mark re-delivers the same ``id``, which consumers must treat as an idempotency key
+(ADR 0014).
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from collections.abc import Callable
+
+from django.conf import settings
+from django.utils import timezone
+from django.utils.module_loading import import_string
+
+from apps.core.models.outbox import OutboxEvent
+
+logger = logging.getLogger(__name__)
+
+OutboxSink = Callable[[dict[str, object]], None]
+
+
+def log_sink(envelope: dict[str, object]) -> None:
+    """Default sink: write the envelope to the application log as JSON."""
+    logger.info("outbox event %s", json.dumps(envelope, ensure_ascii=False, sort_keys=True))
+
+
+def resolve_sink(path: str | None = None) -> OutboxSink:
+    """Resolve the sink from ``path`` or ``DJANKI_OUTBOX_SINK``.
+
+    Raises:
+        TypeError: If the resolved object is not callable.
+    """
+    configured = getattr(settings, "DJANKI_OUTBOX_SINK", "apps.core.services.outbox.log_sink")
+    dotted: str = path or configured
+    sink = import_string(dotted)
+    if not callable(sink):
+        raise TypeError(f"Outbox sink {dotted!r} is not callable")
+    return sink
+
+
+def relay_outbox(*, limit: int = 100, sink: OutboxSink | None = None) -> int:
+    """Deliver up to ``limit`` pending events in id order.
+
+    A failing sink records the attempt and error, leaves the event pending and
+    does not stop later events. Returns the number of events delivered.
+    """
+    resolved_sink = sink if sink is not None else resolve_sink()
+    delivered = 0
+    pending = OutboxEvent.objects.filter(delivered_at__isnull=True).order_by("id")[:limit]
+    for event in pending:
+        envelope = event.envelope()
+        try:
+            resolved_sink(envelope)
+        except Exception as exc:  # noqa: BLE001 - a bad sink must not stop the relay
+            event.attempts += 1
+            event.last_error = f"{type(exc).__name__}: {exc}"[:2000]
+            event.save(update_fields=["attempts", "last_error"])
+            logger.exception("outbox delivery failed for %s", event.event_id)
+            continue
+        event.delivered_at = timezone.now()
+        event.attempts += 1
+        event.last_error = ""
+        event.save(update_fields=["delivered_at", "attempts", "last_error"])
+        delivered += 1
+    return delivered

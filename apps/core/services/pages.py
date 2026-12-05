@@ -32,6 +32,12 @@ from apps.core.services.content import (
     get_or_create_content,
     validate_properties,
 )
+from apps.core.services.events import (
+    REVISION_DELETED,
+    REVISION_RESTORED,
+    record_event,
+    revision_visibility_payload,
+)
 from apps.core.services.protection import protect_page  # noqa: F401  (re-export)
 from apps.core.services.results import WriteResult
 from apps.core.services.revisions import (
@@ -368,4 +374,14 @@ def suppress_revision(*, revision_id: int, author, suppressed: bool = True) -> W
         require(author, "suppress", revision.page)
         revision.suppressed = suppressed
         revision.save(update_fields=["suppressed"])
+        record_event(
+            event_type=REVISION_DELETED if suppressed else REVISION_RESTORED,
+            aggregate_type="revision",
+            aggregate_id=revision.pk,
+            data=revision_visibility_payload(
+                page_id=revision.page_id,
+                revision_id=revision.pk,
+                suppressed=suppressed,
+            ),
+        )
     return WriteResult(None)

@@ -2,6 +2,7 @@
 
 from .content import Content
 from .merge_proposal import MergeProposal, MergeProposalItem
+from .outbox import OutboxEvent
 from .page import Page
 from .paragraph_lock import ParagraphLock
 from .protection import PageProtection, ProtectionLog
@@ -14,6 +15,7 @@ __all__ = [
     "Content",
     "MergeProposal",
     "MergeProposalItem",
+    "OutboxEvent",
     "Page",
     "PageProtection",
     "ParagraphLock",

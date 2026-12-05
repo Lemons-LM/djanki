@@ -11,7 +11,7 @@ Djanki is a MediaWiki rewrite in Django (Python >=3.12, Django >=6.0.3, GPL-3.0)
 3. MediaWiki tools/functions should remain usable on Djanki.
 4. RESTful API instead of `api.php?action=...`.
 
-The core write path, `user`, the REST API, the MediaWiki `query/edit/move` adapter, server-rendered web UI, revision-synchronized search, file upload/download, operation log, extension hooks, template transclusion and paragraph locks/merge proposals are implemented. Remaining gaps are tracked in `docs/todo.md` (full wikitext rendering, internal component contracts, outbox events, search relevance).
+The core write path, `user`, the REST API, the MediaWiki `query/edit/move` adapter, server-rendered web UI, revision-synchronized search, file upload/download, operation log, extension hooks, template transclusion, paragraph locks/merge proposals and the transactional outbox are implemented. Remaining gaps are tracked in `docs/todo.md` (remaining renderer features, search relevance, broader navigation).
 
 ## Commands
 
@@ -25,6 +25,7 @@ uv run python manage.py makemigrations
 uv run python manage.py seed_groups  # idempotent group/permission seeding
 uv run python manage.py rebuild_title_bindings --check
 uv run python manage.py rebuild_category_bindings --check
+uv run python manage.py relay_outbox        # deliver pending outbox events
 uv run python manage.py shell
 
 uv run pytest                                    # all tests
@@ -102,6 +103,7 @@ One edit = one complete page snapshot:
 - `ProtectionLog` — append-only protection level/expiry changes.
 - `ParagraphLock` — exclusive paragraph editing lock, content-anchored (base revid + paragraph sha1), TTL-capped.
 - `MergeProposal` / `MergeProposalItem` — auto-generated paragraph merge results (pending/applied/rejected/withdrawn) with per-paragraph review decisions.
+- `OutboxEvent` — transactional outbox row (`revision.created`/`revision.deleted`/`revision.restored`) with a versioned envelope delivered by `relay_outbox`.
 - `TitleBinding` — rebuildable projection of `properties.titles` with release history. Rows are never deleted; active means `released_at IS NULL`.
 - `property.CategoryBinding` — the same projection pattern for `properties.categories`.
 - `SiteConfig` — singleton hosting site-level permissions and `anonymous_read`.
@@ -198,5 +200,5 @@ The old `Category`/`CategoryLog` raw-ID tables were removed.
 - Content is stored as canonical text, not `JSONField`. Do not rely on ORM JSON key lookups; use projections (`TitleBinding`, `CategoryBinding`).
 - Autoblock triggers (deriving IP blocks from user blocks) and soft edit-only IP blocks are follow-ups (ADR 0012).
 - Protection has no cascading-transclusion or dedicated log-search UI yet.
-- The web UI applies template transclusion and renders headings, internal links, lists and emphasis through the render-v1 contract; tables, external links, nested lists and revision-history navigation are not implemented. The parser is deliberately small (redirect/link/template extraction plus render-v1 HTML) and is pinned by engine-neutral contracts in `docs/contracts/`; its production target is a Rust service on `POST /internal/v1/parse`. The transactional outbox and search relevance ranking are outstanding (`docs/todo.md`).
+- The web UI applies template transclusion and renders headings, internal links, lists and emphasis through the render-v1 contract; tables, external links, nested lists and revision-history navigation are not implemented. The parser is deliberately small (redirect/link/template extraction plus render-v1 HTML) and is pinned by engine-neutral contracts in `docs/contracts/`; its production target is a Rust service on `POST /internal/v1/parse`. Search relevance ranking and broader browser navigation are outstanding (`docs/todo.md`).
 - A prioritized historical defect list and status update lives in `docs/todo.md`; development guides live in `docs/development/`.
