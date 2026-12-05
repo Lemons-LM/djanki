@@ -130,7 +130,7 @@ A component is replaceable only when every box is checked:
 - [ ] Observability: structured logs, metrics and traces with correlation ids.
 - [ ] A rollback and data-migration plan is documented.
 
-## Delivered work and explicit non-goals
+## Delivered work and future goals
 
 | Item | Status |
 | --- | --- |
@@ -139,10 +139,10 @@ A component is replaceable only when every box is checked:
 | Transactional outbox | Delivered: revision and page events are written in the write transaction and relayed at least once |
 | Rust search indexer/query | Delivered: `services/search` passes search-v1, is fed by the outbox sink, supports full rebuilds and persists through an append-only log |
 | Search scale | Operational: evaluate tantivy/OpenSearch when index size or relevance requires it; the contract is stable |
-| Go read/gateway tier | Explicit non-goal until profiling shows origin read QPS or framework CPU justifies it |
-| Core implementation-language change | Explicit non-goal |
+| Go read/gateway tier | Future goal, evaluated when profiling shows origin read QPS or framework CPU justifies it |
+| Core implementation-language change | Long-term future goal, not scheduled |
 
-## Non-goals
+## Architectural constraints
 
 - Microservices by default.
 - Multiple language SDKs before a second consumer exists.

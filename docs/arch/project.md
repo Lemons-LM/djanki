@@ -122,7 +122,7 @@ parse-v1/render-v1/markdown-v1/markdown-parser/search-v1 services behind the
 contracts in [Components](components.md). SQLite/PostgreSQL CI, mypy, tests and
 fresh-database verification are in place.
 
-Tracked follow-ups and explicit non-goals (Scribunto/Lua, full MediaWiki action-API
-parity, file categories, global/central special pages, non-class/id table attributes,
-non-numeric image sizing, the measurement-gated Go read tier and a core rewrite) are
-listed in [TODO](../todo.md).
+Tracked follow-ups and deferred future goals (Scribunto/Lua, full MediaWiki action-API
+parity, file categories, non-class/id table attributes, non-numeric image sizing, the
+measurement-gated Go read tier and a core rewrite) are listed in [TODO](../todo.md).
+Global/central special pages are not a current goal.

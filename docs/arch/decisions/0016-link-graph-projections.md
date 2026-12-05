@@ -81,5 +81,6 @@ component (ADR 0014).
 ## Follow-up work
 
 - File categories and `未分类的文件`, which need a file-category model.
-- Global/central pages, OAuth registration, 2FA, gadgets, TimedText, Lint,
-  cross-wiki data and Scribunto remain explicit non-goals.
+- Scribunto/Lua and full MediaWiki parity are deferred future goals.
+- Global/central pages, OAuth registration, 2FA, gadgets, TimedText, Lint and
+  cross-wiki data are not current goals.

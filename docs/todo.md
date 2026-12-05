@@ -1,9 +1,10 @@
 # Djanki TODO
 
 Status as of 2026-12-05 (audited against the code and tests). The original P0/P1
-defect list has been resolved or superseded by the core refactor. No planned feature
-work remains; this document records completed work and explicit non-goals.
-Development guides are in [development](development/index.md).
+defect list has been resolved or superseded by the core refactor. The current release
+scope is complete; this document records completed work, deferred future goals and
+the small follow-ups that remain unscheduled. Development guides are in
+[development](development/index.md).
 
 ## Completed
 
@@ -185,23 +186,27 @@ Development guides are in [development](development/index.md).
   and `docs/common/index.md` now documents the real `common/` helpers and the
   intentional `infrastructure/` placeholder.
 
-## Remaining backlog
+## Future goals (deferred)
 
-No planned feature work remains. The items below are explicit non-goals or
-measurement-gated decisions, not incomplete work:
+The current release scope is complete. These are future goals, deferred or gated on
+measurement; they are not commitments to the current release:
 
 - **Scribunto/Lua template semantics** and full MediaWiki parser parity. The
   supported grammar and parser functions are complete for the checked-in contracts.
 - **Full MediaWiki action-API parity** beyond the documented subset. The adapter
-  deliberately implements only the modules listed in
-  [the API docs](apps/api/index.md).
+  currently implements the modules listed in [the API docs](apps/api/index.md);
+  expanding it is a future goal.
 - **Non-class/id table attributes** and non-numeric image sizing.
-- **File categories** (`未分类的文件`) and **global/central special pages** (global
-  accounts, blocks, groups, OAuth registration, 2FA, gadgets, TimedText, Lint,
-  cross-wiki data) — these need subsystems Djanki does not have.
-- **Go read/gateway tier.** Extracted only when profiling shows origin read QPS or
-  framework CPU justifies it (ADR 0014); currently not scheduled.
-- **Core implementation-language rewrite.** Not planned.
+- **File categories** (`未分类的文件`).
+- **Go read/gateway tier.** A future goal to evaluate when profiling shows origin
+  read QPS or framework CPU justifies it (ADR 0014).
+- **Core implementation-language rewrite.** A long-term future goal, not scheduled.
+
+## Not current goals
+
+- **Global/central special pages** (global accounts, blocks and groups, OAuth
+  registration, 2FA, gadgets, TimedText, Lint, cross-wiki data). These need
+  subsystems Djanki does not have and are not a goal for now.
 
 ## Tracked follow-ups
 

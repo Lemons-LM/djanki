@@ -19,8 +19,9 @@ The project is feature-complete for its documented scope:
 - Rust parse/render/markdown/search services behind versioned contracts
 - SQLite tests plus a PostgreSQL CI job; mypy, ruff, black and coverage in CI
 
-Explicit non-goals (Scribunto/Lua, full MediaWiki parity, global/central pages and
-similar) are listed in [docs/todo.md](docs/todo.md).
+Deferred future goals (Scribunto/Lua, full MediaWiki parity, file categories and
+similar) are listed in [docs/todo.md](docs/todo.md). Global/central special pages are
+not a current goal.
 
 ## Quick start
 
