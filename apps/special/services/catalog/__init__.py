@@ -6,8 +6,9 @@ from apps.special.services.listings import Listing
 
 from .files import CATALOG as FILE_CATALOG
 from .pages import CATALOG as PAGE_CATALOG
+from .users import CATALOG as USER_CATALOG
 
-CATALOG: dict[str, Listing] = {**PAGE_CATALOG, **FILE_CATALOG}
+CATALOG: dict[str, Listing] = {**PAGE_CATALOG, **FILE_CATALOG, **USER_CATALOG}
 """All registered listings, keyed by route slug."""
 
 __all__ = ["CATALOG"]

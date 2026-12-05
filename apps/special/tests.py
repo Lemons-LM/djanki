@@ -426,3 +426,65 @@ def test_unused_categories_excludes_members(user):
 
     assert "Empty Category" in body
     assert "Full Category" not in body
+
+
+def test_active_users_lists_recent_editors():
+    """A recent editor appears in the active-users report."""
+    reader = _reader()
+    make_page(title="Edited Page", author=reader)
+    client = Client()
+    client.force_login(reader)
+
+    body = client.get("/special/active-users/").content.decode()
+
+    assert "reader" in body
+
+
+def test_user_contributions_filters_by_user():
+    """Contributions show only the requested user's revisions."""
+    reader = _reader()
+    make_page(title="Contribution Page", author=reader)
+    make_page(title="Other Page", author=make_user(username="other-author", superuser=True))
+    client = Client()
+    client.force_login(reader)
+
+    body = client.get("/special/user-contributions/", {"user": "reader"}).content.decode()
+
+    assert "Contribution Page" in body
+    assert "Other Page" not in body
+
+
+def test_groups_list_shows_permission_counts(user):
+    """Groups are listed with their permission counts."""
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/groups/").content.decode()
+
+    assert "sysop" in body
+    assert "Permissions" in body
+
+
+def test_system_pages_render(user):
+    """Statistics, version and namespace pages render."""
+    client = Client()
+    client.force_login(user)
+
+    for path in (
+        "/special/statistics/",
+        "/special/version/",
+        "/special/namespaces/",
+    ):
+        assert client.get(path).status_code == 200
+
+
+def test_random_redirects_to_a_page(user):
+    """The random page route redirects to a visible page."""
+    make_page(title="Random Target", author=user)
+    client = Client()
+    client.force_login(user)
+
+    response = client.get("/special/random/")
+
+    assert response.status_code == 302
+    assert "/wiki/" in response["Location"]

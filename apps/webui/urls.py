@@ -17,8 +17,11 @@ from apps.webui.views.special import (
     special_index_view,
     special_listing_view,
     special_maintenance_view,
+    special_namespaces_view,
     special_page_info_view,
     special_random_view,
+    special_statistics_view,
+    special_version_view,
 )
 
 urlpatterns = [
@@ -44,6 +47,13 @@ urlpatterns = [
         "special/category-tree/",
         special_category_tree_view,
         name="wiki-special-category-tree",
+    ),
+    path("special/statistics/", special_statistics_view, name="wiki-special-statistics"),
+    path("special/version/", special_version_view, name="wiki-special-version"),
+    path(
+        "special/namespaces/",
+        special_namespaces_view,
+        name="wiki-special-namespaces",
     ),
     path("special/<slug:listing>/", special_listing_view, name="wiki-special-listing"),
     path("r/<str:lookup>", revision_view, name="wiki-revision"),

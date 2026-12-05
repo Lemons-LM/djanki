@@ -20,6 +20,7 @@ from django.urls import reverse
 from apps.core.constants import SlotRole
 from apps.core.exceptions import InvalidTitle, PageNotFound, RedirectLoop
 from apps.core.models.link_binding import LinkBinding
+from apps.core.namespaces import namespaces_info
 from apps.core.permissions import can
 from apps.core.selectors import visible_pages
 from apps.core.services.revisions import get_revision_state
@@ -27,6 +28,7 @@ from apps.core.services.titles import resolve_title
 from apps.file.models.usage import FileUsageBinding
 from apps.property.models.category import CategoryBinding
 from apps.special.services.catalog.pages import category_tree_nodes
+from apps.special.services.catalog.system import statistics_context, version_context
 from apps.special.services.cells import page_url
 from apps.special.services.listings import get_listing, listing_sections, resolve_params
 from apps.special.services.maintenance import MAINTENANCE_ACTIONS
@@ -159,6 +161,31 @@ def special_category_tree_view(request) -> HttpResponse:
         request,
         "webui/special/category_tree.html",
         {"nodes": category_tree_nodes(request.user)},
+    )
+
+
+def special_statistics_view(request) -> HttpResponse:
+    """Render site-wide counts."""
+    if not can(request.user, "read"):
+        return HttpResponseForbidden("You may not read this wiki.")
+    return render(request, "webui/special/statistics.html", statistics_context())
+
+
+def special_version_view(request) -> HttpResponse:
+    """Render runtime and application versions."""
+    if not can(request.user, "read"):
+        return HttpResponseForbidden("You may not read this wiki.")
+    return render(request, "webui/special/version.html", version_context())
+
+
+def special_namespaces_view(request) -> HttpResponse:
+    """Render the configured namespace registry."""
+    if not can(request.user, "read"):
+        return HttpResponseForbidden("You may not read this wiki.")
+    return render(
+        request,
+        "webui/special/namespaces.html",
+        {"namespaces": namespaces_info()},
     )
 
 

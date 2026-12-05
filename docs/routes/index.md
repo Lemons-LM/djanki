@@ -68,6 +68,9 @@ See [API app](../apps/api/index.md) for request/response details.
 | GET | `/special/random/` |
 | GET | `/special/page-info/?title=...` |
 | GET | `/special/category-tree/` |
+| GET | `/special/statistics/` |
+| GET | `/special/version/` |
+| GET | `/special/namespaces/` |
 | GET | `/special/maintenance/` |
 | POST | `/special/maintenance/<slug>/` |
 | GET | `/api/schema/`, `/api/docs/` |

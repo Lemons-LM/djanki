@@ -1,0 +1,147 @@
+"""User, group and operation-log listings."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+
+from django.contrib.auth.models import Group
+from django.db.models import Count, Max
+from django.utils import timezone
+
+from apps.core.models.revision import Revision
+from apps.core.selectors import active_primary_bindings_prefetch
+from apps.special.services.cells import (
+    datetime_cell,
+    number_cell,
+    page_cell,
+    revision_cell,
+    text_cell,
+)
+from apps.special.services.listings import Column, Listing, Param
+from apps.special.services.operations import operation_history
+from apps.user.models import WikiUser
+
+
+def _days(params: dict[str, str]) -> int:
+    """Return a bounded day window for active users."""
+    try:
+        return max(1, min(int(params.get("days", "30") or "30"), 3650))
+    except ValueError:
+        return 30
+
+
+ACTIVE_USERS = Listing(
+    slug="active-users",
+    title="Active users",
+    description="Users with revisions inside the requested window.",
+    section="users",
+    columns=(
+        Column("user", "User", "text"),
+        Column("edits", "Edits", "number"),
+        Column("last", "Last edit", "datetime"),
+    ),
+    source=lambda request, params: (
+        Revision.objects.filter(
+            author__isnull=False,
+            created_at__gte=timezone.now() - timedelta(days=_days(params)),
+        )
+        .values("author", "author_name")
+        .annotate(edits=Count("id"), last=Max("created_at"))
+        .order_by("-edits", "author_name")
+    ),
+    row=lambda row: [
+        text_cell(row["author_name"]),
+        number_cell(row["edits"]),
+        datetime_cell(row["last"]),
+    ],
+    params=(Param("days", "Days", max_length=4),),
+)
+
+USER_CONTRIBUTIONS = Listing(
+    slug="user-contributions",
+    title="User contributions",
+    description="Revisions by one user, newest first.",
+    section="users",
+    columns=(
+        Column("revision", "Revision", "revision"),
+        Column("page", "Page", "page"),
+        Column("comment", "Comment", "text"),
+        Column("when", "When", "datetime"),
+    ),
+    source=lambda request, params: (
+        Revision.objects.filter(author__username=params.get("user", ""))
+        .select_related("page")
+        .prefetch_related(active_primary_bindings_prefetch("page__title_bindings"))
+        .order_by("-created_at", "-pk")
+        if params.get("user")
+        else Revision.objects.none()
+    ),
+    row=lambda revision: [
+        revision_cell(revision.pk),
+        page_cell(revision.page),
+        text_cell(revision.comment or "—"),
+        datetime_cell(revision.created_at),
+    ],
+    params=(Param("user", "User"),),
+)
+
+USERS = Listing(
+    slug="users",
+    title="Users",
+    description="Accounts and their groups.",
+    section="users",
+    columns=(
+        Column("user", "User", "text"),
+        Column("groups", "Groups", "text"),
+        Column("active", "Active", "text"),
+    ),
+    source=lambda request, params: WikiUser.objects.filter(is_deleted=False)
+    .prefetch_related("groups")
+    .order_by("username"),
+    row=lambda user: [
+        text_cell(user.username),
+        text_cell(", ".join(group.name for group in user.groups.all()) or "—"),
+        text_cell("yes" if user.is_active else "no"),
+    ],
+)
+
+GROUPS = Listing(
+    slug="groups",
+    title="Groups",
+    description="Groups and their permission counts.",
+    section="users",
+    columns=(Column("group", "Group", "text"), Column("permissions", "Permissions", "number")),
+    source=lambda request, params: Group.objects.annotate(
+        permission_count=Count("permissions")
+    ).order_by("name"),
+    row=lambda group: [text_cell(group.name), number_cell(group.permission_count)],
+)
+
+LOG = Listing(
+    slug="log",
+    title="Operation log",
+    description="Unified operation history, newest first.",
+    section="users",
+    columns=(
+        Column("event", "Event", "text"),
+        Column("target", "Target", "text"),
+        Column("actor", "Actor", "text"),
+        Column("when", "When", "datetime"),
+    ),
+    source=lambda request, params: operation_history(
+        target_type=params.get("target_type") or None,
+        event=params.get("event") or None,
+    ),
+    row=lambda entry: [
+        text_cell(entry.event),
+        text_cell(entry.target_title or f"{entry.target_type} {entry.target_id or ''}".strip()),
+        text_cell(entry.actor_name or "—"),
+        datetime_cell(entry.created_at),
+    ],
+    params=(Param("target_type", "Target type"), Param("event", "Event")),
+)
+
+CATALOG: dict[str, Listing] = {
+    listing.slug: listing for listing in (ACTIVE_USERS, USER_CONTRIBUTIONS, USERS, GROUPS, LOG)
+}
+"""Listings owned by this module, keyed by route slug."""
