@@ -46,7 +46,9 @@ regex engine.
 {
   "redirect_target": "Foo",
   "link_targets": ["Foo", "Bar"],
-  "template_targets": ["Greeting"]
+  "template_targets": ["Greeting"],
+  "sections": ["History"],
+  "categories": ["Science"]
 }
 ```
 
@@ -55,6 +57,8 @@ regex engine.
 | `redirect_target` | `string \| null` | Title from a first-line `#REDIRECT` / `#重定向` directive, or `null`. |
 | `link_targets` | `string[]` | Raw `[[...]]` targets in document order, captions and surrounding whitespace removed. The redirect target's own link is included. |
 | `template_targets` | `string[]` | Raw `{{...}}` transclusion names in document order, without parameters. Template parameters (`{{{...}}}`) and incomplete invocations are not reported. |
+| `sections` | `string[]` | Heading texts in document order, without the surrounding `=` marks. |
+| `categories` | `string[]` | Category-link targets in document order, without the registered namespace prefix or caption. |
 
 The current version returns structured facts only. Rendered HTML and section
 structure are additive fields for a later contract version; adding fields is

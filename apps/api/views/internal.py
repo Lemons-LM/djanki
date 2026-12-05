@@ -72,6 +72,8 @@ class InternalParseView(APIView):
                 "redirect_target": parsed.redirect_target,
                 "link_targets": parsed.link_targets,
                 "template_targets": parsed.template_targets,
+                "sections": parsed.sections,
+                "categories": parsed.categories,
             }
         )
         response["X-Djanki-Contract"] = f"{PARSER_CONTRACT_NAME}/{PARSER_CONTRACT_VERSION}"

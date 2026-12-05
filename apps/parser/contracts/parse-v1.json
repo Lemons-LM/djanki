@@ -9,7 +9,9 @@
       "expected": {
         "redirect_target": null,
         "link_targets": [],
-        "template_targets": []
+        "template_targets": [],
+        "sections": [],
+        "categories": []
       }
     },
     {
@@ -18,7 +20,9 @@
       "expected": {
         "redirect_target": null,
         "link_targets": [],
-        "template_targets": []
+        "template_targets": [],
+        "sections": [],
+        "categories": []
       }
     },
     {
@@ -26,8 +30,12 @@
       "wikitext": "#REDIRECT [[Foo]]",
       "expected": {
         "redirect_target": "Foo",
-        "link_targets": ["Foo"],
-        "template_targets": []
+        "link_targets": [
+          "Foo"
+        ],
+        "template_targets": [],
+        "sections": [],
+        "categories": []
       }
     },
     {
@@ -35,8 +43,12 @@
       "wikitext": "#redirect: [[Foo Bar]]",
       "expected": {
         "redirect_target": "Foo Bar",
-        "link_targets": ["Foo Bar"],
-        "template_targets": []
+        "link_targets": [
+          "Foo Bar"
+        ],
+        "template_targets": [],
+        "sections": [],
+        "categories": []
       }
     },
     {
@@ -44,8 +56,12 @@
       "wikitext": "#重定向 [[中文]]",
       "expected": {
         "redirect_target": "中文",
-        "link_targets": ["中文"],
-        "template_targets": []
+        "link_targets": [
+          "中文"
+        ],
+        "template_targets": [],
+        "sections": [],
+        "categories": []
       }
     },
     {
@@ -53,8 +69,12 @@
       "wikitext": "Intro\n#REDIRECT [[Foo]]",
       "expected": {
         "redirect_target": null,
-        "link_targets": ["Foo"],
-        "template_targets": []
+        "link_targets": [
+          "Foo"
+        ],
+        "template_targets": [],
+        "sections": [],
+        "categories": []
       }
     },
     {
@@ -62,8 +82,14 @@
       "wikitext": "See [[Foo]] and [[Bar|the bar]] then [[ Baz ]]",
       "expected": {
         "redirect_target": null,
-        "link_targets": ["Foo", "Bar", "Baz"],
-        "template_targets": []
+        "link_targets": [
+          "Foo",
+          "Bar",
+          "Baz"
+        ],
+        "template_targets": [],
+        "sections": [],
+        "categories": []
       }
     },
     {
@@ -71,8 +97,13 @@
       "wikitext": "[[A]][[B]]",
       "expected": {
         "redirect_target": null,
-        "link_targets": ["A", "B"],
-        "template_targets": []
+        "link_targets": [
+          "A",
+          "B"
+        ],
+        "template_targets": [],
+        "sections": [],
+        "categories": []
       }
     },
     {
@@ -81,7 +112,12 @@
       "expected": {
         "redirect_target": null,
         "link_targets": [],
-        "template_targets": ["Greeting", ":Shared"]
+        "template_targets": [
+          "Greeting",
+          ":Shared"
+        ],
+        "sections": [],
+        "categories": []
       }
     },
     {
@@ -90,7 +126,9 @@
       "expected": {
         "redirect_target": null,
         "link_targets": [],
-        "template_targets": []
+        "template_targets": [],
+        "sections": [],
+        "categories": []
       }
     },
     {
@@ -99,7 +137,13 @@
       "expected": {
         "redirect_target": null,
         "link_targets": [],
-        "template_targets": ["Wrapper", "Greeting", "Default"]
+        "template_targets": [
+          "Wrapper",
+          "Greeting",
+          "Default"
+        ],
+        "sections": [],
+        "categories": []
       }
     },
     {
@@ -108,7 +152,42 @@
       "expected": {
         "redirect_target": null,
         "link_targets": [],
-        "template_targets": []
+        "template_targets": [],
+        "sections": [],
+        "categories": []
+      }
+    },
+    {
+      "name": "section-headings",
+      "wikitext": "== History ==\nText\n=== Deep ===\nMore",
+      "expected": {
+        "redirect_target": null,
+        "link_targets": [],
+        "template_targets": [],
+        "sections": [
+          "History",
+          "Deep"
+        ],
+        "categories": []
+      }
+    },
+    {
+      "name": "category-links",
+      "wikitext": "Text [[Category:Science]] and [[Category:History|h]] and [[Category:Science]]",
+      "expected": {
+        "redirect_target": null,
+        "link_targets": [
+          "Category:Science",
+          "Category:History",
+          "Category:Science"
+        ],
+        "template_targets": [],
+        "sections": [],
+        "categories": [
+          "Science",
+          "History",
+          "Science"
+        ]
       }
     }
   ]

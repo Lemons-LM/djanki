@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 
+from apps.core.namespaces import namespace_name
 from apps.core.services.parser import ParsedWikitext
 from apps.parser.render import render_wikitext_html
 
@@ -19,6 +20,7 @@ _REDIRECT_RE = re.compile(
     r"^\s*#(?:REDIRECT|重定向)\s*:?\s*\[\[(?P<target>[^\]\[]+)\]\]", re.IGNORECASE
 )
 _LINK_RE = re.compile(r"\[\[(?P<target>[^\]\[\|]+)(?:\|[^\]\[]*)?\]\]")
+_SECTION_RE = re.compile(r"^(?P<marks>={1,6})\s*(?P<text>.+?)\s*(?P=marks)\s*$")
 
 
 class RegexWikitextParser:
@@ -45,11 +47,37 @@ class RegexWikitextParser:
             redirect_target=redirect_target,
             link_targets=link_targets,
             template_targets=template_targets,
+            sections=_section_headings(wikitext or ""),
+            categories=_category_targets(wikitext or ""),
         )
 
     def render_html(self, wikitext: str, *, link_prefix: str = "/wiki/") -> str:
         """Render ``wikitext`` to escaped HTML through the v1 renderer."""
         return render_wikitext_html(wikitext, link_prefix=link_prefix)
+
+
+def _section_headings(wikitext: str) -> list[str]:
+    """Extract heading texts in document order, without the ``=`` marks."""
+    headings: list[str] = []
+    for line in wikitext.split("\n"):
+        match = _SECTION_RE.match(line)
+        if match is not None:
+            headings.append(match.group("text").strip())
+    return headings
+
+
+def _category_targets(wikitext: str) -> list[str]:
+    """Extract category link targets, without the registered namespace prefix."""
+    name = namespace_name(14) or "Category"
+    pattern = re.compile(
+        r"\[\[\s*" + re.escape(name) + r"\s*:\s*(?P<target>[^\]\[]+?)(?:\|[^\[\]]*)?\]\]",
+        re.IGNORECASE,
+    )
+    return [
+        match.group("target").strip()
+        for match in pattern.finditer(wikitext)
+        if match.group("target").strip()
+    ]
 
 
 def _template_targets(wikitext: str) -> list[str]:

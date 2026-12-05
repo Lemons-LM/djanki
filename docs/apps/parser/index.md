@@ -16,9 +16,11 @@ the boundary in `apps.core.services.parser` (`WikitextParser` protocol,
   surrounding whitespace stripped).
 - Basic `{{Template}}` and `{{Template|argument}}` target extraction into
   `template_targets`; expansion is implemented by `apps.template`.
+- Heading extraction into `sections` (text only) and category links into
+  `categories` (prefix and caption removed) using the configured category namespace.
 
-Not implemented yet (tracked in `docs/todo.md`): full template grammar,
-categories-in-wikitext, section structure. These extend `ParsedWikitext` without
+Not implemented yet (tracked in `docs/todo.md`): full template grammar and the
+complete MediaWiki link/heading grammar. These extend `ParsedWikitext` without
 changing call sites.
 
 ## Component boundary and target language

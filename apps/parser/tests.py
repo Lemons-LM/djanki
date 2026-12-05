@@ -67,6 +67,15 @@ def test_nested_template_targets_are_extracted_without_parameter_names():
     assert parsed.template_targets == ["Wrapper", "Greeting", "Default"]
 
 
+def test_section_headings_and_categories_are_extracted():
+    """Headings keep their text; category links drop the prefix and caption."""
+    parsed = RegexWikitextParser().parse(
+        "== History ==\nText\n=== Deep ===\n[[Category:Science]] [[Category:History|h]]"
+    )
+    assert parsed.sections == ["History", "Deep"]
+    assert parsed.categories == ["Science", "History"]
+
+
 def test_boundary_dispatches_to_registered_parser():
     """core's parse_wikitext dispatches to the parser app implementation."""
     assert parser_is_configured()

@@ -67,6 +67,8 @@ def test_internal_parse_returns_contract_v1_facts():
         "redirect_target": "Foo",
         "link_targets": ["Foo", "Baz"],
         "template_targets": ["Bar"],
+        "sections": [],
+        "categories": [],
     }
 
 
@@ -81,6 +83,8 @@ def test_internal_parse_accepts_blank_and_preserves_whitespace():
         "redirect_target": None,
         "link_targets": [],
         "template_targets": [],
+        "sections": [],
+        "categories": [],
     }
 
     padded = _post(client, {"wikitext": "  #REDIRECT [[Foo]]  "})

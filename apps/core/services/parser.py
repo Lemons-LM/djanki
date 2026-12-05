@@ -40,6 +40,12 @@ class ParsedWikitext:
     template_targets: list[str] = field(default_factory=list)
     """Raw targets of ``{{...}}`` transclusions, without parameters."""
 
+    sections: list[str] = field(default_factory=list)
+    """Heading texts in document order, without the surrounding ``=`` marks."""
+
+    categories: list[str] = field(default_factory=list)
+    """Category-link targets in document order, without the namespace prefix."""
+
 
 @runtime_checkable
 class WikitextParser(Protocol):
