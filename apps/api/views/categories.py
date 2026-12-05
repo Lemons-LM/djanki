@@ -5,6 +5,7 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.views import APIView
 
 from apps.core.namespaces import CATEGORY
+from apps.core.permissions import can_review_suppressed
 from apps.core.titles import normalize_title
 from apps.property.selectors import category_binding_history, category_members
 
@@ -47,7 +48,11 @@ class CategoryMembersView(APIView):
             raise serializers.ValidationError({"namespace": "This must be an integer"}) from exc
 
         normalized = normalize_title(title, namespace)
-        queryset = category_members(normalized.key, namespace=normalized.namespace)
+        queryset = category_members(
+            normalized.key,
+            namespace=normalized.namespace,
+            hide_suppressed_revisions=not can_review_suppressed(request.user),
+        )
         paginator = PageNumberPagination()
         members = paginator.paginate_queryset(queryset, request, view=self)
         return paginator.get_paginated_response(CategoryMemberSerializer(members, many=True).data)
@@ -69,7 +74,11 @@ class CategoryBindingsView(APIView):
             raise serializers.ValidationError({"namespace": "This must be an integer"}) from exc
 
         normalized = normalize_title(title, namespace)
-        queryset = category_binding_history(normalized.key, namespace=normalized.namespace)
+        queryset = category_binding_history(
+            normalized.key,
+            namespace=normalized.namespace,
+            hide_suppressed_revisions=not can_review_suppressed(request.user),
+        )
         paginator = PageNumberPagination()
         bindings = paginator.paginate_queryset(queryset, request, view=self)
         return paginator.get_paginated_response(

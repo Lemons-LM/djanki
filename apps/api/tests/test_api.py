@@ -337,6 +337,37 @@ def test_mediawiki_query_list_allpages_orders_titles(api_client):
     assert titles == ["Alpha Page", "Zeta Page"]
 
 
+def test_category_and_title_listings_hide_suppressed_current_revisions(user, api_client):
+    """Category and title-binding listings mirror the read suppression gate."""
+    from apps.core.services.pages import create_page, suppress_revision
+
+    page = create_page(
+        title="Suppressed Member",
+        main_content="Text",
+        author=user,
+        properties={
+            "schema": 1,
+            "titles": {"primary": "Suppressed Member", "aliases": []},
+            "categories": ["Test Category"],
+            "infobox": {},
+        },
+    ).value
+    revision_id = page.current_revision_id
+    assert revision_id is not None
+    suppress_revision(revision_id=revision_id, author=user, suppressed=True)
+
+    anonymous = APIClient()
+    members = anonymous.get("/api/v1/categories/members/", {"title": "Category:Test Category"})
+    bindings = anonymous.get("/api/v1/titles/bindings/", {"title": "Suppressed Member"})
+    reviewer_members = api_client.get(
+        "/api/v1/categories/members/", {"title": "Category:Test Category"}
+    )
+
+    assert page.pk not in [row["page_id"] for row in members.data["results"]]
+    assert page.pk not in [row["page_id"] for row in bindings.data["results"]]
+    assert page.pk in [row["page_id"] for row in reviewer_members.data["results"]]
+
+
 def test_page_list_hides_pages_with_suppressed_current_revisions(user, api_client):
     """Listing visibility mirrors the read check for revision suppression."""
     from apps.core.services.pages import create_page, suppress_revision

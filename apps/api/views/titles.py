@@ -7,7 +7,7 @@ from rest_framework.views import APIView
 
 from apps.api.serializers import TitleBindingSerializer, TitleResolutionSerializer
 from apps.core.models.title_binding import TitleBinding
-from apps.core.permissions import require
+from apps.core.permissions import can_review_suppressed, require
 from apps.core.selectors import title_binding_history
 from apps.core.services.titles import resolve_title
 from apps.core.titles import normalize_title
@@ -60,7 +60,11 @@ class TitleBindingsView(APIView):
             raise serializers.ValidationError({"namespace": "This must be an integer"}) from exc
         normalized = normalize_title(title, namespace)
 
-        queryset = title_binding_history(normalized.key, namespace=normalized.namespace)
+        queryset = title_binding_history(
+            normalized.key,
+            namespace=normalized.namespace,
+            hide_suppressed_revisions=not can_review_suppressed(request.user),
+        )
         privileged = (
             getattr(request.user, "is_superuser", False)
             or request.user.has_perm("core.delete_page")

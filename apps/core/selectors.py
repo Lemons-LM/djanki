@@ -76,10 +76,21 @@ def get_active_binding(namespace: int, normalized_title: str) -> TitleBinding | 
     )
 
 
-def title_binding_history(normalized_title: str, *, namespace: int = 0):
-    """Return all binding intervals for a title, newest first."""
-    return (
-        TitleBinding.objects.select_related("page", "created_revision")
-        .filter(namespace=namespace, normalized_title=normalized_title)
-        .order_by("-created_at")
+def title_binding_history(
+    normalized_title: str,
+    *,
+    namespace: int = 0,
+    hide_suppressed_revisions: bool = True,
+):
+    """Return all binding intervals for a title, newest first.
+
+    Pages with a suppressed current revision stay hidden unless the caller opts in.
+    """
+    queryset = TitleBinding.objects.select_related("page", "created_revision").filter(
+        namespace=namespace, normalized_title=normalized_title
     )
+    if hide_suppressed_revisions:
+        queryset = queryset.filter(
+            Q(page__current_revision__isnull=True) | Q(page__current_revision__suppressed=False)
+        )
+    return queryset.order_by("-created_at")
