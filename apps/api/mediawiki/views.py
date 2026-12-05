@@ -264,6 +264,48 @@ class MediaWikiActionView(APIView):
             }
         )
 
+    def _all_users(self, limit: int, start: str, token: str) -> tuple[list[dict], str | None]:
+        """Return active users ordered by username."""
+        from apps.user.models import WikiUser
+
+        queryset = WikiUser.objects.filter(is_active=True, is_deleted=False)
+        if start:
+            queryset = queryset.filter(username__gte=start)
+        if token:
+            queryset = queryset.filter(username__gt=token)
+        users = list(queryset.order_by("username")[: limit + 1])
+        has_more = len(users) > limit
+        rows = [{"userid": user.pk, "name": user.username} for user in users[:limit]]
+        next_token = users[limit - 1].username if has_more and limit else None
+        return rows, next_token
+
+    def _all_categories(self, limit: int, start: str, token: str) -> tuple[list[dict], str | None]:
+        """Return active category titles, ordered by normalized title."""
+        from apps.property.models import CategoryBinding
+
+        queryset = CategoryBinding.objects.filter(released_at__isnull=True)
+        if start:
+            queryset = queryset.filter(normalized_title__gte=start)
+        if token:
+            queryset = queryset.filter(normalized_title__gt=token)
+        bindings = list(
+            queryset.values("normalized_title", "display_title").order_by("normalized_title")
+        )
+        unique: list[dict] = []
+        seen: set[str] = set()
+        for binding in bindings:
+            key = binding["normalized_title"]
+            if key in seen:
+                continue
+            seen.add(key)
+            unique.append(binding)
+            if len(unique) > limit:
+                break
+        has_more = len(unique) > limit
+        rows = [{"*": binding["display_title"]} for binding in unique[:limit]]
+        next_token = unique[limit - 1]["normalized_title"] if has_more and limit else None
+        return rows, next_token
+
     def _watchlist(self, request, limit: int) -> list[dict]:
         """Return the caller's watched pages in the MediaWiki shape."""
         if not request.user.is_authenticated:
@@ -442,6 +484,18 @@ class MediaWikiActionView(APIView):
             payload["logevents"] = rows
             if next_offset is not None:
                 continuation["lecontinue"] = next_offset
+        if "allusers" in modules:
+            rows, token = self._all_users(values["aulimit"], values["aufrom"], values["aucontinue"])
+            payload["allusers"] = rows
+            if token:
+                continuation["aucontinue"] = token
+        if "allcategories" in modules:
+            rows, token = self._all_categories(
+                values["aclimit"], values["acfrom"], values["accontinue"]
+            )
+            payload["allcategories"] = rows
+            if token:
+                continuation["accontinue"] = token
         if "watchlist" in modules:
             payload["watchlist"] = self._watchlist(request, values["wllimit"])
         if "allimages" in modules:

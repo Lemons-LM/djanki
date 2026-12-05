@@ -1051,12 +1051,8 @@ def test_mediawiki_watch_action_and_watchlist(api_client):
 
 def test_mediawiki_meta_siteinfo_and_userinfo(api_client):
     """Meta queries expose site data without requiring a title."""
-    response = api_client.get(
-        "/api.php", {"action": "query", "meta": "siteinfo|userinfo"}
-    )
-    anonymous = APIClient().get(
-        "/api.php", {"action": "query", "meta": "userinfo"}
-    )
+    response = api_client.get("/api.php", {"action": "query", "meta": "siteinfo|userinfo"})
+    anonymous = APIClient().get("/api.php", {"action": "query", "meta": "userinfo"})
 
     assert response.status_code == 200
     query = response.data["query"]
@@ -1073,3 +1069,29 @@ def test_mediawiki_meta_rejects_unknown_modules(api_client):
 
     assert response.status_code == 400
     assert "meta" in response.data["error"]["details"]
+
+
+def test_mediawiki_list_allusers_and_allcategories(user, api_client):
+    """allusers and allcategories expose enumeration modules."""
+    api_client.post(
+        "/api/v1/pages/",
+        {
+            "title": "Category Host",
+            "main": "Text",
+            "properties": {
+                "schema": 1,
+                "titles": {"primary": "Category Host", "aliases": []},
+                "categories": ["Alpha Category"],
+                "infobox": {},
+            },
+        },
+        format="json",
+    )
+
+    users = api_client.get("/api.php", {"action": "query", "list": "allusers"})
+    categories = api_client.get("/api.php", {"action": "query", "list": "allcategories"})
+
+    assert users.status_code == 200
+    assert any(row["name"] == "alice" for row in users.data["query"]["allusers"])
+    assert categories.status_code == 200
+    assert {"*": "Alpha Category"} in categories.data["query"]["allcategories"]

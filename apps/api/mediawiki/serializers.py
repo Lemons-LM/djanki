@@ -42,6 +42,12 @@ class MediaWikiActionSerializer(serializers.Serializer):
     filename = serializers.CharField(required=False, allow_blank=False, max_length=255)
     unwatch = serializers.BooleanField(required=False, default=False)
     wllimit = serializers.IntegerField(required=False, default=10, min_value=1, max_value=500)
+    aulimit = serializers.IntegerField(required=False, default=10, min_value=1, max_value=500)
+    aufrom = serializers.CharField(required=False, allow_blank=True, default="")
+    aucontinue = serializers.CharField(required=False, allow_blank=True, default="")
+    aclimit = serializers.IntegerField(required=False, default=10, min_value=1, max_value=500)
+    acfrom = serializers.CharField(required=False, allow_blank=True, default="")
+    accontinue = serializers.CharField(required=False, allow_blank=True, default="")
     prop = serializers.CharField(required=False, default="info")
     rvlimit = serializers.IntegerField(required=False, default=10, min_value=1, max_value=500)
     rvprop = serializers.CharField(
@@ -107,6 +113,8 @@ class MediaWikiActionSerializer(serializers.Serializer):
         {
             "allpages",
             "allimages",
+            "allusers",
+            "allcategories",
             "search",
             "recentchanges",
             "prefixsearch",
