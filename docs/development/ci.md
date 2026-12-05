@@ -12,7 +12,9 @@
 4. `uv run python manage.py check`
 5. `uv run python manage.py makemigrations --check --dry-run`
 6. `uv run mypy apps config`
-7. `uv run pytest -q`
+7. `uv run python manage.py compilemessages`
+8. `uv run pytest -q` with coverage at 85%
+9. Contract conformance: `pytest apps/parser/tests.py apps/search/tests.py apps/core/tests/test_outbox.py` — the parser, search and outbox suites are the replaceability gate from ADR 0014.
 
 The matrix catches syntax and typing differences between supported Python versions.
 

@@ -132,6 +132,9 @@ tracks the remaining work. Development guides are in
   the core lifecycle services, with undelation resolved via title-binding history.
 - MediaWiki `action=protect`: MediaWiki protection pairs and expiry parsed into the
   structured protection service, with explicit validation errors.
+- Contract conformance is an explicit CI step (`parser`, `search`, `outbox` suites),
+  and `docs/common/index.md` now documents the real `common/` helpers and the
+  intentional `infrastructure/` placeholder.
 
 ## Remaining backlog
 
@@ -144,7 +147,6 @@ removed. The items below are the gaps verified against the code on 2026-12-05.
 
 | Item | Location | Acceptance |
 | --- | --- | --- |
-| Component catalog conformance in CI | `.github/workflows/ci.yml` | The replaceability checklist is exercised by tests, not only documented. |
 
 ### P2 — MediaWiki compatibility and domain modelling
 
@@ -159,7 +161,6 @@ removed. The items below are the gaps verified against the code on 2026-12-05.
 | --- | --- | --- |
 | Go read/gateway tier | `infrastructure/` | Extracted only after profiling shows origin read QPS or framework CPU justifies it (ADR 0014 phase 4). |
 | Rust parser service | `apps/parser` boundary | The service passes `docs/contracts/parse-v1.md` unchanged and Django calls it over `/internal/v1/parse` (phase 1). |
-| Root placeholder cleanup | `infrastructure/` | Every remaining placeholder directory either contains real code or is removed and documented. |
 
 ## Historical note
 

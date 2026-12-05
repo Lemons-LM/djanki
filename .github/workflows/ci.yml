@@ -39,6 +39,8 @@ jobs:
         run: uv run python manage.py compilemessages
       - name: Tests
         run: uv run pytest -q --cov=apps --cov=common --cov-report=term-missing --cov-fail-under=85
+      - name: Contract conformance
+        run: uv run pytest -q apps/parser/tests.py apps/search/tests.py apps/core/tests/test_outbox.py
 
   postgres:
     name: PostgreSQL

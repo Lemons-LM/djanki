@@ -56,9 +56,10 @@ new ADR that names the consistency boundary and the failure model.
 
 Phase 0 is now largely complete: parser (facts and rendering), search and the event
 envelope have checked-in contracts and tests that a different implementation can
-pass. The internal parse/search endpoints consume them. The remaining phase-0 work
-is a written `/internal/v1/` request contract for the core write service itself; the
-search indexer is still an in-process projection rather than an event consumer.
+pass, and CI runs those suites as an explicit contract-conformance step. The internal
+parse/search endpoints consume them. The remaining phase-0 work is a written
+`/internal/v1/` request contract for the core write service itself; the search
+indexer is still an in-process projection rather than an event consumer.
 
 ## Contracts
 
