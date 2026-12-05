@@ -47,7 +47,9 @@ Escaped HTML as a string:
   links to the File-namespace title, labelled with the file name; parameters such
   as `thumb` and captions are ignored in v1. When the caller supplies an image map
   (`{"Photo.jpg": "/api/v1/files/1/"}`), a mapped file renders as
-  `<img src="{url}" alt="{filename}">` instead.
+  `<img src="{url}" alt="{filename or caption}">`. A `thumb`/`thumbnail`
+  parameter wraps it in `<figure>` with an optional `<figcaption>`, and a numeric
+  `NNpx` parameter becomes a `width` attribute.
 - `[https://url label]` becomes `<a href="url" rel="nofollow">label</a>`; without a
   label the URL is the label. Only `http` and `https` URLs are linked; any other
   bracketed text stays escaped plain text.
@@ -62,7 +64,7 @@ Escaped HTML as a string:
 
 ### Not fixed by v1
 
-Nested tables, non-class table attributes, image sizing/thumbnails, section
+Nested tables, non-class table attributes, non-numeric image sizing, section
 transclusion and full template grammar are not rendered. Each is additive work under
 the same tag/escaping rules and requires new conformance cases or a new version.
 

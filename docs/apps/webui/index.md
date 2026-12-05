@@ -8,8 +8,8 @@ redirect pages to the canonical title, and render the main slot through
 `render_wikitext()`: headings, internal links, lists and emphasis are HTML, and all
 other source text is escaped. The edit form calls `edit_page()` with the displayed
 revision ID and preserves drafts on edit conflicts. Template transclusion is applied
-before rendering. Linked uploaded files render as `<img>` through an image map; broader navigation and
-table/image sizing remain.
+before rendering. Linked uploaded files render through an image map, including `thumb` figures,
+`NNpx` widths and captions; broader navigation and non-numeric image sizing remain.
 
 ## Routes
 

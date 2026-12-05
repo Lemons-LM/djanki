@@ -424,12 +424,9 @@ fn render_internal_link(
                 filename.to_string()
             };
             if let Some(url) = images.get(&filename) {
+                let caption_text = caption.map(|chars| chars.iter().collect::<String>());
                 return Some((
-                    format!(
-                        "<img src=\"{}\" alt=\"{}\">",
-                        escape_html(url),
-                        escape_html(&filename)
-                    ),
+                    render_image(url, &filename, caption_text.as_deref()),
                     end + 2,
                 ));
             }
@@ -457,6 +454,69 @@ fn render_internal_link(
         ),
         end + 2,
     ))
+}
+
+fn render_image(image_url: &str, filename: &str, caption: Option<&str>) -> String {
+    let (thumbnail, width, caption_text) = file_parameters(caption);
+    let alt = caption_text.clone().unwrap_or_else(|| filename.to_string());
+    let width_attribute = match width {
+        Some(width) => format!(" width=\"{width}\""),
+        None => String::new(),
+    };
+    let image = format!(
+        "<img src=\"{}\" alt=\"{}\"{}>",
+        escape_html(image_url),
+        escape_html(&alt),
+        width_attribute
+    );
+    if thumbnail {
+        let figcaption = match caption_text {
+            Some(caption) => format!(
+                "<figcaption>{}</figcaption>",
+                render_emphasis(&caption.chars().collect::<Vec<_>>())
+            ),
+            None => String::new(),
+        };
+        format!("<figure>{image}{figcaption}</figure>")
+    } else {
+        image
+    }
+}
+
+fn file_parameters(caption: Option<&str>) -> (bool, Option<String>, Option<String>) {
+    let Some(caption) = caption else {
+        return (false, None, None);
+    };
+    let mut thumbnail = false;
+    let mut width: Option<String> = None;
+    let mut caption_text: Option<String> = None;
+    for part in caption.split('|') {
+        let value = part.trim();
+        if value.is_empty() {
+            continue;
+        }
+        let lowered = value.to_lowercase();
+        if lowered == "thumb" || lowered == "thumbnail" {
+            thumbnail = true;
+        } else if lowered.len() > 2
+            && lowered.ends_with("px")
+            && lowered[..lowered.len() - 2]
+                .chars()
+                .all(|c| c.is_ascii_digit())
+        {
+            width = Some(lowered[..lowered.len() - 2].to_string());
+        } else if matches!(
+            lowered.as_str(),
+            "frame" | "frameless" | "border" | "left" | "right" | "center" | "none" | "upright"
+        ) || (lowered.starts_with("upright=")
+            && lowered[8..].chars().all(|c| c.is_ascii_digit()))
+        {
+            continue;
+        } else {
+            caption_text = Some(value.to_string());
+        }
+    }
+    (thumbnail, width, caption_text)
 }
 
 fn render_external_link(chars: &[char], start: usize) -> Option<(String, usize)> {
@@ -636,6 +696,20 @@ mod tests {
         assert_eq!(
             render_html("[[File:Photo.jpg]]", "/wiki/", &images),
             "<p><img src=\"/api/v1/files/1/\" alt=\"Photo.jpg\"></p>"
+        );
+    }
+
+    #[test]
+    fn renders_thumbnails_and_widths() {
+        let mut images = BTreeMap::new();
+        images.insert("Photo.jpg".to_string(), "/api/v1/files/1/".to_string());
+        assert_eq!(
+            render_html("[[File:Photo.jpg|thumb|200px|A caption]]", "/wiki/", &images),
+            "<p><figure><img src=\"/api/v1/files/1/\" alt=\"A caption\" width=\"200\"><figcaption>A caption</figcaption></figure></p>"
+        );
+        assert_eq!(
+            render_html("[[File:Photo.jpg|200px]]", "/wiki/", &images),
+            "<p><img src=\"/api/v1/files/1/\" alt=\"Photo.jpg\" width=\"200\"></p>"
         );
     }
 

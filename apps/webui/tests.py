@@ -252,6 +252,33 @@ def test_file_description_page_and_rendered_file_link(user, settings, tmp_path):
     assert b"metadata" not in file_response.content
 
 
+def test_page_view_renders_thumbnails_for_linked_uploads(user, settings, tmp_path):
+    """Thumbnail parameters become a figure with a caption."""
+    settings.MEDIA_ROOT = str(tmp_path)
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from apps.file.services.files import upload_file
+
+    upload_file(
+        uploaded_file=SimpleUploadedFile("Thumb.txt", b"data"),
+        author=user,
+    )
+    create_page(
+        title="Thumb Host",
+        main_content="[[File:Thumb.txt|thumb|120px|A caption]]",
+        author=user,
+    )
+    client = Client()
+    client.force_login(user)
+
+    response = client.get("/wiki/Thumb_Host")
+
+    assert b"<figure>" in response.content
+    assert b'alt="A caption"' in response.content
+    assert b'width="120"' in response.content
+    assert b"<figcaption>A caption</figcaption>" in response.content
+
+
 def test_missing_file_description_page_is_404(user):
     """A File title without a stored record is a 404."""
     client = Client()

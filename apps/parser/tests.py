@@ -236,6 +236,21 @@ def test_render_contract_escapes_raw_html():
     )
 
 
+def test_render_image_parameters_and_thumbnails():
+    """Mapped images honour thumb/width/caption parameters."""
+    engine = RegexWikitextParser()
+    images = {"Photo.jpg": "/api/v1/files/1/"}
+    assert engine.render_html(
+        "[[File:Photo.jpg|thumb|200px|A caption]]", image_map=images
+    ) == (
+        '<p><figure><img src="/api/v1/files/1/" alt="A caption" width="200">'
+        "<figcaption>A caption</figcaption></figure></p>"
+    )
+    assert engine.render_html("[[File:Photo.jpg|200px]]", image_map=images) == (
+        '<p><img src="/api/v1/files/1/" alt="Photo.jpg" width="200"></p>'
+    )
+
+
 def test_boundary_renders_through_registered_parser():
     """core's render_wikitext dispatches to the parser app implementation."""
     assert render_wikitext("== Heading ==") == "<h2>Heading</h2>"

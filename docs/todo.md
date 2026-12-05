@@ -169,6 +169,8 @@ tracks the remaining work. Development guides are in
   both renderers, with new render-v1 cases.
 - Watchlist: `user.Watch`, watch services, REST and MediaWiki endpoints, a web UI
   toggle and `/watchlist/`.
+- MediaWiki `meta=siteinfo|userinfo` and image thumbnails (`thumb`, `NNpx`, caption)
+  in both renderers.
 - Contract conformance is an explicit CI step (`parser`, `search`, `outbox` suites),
   and `docs/common/index.md` now documents the real `common/` helpers and the
   intentional `infrastructure/` placeholder.

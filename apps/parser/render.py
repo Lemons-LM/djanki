@@ -341,7 +341,7 @@ def _render_link(match: re.Match[str], link_prefix: str, image_map: Mapping[str,
             filename = remainder.strip() or target
             image_url = image_map.get(filename)
             if image_url is not None:
-                return f'<img src="{escape(image_url)}" alt="{escape(filename)}">'
+                return _render_image(image_url, filename, caption)
             href = f"{link_prefix}{quote(target.replace(' ', '_'), safe='')}"
             return f'<a class="file" href="{escape(href)}">{_render_emphasis(filename)}</a>'
     label = (caption if caption is not None else target).strip() or target or raw_target
@@ -349,6 +349,55 @@ def _render_link(match: re.Match[str], link_prefix: str, image_map: Mapping[str,
         return _render_emphasis(label)
     href = f"{link_prefix}{quote(target.replace(' ', '_'), safe='')}"
     return f'<a href="{escape(href)}">{_render_emphasis(label)}</a>'
+
+
+def _render_image(image_url: str, filename: str, caption: str | None) -> str:
+    """Render a mapped file as an image, with optional thumbnail sizing."""
+    thumbnail, width, caption_text = _file_parameters(caption)
+    alt = caption_text or filename
+    width_attribute = f' width="{width}"' if width else ""
+    image = f'<img src="{escape(image_url)}" alt="{escape(alt)}"{width_attribute}>'
+    if thumbnail:
+        figcaption = (
+            f"<figcaption>{_render_emphasis(caption_text)}</figcaption>"
+            if caption_text
+            else ""
+        )
+        return f"<figure>{image}{figcaption}</figure>"
+    return image
+
+
+def _file_parameters(caption: str | None) -> tuple[bool, str | None, str | None]:
+    """Return ``(thumbnail, width, caption_text)`` from file-link parameters."""
+    if not caption:
+        return False, None, None
+    thumbnail = False
+    width: str | None = None
+    caption_text: str | None = None
+    options = {
+        "frame",
+        "frameless",
+        "border",
+        "left",
+        "right",
+        "center",
+        "none",
+        "upright",
+    }
+    for part in caption.split("|"):
+        value = part.strip()
+        if not value:
+            continue
+        lowered = value.casefold()
+        if lowered in {"thumb", "thumbnail"}:
+            thumbnail = True
+        elif re.fullmatch(r"\d+px", lowered):
+            width = lowered[:-2]
+        elif lowered in options or re.fullmatch(r"upright=\d+", lowered):
+            continue
+        else:
+            caption_text = value
+    return thumbnail, width, caption_text
 
 
 def _render_external_link(match: re.Match[str]) -> str:
