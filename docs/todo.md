@@ -144,6 +144,8 @@ tracks the remaining work. Development guides are in
   omitted, and file/image links become File-page links with new conformance cases.
 - MediaWiki `prop=imageinfo`: File-namespace metadata (URL, size, sha1, mime,
   timestamp, user) with a `missing` marker for absent files.
+- Web UI file description pages: `/wiki/File:{name}` renders stored metadata and a
+  download link, making rendered file links reachable.
 - Contract conformance is an explicit CI step (`parser`, `search`, `outbox` suites),
   and `docs/common/index.md` now documents the real `common/` helpers and the
   intentional `infrastructure/` placeholder.

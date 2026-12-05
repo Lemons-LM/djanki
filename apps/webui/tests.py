@@ -182,6 +182,41 @@ def test_home_respects_the_read_policy(user):
     assert response.status_code == 404
 
 
+def test_file_description_page_and_rendered_file_link(user, settings, tmp_path):
+    """File links resolve to a description page with metadata and download."""
+    settings.MEDIA_ROOT = str(tmp_path)
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from apps.file.services.files import upload_file
+
+    upload_file(
+        uploaded_file=SimpleUploadedFile("Info.txt", b"metadata"),
+        author=user,
+    )
+    create_page(title="File Host", main_content="[[File:Info.txt]]", author=user)
+    client = Client()
+    client.force_login(user)
+
+    page_response = client.get("/wiki/File_Host")
+    file_response = client.get("/wiki/File:Info.txt")
+
+    assert b"/wiki/File%3AInfo.txt" in page_response.content
+    assert file_response.status_code == 200
+    assert b"File:Info.txt" in file_response.content
+    assert b"/api/v1/files/" in file_response.content
+    assert b"metadata" not in file_response.content
+
+
+def test_missing_file_description_page_is_404(user):
+    """A File title without a stored record is a 404."""
+    client = Client()
+    client.force_login(user)
+
+    response = client.get("/wiki/File:Missing.png")
+
+    assert response.status_code == 404
+
+
 def test_page_view_oldid_redirects_to_the_revision_permalink(user):
     """``?oldid=`` resolves to the canonical revision permalink."""
     page = create_page(title="Oldid Page", main_content="One", author=user).value

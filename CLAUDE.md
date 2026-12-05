@@ -79,7 +79,7 @@ Domain responsibilities (from `docs/arch/apps.md`):
 | `core` | Pages, revisions, slots, titles, redirects, protection, permissions, services |
 | `user` | Users, groups, permissions, block history, login/logout |
 | `api` | DRF REST API and the MediaWiki `query/edit/move` compatibility adapter |
-| `webui` | Server-rendered read/edit/history/revision/recent-changes/search routes, canonicalization, template transclusion and wikitext HTML rendering |
+| `webui` | Server-rendered read/edit/history/revision/recent-changes/search/file-description routes, canonicalization, template transclusion and wikitext HTML rendering |
 | `parser` | Wikitext facts parser behind the v1 contract; target Rust service |
 | `search` | Revision-synchronized search index and query endpoint; target Rust indexer/query service |
 | `special` | Operation log storage and query |

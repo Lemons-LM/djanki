@@ -16,6 +16,7 @@ before rendering. Embedded image rendering and broader navigation are not implem
 | --- | --- | --- |
 | `/` | `navigation.home_view` | Redirect to Main Page, or list visible pages |
 | `/wiki/{title}` | `pages.page_view` | Read a page, canonicalize alias/redirect titles, `?oldid=` to permalink |
+| `/wiki/File:{name}` | `pages.page_view` (`_file_view`) | File description page with metadata and download link |
 | `/wiki/{title}/history` | `navigation.history_view` | Paginated revision history with permalinks |
 | `/wiki/{title}/edit` | `pages.edit_view` | Edit the main slot through `edit_page()` |
 | `/r/{revid-or-slug}` | `navigation.revision_view` | Render one revision with metadata |

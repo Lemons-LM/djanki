@@ -22,12 +22,13 @@ from apps.core.exceptions import (
     RedirectLoop,
     RevisionNotFound,
 )
-from apps.core.namespaces import namespace_name
+from apps.core.namespaces import FILE, namespace_name
 from apps.core.permissions import can, can_review_suppressed
 from apps.core.services.pages import edit_page
 from apps.core.services.parser import render_wikitext
 from apps.core.services.revisions import get_revision_state, resolve_revision
 from apps.core.services.titles import resolve_title
+from apps.core.titles import normalize_title
 from apps.template.services.transclusion import expand_templates
 
 from apps.webui.forms import EditPageForm
@@ -37,7 +38,12 @@ def page_view(request, title: str) -> HttpResponse:
     """Render a page as escaped text or permanently redirect to its canonical title."""
     try:
         resolution = resolve_title(title)
-    except (InvalidTitle, PageNotFound, RedirectLoop) as exc:
+    except PageNotFound as exc:
+        file_response = _file_view(request, title)
+        if file_response is not None:
+            return file_response
+        raise Http404 from exc
+    except (InvalidTitle, RedirectLoop) as exc:
         raise Http404 from exc
 
     page = resolution.page
@@ -174,3 +180,34 @@ def _full_title(namespace: int, display_title: str) -> str:
     """Return a namespace-prefixed display title for browser URLs and headings."""
     prefix = namespace_name(namespace)
     return f"{prefix}:{display_title}" if prefix else display_title
+
+
+def _file_view(request, raw_title: str) -> HttpResponse | None:
+    """Render a File-namespace description page, or return ``None`` if it is not one."""
+    try:
+        normalized = normalize_title(raw_title)
+    except InvalidTitle:
+        return None
+    if normalized.namespace != FILE:
+        return None
+    if not can(request.user, "read"):
+        raise Http404
+
+    from apps.file.models import File
+
+    file_record = File.objects.filter(
+        namespace=FILE,
+        title=normalized.display,
+        is_deleted=False,
+    ).first()
+    if file_record is None:
+        return None
+    return render(
+        request,
+        "webui/file.html",
+        {
+            "title": normalized.full_title,
+            "file": file_record,
+            "download_url": reverse("api-file-download", kwargs={"file_id": file_record.pk}),
+        },
+    )

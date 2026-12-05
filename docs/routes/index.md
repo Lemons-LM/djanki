@@ -50,6 +50,7 @@ See [API app](../apps/api/index.md) for request/response details.
 | GET/POST | `/api.php` |
 | GET | `/` |
 | GET | `/wiki/{title}` (`?oldid=` redirects to `/r/...`) |
+| GET | `/wiki/File:{name}` (file description page) |
 | GET | `/wiki/{title}/history` |
 | GET/POST | `/wiki/{title}/edit` |
 | GET | `/r/{revid-or-slug}` |
