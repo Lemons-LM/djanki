@@ -33,7 +33,9 @@ all pages, protected pages/titles, short/long pages, most revisions/categories,
 uncategorized pages, categories, files (all/new/unused/duplicates/media/MIME),
 most linked files, unused/most transcluded templates, unused categories, active
 user/IP/range blocks (ADR 0012), active users, user contributions, users, groups and
-the operation log. `/special/page-info/`, `/special/category-tree/`,
+the operation log. Link reports cover wanted pages/templates/categories/files,
+what-links-here, most-linked pages, related changes, external-link search and lonely
+talk pages. `/special/page-info/`, `/special/category-tree/`,
 `/special/statistics/`, `/special/version/` and `/special/namespaces/` are bespoke
 views built from the same projections; `/special/random/` redirects to a random
 visible page.

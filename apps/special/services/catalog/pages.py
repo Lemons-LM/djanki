@@ -93,8 +93,8 @@ BROKEN_REDIRECTS = Listing(
 )
 
 
-def _lonely_pages(request, params):
-    """Return live main-namespace pages with no inbound link."""
+def lonely_page_queryset(user, namespaces: tuple[int, ...]):
+    """Return visible live pages in ``namespaces`` with no inbound link."""
     page_key = Subquery(
         TitleBinding.objects.filter(
             page_id=OuterRef("pk"),
@@ -111,10 +111,10 @@ def _lonely_pages(request, params):
     ).exclude(source_page_id=OuterRef("pk"))
     return (
         visible_pages(
-            request.user,
+            user,
             Page.objects.filter(
                 is_deleted=False,
-                namespace=0,
+                namespace__in=namespaces,
                 redirect_target__isnull=True,
             ),
         )
@@ -125,6 +125,11 @@ def _lonely_pages(request, params):
         .prefetch_related(active_primary_bindings_prefetch())
         .order_by("pk")
     )
+
+
+def _lonely_pages(request, params):
+    """Return lonely main-namespace pages."""
+    return lonely_page_queryset(request.user, (0,))
 
 
 LONELY_PAGES = Listing(

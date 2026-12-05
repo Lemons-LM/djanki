@@ -488,3 +488,98 @@ def test_random_redirects_to_a_page(user):
 
     assert response.status_code == 302
     assert "/wiki/" in response["Location"]
+
+
+def test_wanted_pages_counts_and_resolves(user):
+    """Unresolved link targets are counted until the page exists."""
+    make_page(title="Wanted Source A", author=user, main="[[Missing Wanted Page]]")
+    make_page(title="Wanted Source B", author=user, main="[[Missing Wanted Page]]")
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/wanted-pages/").content.decode()
+    assert "Missing Wanted Page" in body
+    assert ">2<" in body
+
+    make_page(title="Missing Wanted Page", author=user)
+    body = client.get("/special/wanted-pages/").content.decode()
+    assert "Missing Wanted Page" not in body
+
+
+def test_wanted_categories_files_and_templates(user):
+    """Unresolved category, file and template references are reported."""
+    make_page(title="Declares Category", author=user, categories=["Wanted Category"])
+    make_page(title="Uses File", author=user, main="[[File:Wanted File.png]]")
+    make_page(title="Uses Template", author=user, main="{{Wanted Template}}")
+    client = Client()
+    client.force_login(user)
+
+    assert "Wanted Category" in client.get("/special/wanted-categories/").content.decode()
+    assert "Wanted File.png" in client.get("/special/wanted-files/").content.decode()
+    assert "Wanted Template" in client.get("/special/wanted-templates/").content.decode()
+
+
+def test_what_links_here_lists_sources(user):
+    """The report lists pages linking to the requested title."""
+    make_page(title="Link Target Page", author=user)
+    make_page(title="Link Source Page", author=user, main="[[Link Target Page]]")
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/what-links-here/", {"title": "Link Target Page"}).content.decode()
+
+    assert "Link Source Page" in body
+
+
+def test_most_linked_pages_orders_by_inbound_count(user):
+    """Resolved targets are ordered by the number of inbound links."""
+    make_page(title="Popular Target", author=user)
+    make_page(title="Popular Source A", author=user, main="[[Popular Target]]")
+    make_page(title="Popular Source B", author=user, main="[[Popular Target]]")
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/most-linked-pages/").content.decode()
+
+    assert "Popular Target" in body
+    assert ">2<" in body
+
+
+def test_related_changes_lists_linked_revisions(user):
+    """Changes to pages linked from the hub are listed."""
+    make_page(title="Linked Change Target", author=user)
+    make_page(title="Related Hub", author=user, main="[[Linked Change Target]]")
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/related-changes/", {"title": "Related Hub"}).content.decode()
+
+    assert "Linked Change Target" in body
+
+
+def test_external_link_search_finds_urls(user):
+    """External-link search matches the URL and shows the source page."""
+    make_page(
+        title="External Source",
+        author=user,
+        main="[site](https://example.org/page)",
+        content_model="markdown",
+    )
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/external-link-search/", {"q": "example.org"}).content.decode()
+
+    assert "https://example.org/page" in body
+    assert "External Source" in body
+
+
+def test_lonely_talk_pages_are_listed(user):
+    """An unlinked talk page appears in the talk-page report."""
+    make_page(title="Lonely Topic", author=user, namespace=1)
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/lonely-talk-pages/").content.decode()
+
+    assert "Lonely Topic" in body
