@@ -96,7 +96,8 @@ data (`permissions.LEVEL_REQUIREMENTS`), not an inline branch.
 - The primary title drives the canonical URL and heading.
 - An alias resolves to the page; the web layer should 301 to the primary title.
 - A redirect page is a regular `Page` with `redirect_target`; its title is bound
-  normally.
+  normally. `create_page` and `edit_page` synchronize the pointer with
+  `properties.redirect` inside the write transaction, so removed redirects clear it.
 - Removing or changing a title releases the binding; it is never deleted. Query
   `TitleBinding` for the complete history.
 - Title normalization is Python-side: NFC, underscores/spaces, whitespace collapse,
