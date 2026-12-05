@@ -1,9 +1,11 @@
 """Tests for unified operation history."""
 
 import pytest
+from django.test import Client
 from django.utils.translation import gettext, override
 
-from apps.core.services.pages import create_page
+from apps.core.services.content import default_properties
+from apps.core.services.pages import create_page, delete_page, edit_page
 from apps.special.models import OperationLog
 from apps.special.services.cells import page_cell, text_cell, title_cell
 from apps.special.services.listings import (
@@ -14,7 +16,8 @@ from apps.special.services.listings import (
     listing_sections,
     resolve_params,
 )
-from tests.factories import make_page
+from apps.user.services.blocks import block_user
+from tests.factories import make_page, make_user
 
 pytestmark = pytest.mark.django_db
 
@@ -94,3 +97,66 @@ def test_cells_render_page_and_title_links(user):
     cell = page_cell(page)
     assert cell["url"] == "/wiki/Cell_Page"
     assert title_cell(14, "Cat")["url"] == "/wiki/Category:Cat"
+
+
+def _base(page) -> int:
+    """Return the page's current revision id, asserting it exists."""
+    assert page.current_revision_id is not None
+    return page.current_revision_id
+
+
+def _redirect(page, target, user):
+    """Turn ``page`` into a redirect to ``target``."""
+    properties = default_properties(page.primary_title or "")
+    properties["redirect"] = {"target_page_id": target.pk}
+    edit_page(
+        page_id=page.pk,
+        author=user,
+        base_revid=_base(page),
+        properties=properties,
+    )
+    page.refresh_from_db()
+
+
+def test_broken_redirects_lists_only_broken_targets(user):
+    """Redirects to deleted targets are listed; live targets are not."""
+    target = make_page(title="Broken Target", author=user)
+    other = make_page(title="Live Target", author=user)
+    good = make_page(title="Good Redirect", author=user)
+    _redirect(good, other, user)
+    bad = make_page(title="Bad Redirect", author=user)
+    _redirect(bad, target, user)
+    delete_page(page_id=target.pk, author=user, base_revid=_base(target))
+
+    client = Client()
+    client.force_login(user)
+    body = client.get("/special/broken-redirects/").content.decode()
+
+    assert "Bad Redirect" in body
+    assert "Good Redirect" not in body
+
+
+def test_lonely_pages_excludes_linked_targets(user):
+    """A page with an inbound link is not lonely."""
+    make_page(title="Linked Page", author=user)
+    make_page(title="Lonely Page", author=user)
+    make_page(title="Linking Page", main="[[Linked Page]]", author=user)
+
+    client = Client()
+    client.force_login(user)
+    body = client.get("/special/lonely-pages/").content.decode()
+
+    assert "Lonely Page" in body
+    assert "Linked Page" not in body
+
+
+def test_blocks_list_shows_active_only(user):
+    """Active blocks are listed with their target name."""
+    blocked = make_user(username="banned-user")
+    block_user(target=blocked, blocked_by=user)
+
+    client = Client()
+    client.force_login(user)
+    body = client.get("/special/blocks/").content.decode()
+
+    assert "banned-user" in body

@@ -26,12 +26,13 @@ supplies a `source(request, params)` returning a `QuerySet` or a sequence and a
 "url"}` cells for pages, titles, revisions and plain values. The generic web view
 paginates at 50 and applies read/visibility checks.
 
+The catalogue currently covers new pages, broken redirects, lonely pages and active
+user/IP/range blocks (ADR 0012).
+
 ## Follow-up
 
-- Management listings: recent pages, broken redirects, orphaned pages, block list.
 - Maintenance entry points that call existing commands (`rebuild_title_bindings`,
   `rebuild_category_bindings`, `gc_content`) behind permissions.
-- Block-list UI for user/IP/range blocks (ADR 0012).
 
 ## Non-goals
 
