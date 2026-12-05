@@ -13,6 +13,7 @@ from apps.api.serializers.users import (
     PlaceBlockSerializer,
     UnblockUserSerializer,
 )
+from apps.core.permissions import require
 from apps.user.exceptions import UserNotFound
 from apps.user.models import Block
 from apps.user.services.blocks import (
@@ -78,6 +79,7 @@ class UserBlocksView(APIView):
 
     def get(self, request, user_id: int):
         """Return paginated block rows."""
+        require(request.user, "read")
         target = get_user_or_404(user_id)
         queryset = target.blocks.select_related("target", "blocked_by").order_by("-start_at", "-id")
         paginator = PageNumberPagination()
@@ -149,6 +151,7 @@ class IpBlocksView(APIView):
 
     def get(self, request):
         """Return paginated active blocks matching the ``ip`` query parameter."""
+        require(request.user, "read")
         ip = request.query_params.get("ip")
         if not ip:
             raise serializers.ValidationError({"ip": "This query parameter is required"})

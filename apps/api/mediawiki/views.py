@@ -425,6 +425,7 @@ class MediaWikiActionView(APIView):
         metas = values["meta_set"]
         payload: dict = {}
         if "siteinfo" in metas:
+            require(request.user, "read")
             from django.conf import settings as django_settings
 
             from apps.core.models.page import Page

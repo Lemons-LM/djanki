@@ -112,15 +112,11 @@ def _can_read(user, page) -> bool:
     if page is None:
         return True
 
-    if page.is_deleted or page.is_suppressed:
-        if not _is_authenticated(user):
-            return False
-        if not (
-            getattr(user, "is_superuser", False)
-            or _has_perm(user, "core.suppress_page")
-            or _has_perm(user, "core.delete_page")
-        ):
-            return False
+    if page.is_suppressed and not can_review_suppressed(user):
+        return False
+
+    if page.is_deleted and not can_view_deleted(user):
+        return False
 
     if page.current_revision_id and page.current_revision.suppressed:
         if not _is_authenticated(user):

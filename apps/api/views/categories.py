@@ -5,7 +5,7 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.views import APIView
 
 from apps.core.namespaces import CATEGORY
-from apps.core.permissions import can_review_suppressed
+from apps.core.permissions import can_review_suppressed, require
 from apps.core.titles import normalize_title
 from apps.property.selectors import category_binding_history, category_members
 
@@ -39,6 +39,7 @@ class CategoryMembersView(APIView):
 
     def get(self, request):
         """Return paginated active members of a category."""
+        require(request.user, "read")
         title = request.query_params.get("title")
         if not title:
             raise serializers.ValidationError({"title": "This query parameter is required"})
@@ -65,6 +66,7 @@ class CategoryBindingsView(APIView):
 
     def get(self, request):
         """Return paginated membership intervals for a category."""
+        require(request.user, "read")
         title = request.query_params.get("title")
         if not title:
             raise serializers.ValidationError({"title": "This query parameter is required"})

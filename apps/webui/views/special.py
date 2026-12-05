@@ -106,6 +106,8 @@ def special_page_info_view(request) -> HttpResponse:
     """Render a page's metadata summary from projections."""
     if not can(request.user, "read"):
         return HttpResponseForbidden("You may not read this wiki.")
+    from apps.special.services.visibility import apply_visibility
+
     title = (request.GET.get("title") or "").strip()
     context: dict[str, object] = {"title": title, "page": None}
     if title:
@@ -145,12 +147,16 @@ def special_page_info_view(request) -> HttpResponse:
                     released_at__isnull=True,
                 ).count(),
                 "inbound_links": (
-                    LinkBinding.objects.filter(
-                        kind=LinkBinding.KIND_LINK,
-                        namespace=page.namespace,
-                        normalized_title=page.canonical_title_key,
-                        released_at__isnull=True,
-                        source_page__is_deleted=False,
+                    apply_visibility(
+                        request.user,
+                        LinkBinding.objects.filter(
+                            kind=LinkBinding.KIND_LINK,
+                            namespace=page.namespace,
+                            normalized_title=page.canonical_title_key,
+                            released_at__isnull=True,
+                            source_page__is_deleted=False,
+                        ),
+                        lookup="source_page",
                     ).count()
                     if page.canonical_title_key
                     else 0

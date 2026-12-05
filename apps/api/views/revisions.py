@@ -5,10 +5,18 @@ from rest_framework.views import APIView
 
 from apps.api.serializers import RevisionSerializer
 from apps.api.serializers.revisions import serialize_slots
+from apps.core.exceptions import RevisionNotFound
 from apps.core.models.revision import Revision
-from apps.core.permissions import require
+from apps.core.permissions import can_review_suppressed, require
 from apps.core.services.diff import diff_revisions
 from apps.core.services.revisions import resolve_revision
+
+
+def _require_revision_readable(user, revision: Revision) -> None:
+    """Require read permission on ``revision`` and hide suppressed ones from non-reviewers."""
+    require(user, "read", revision.page)
+    if revision.suppressed and not can_review_suppressed(user):
+        raise RevisionNotFound(details={"revid": revision.pk})
 
 
 class RevisionDetailView(APIView):
@@ -19,7 +27,7 @@ class RevisionDetailView(APIView):
     def get(self, request, lookup: str):
         """Return a revision and its slot map."""
         revision = resolve_revision(lookup)
-        require(request.user, "read", revision.page)
+        _require_revision_readable(request.user, revision)
         return Response(RevisionSerializer(revision).data)
 
 
@@ -31,7 +39,7 @@ class RevisionSlotsView(APIView):
     def get(self, request, lookup: str):
         """Return each slot's content."""
         revision = resolve_revision(lookup)
-        require(request.user, "read", revision.page)
+        _require_revision_readable(request.user, revision)
         return Response(
             {
                 "revid": revision.pk,
@@ -49,13 +57,13 @@ class RevisionDiffView(APIView):
     def get(self, request, lookup: str):
         """Diff ``lookup`` against ``?against=`` (default: its parent revision)."""
         new_revision = resolve_revision(lookup)
-        require(request.user, "read", new_revision.page)
+        _require_revision_readable(request.user, new_revision)
 
         against = request.query_params.get("against")
         old_revision: Revision | None
         if against:
             old_revision = resolve_revision(against)
-            require(request.user, "read", old_revision.page)
+            _require_revision_readable(request.user, old_revision)
         else:
             old_revision = new_revision.parent_revision
             if old_revision is None:
@@ -67,6 +75,7 @@ class RevisionDiffView(APIView):
                         "detail": "The revision has no parent to compare against",
                     }
                 )
+            _require_revision_readable(request.user, old_revision)
 
         assert old_revision is not None  # both branches above guarantee a revision
         return Response(diff_revisions(old_revision, new_revision))
