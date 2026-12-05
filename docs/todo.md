@@ -1,8 +1,9 @@
 # Djanki TODO
 
-Status as of 2026-11-30 (updated after title and operations follow-ups). The original
-P0/P1 defect list has been resolved or superseded by the core refactor; this document
-tracks the remaining work. Development guides are in [development](development/index.md).
+Status as of 2026-12-05 (audited against the code and tests). The original P0/P1
+defect list has been resolved or superseded by the core refactor; this document
+tracks the remaining work. Development guides are in
+[development](development/index.md).
 
 ## Completed
 
@@ -79,32 +80,43 @@ tracks the remaining work. Development guides are in [development](development/i
   `docs/development/migrations.md`.
 - Production `DJANGO_SECRET_KEY` storage and coordinated rotation guidance.
 - Scope docs for the `webui`, `parser`, `search`, `special` and `extension` apps.
+- Parser contract v1 (`docs/contracts/parse-v1.md`): engine-neutral JSON fixture
+  (`apps/parser/contracts/parse-v1.json`), `apps.parser.conformance` adapter and
+  tests proving a stub implementation passes while broken ones fail.
 
 ## Remaining backlog
+
+The previous P2 table duplicated everything already listed under Completed
+(namespace registry, action API adapter, revision diff, content models/slots,
+category rename, cascading protection, operation log, i18n, title limits); it was
+removed. The items below are the gaps verified against the code on 2026-12-05.
 
 ### P1 — correctness and architecture
 
 | Item | Location | Acceptance |
 | --- | --- | --- |
+| Search contract and conformance suite | `apps/search`, `docs/contracts/` | A versioned index/query contract plus conformance cases that a stub indexer can pass (ADR 0014 phase 0). |
+| Internal synchronous endpoints | `config/urls.py`, `apps/api` | `POST /internal/v1/parse` and `GET /internal/v1/search` expose the checked-in contracts without public ingress. |
+| Transactional outbox and event envelope | `apps/core/services/` | `revision.created` / `revision.deleted` written in the same transaction as the revision and replayable by a relay (ADR 0014 phase 2). |
+| Component catalog conformance in CI | `.github/workflows/ci.yml` | The replaceability checklist is exercised by tests, not only documented. |
 
 ### P2 — MediaWiki compatibility and domain modelling
 
 | Item | Location | Acceptance |
 | --- | --- | --- |
-| Namespace registry as data | `apps/core/namespaces.py` | Namespaces can be added without a code change; UI/API expose names and case rules. |
-| MediaWiki action API adapter | `apps/api/mediawiki/` | `action=query/edit/move` translates to core services; no domain logic in the adapter. |
-| Revision metadata/diff | `apps/core/models/revision.py`, API | Parent/size/sha1/minor/bot plus slot-level diff and revision comparison endpoints. |
-| Content models/slots | `apps/core/constants.py`, services | Additional slot roles and content models can be created without changing `Revision`. |
-| Category rename/move handling | `apps/property` | Renaming a category title re-points active bindings (members listing exists; rename handling does not). |
-| Cascading protection | `apps/core/protection.py` | Protect pages transcluded into a protected page; add tests for the cascade. |
-| Unified operation log/special page | `apps/special`, core/user/property | Move/delete/protect/block/upload events queryable by target and time. |
-| i18n | models/API/docs | `gettext_lazy`, message files and a documented language policy. |
-| Title collation/limits | `apps/core/titles.py` | Documented and tested character/byte limits and namespace case rules. |
+| Full wikitext rendering | `apps/webui`, `apps/parser` | Browser pages render headings, links, lists and emphasis instead of escaped plain text; parser contract gains an additive HTML field. |
+| Parser section/category structure | `apps/parser` | Section boundaries and `[[Category:...]]` links are returned as additive contract fields with conformance cases. |
+| Search relevance | `apps/search` | Ranking by relevance rather than page update time, with snippet quality tests; keeps the query contract stable. |
+| Broader MediaWiki action coverage | `apps/api/mediawiki/` | `action=query` supports more than the current thin translations, still with no domain logic in the adapter. |
+| Web UI navigation | `apps/webui` | Recent changes, search and revision history are reachable from rendered pages. |
 
 ### P3 — engineering and operations
 
 | Item | Location | Acceptance |
 | --- | --- | --- |
+| Go read/gateway tier | `infrastructure/` | Extracted only after profiling shows origin read QPS or framework CPU justifies it (ADR 0014 phase 4). |
+| Rust parser service | `apps/parser` boundary | The service passes `docs/contracts/parse-v1.md` unchanged and Django calls it over `/internal/v1/parse` (phase 1). |
+| Root placeholder cleanup | `infrastructure/` | Every remaining placeholder directory either contains real code or is removed and documented. |
 
 ## Historical note
 

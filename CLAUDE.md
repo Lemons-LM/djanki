@@ -11,7 +11,7 @@ Djanki is a MediaWiki rewrite in Django (Python >=3.12, Django >=6.0.3, GPL-3.0)
 3. MediaWiki tools/functions should remain usable on Djanki.
 4. RESTful API instead of `api.php?action=...`.
 
-`core`, `user` and the API are implemented. `webui`, `parser`, `search`, file upload/storage and the MediaWiki action API adapter are still placeholders or partial.
+The core write path, `user`, the REST API, the MediaWiki `query/edit/move` adapter, server-rendered web UI, revision-synchronized search, file upload/download, operation log, extension hooks, template transclusion and paragraph locks/merge proposals are implemented. Remaining gaps are tracked in `docs/todo.md` (full wikitext rendering, internal component contracts, outbox events, search relevance).
 
 ## Commands
 
@@ -77,15 +77,15 @@ Domain responsibilities (from `docs/arch/apps.md`):
 | --- | --- |
 | `core` | Pages, revisions, slots, titles, redirects, protection, permissions, services |
 | `user` | Users, groups, permissions, block history, login/logout |
-| `api` | DRF REST API and future MediaWiki compatibility adapter |
-| `webui` | Browser-facing presentation (not implemented) |
-| `parser` | Wikitext parser; first in-process engine, target Rust service |
-| `search` | Search; first in-process index, target Rust indexer/query service |
-| `special` | Special pages / wiki management (not implemented) |
-| `file` | File metadata + permissions; upload/storage not implemented |
+| `api` | DRF REST API and the MediaWiki `query/edit/move` compatibility adapter |
+| `webui` | Server-rendered read/edit routes, alias/redirect canonicalization, template transclusion |
+| `parser` | Wikitext facts parser behind the v1 contract; target Rust service |
+| `search` | Revision-synchronized search index and query endpoint; target Rust indexer/query service |
+| `special` | Operation log storage and query |
+| `file` | File metadata, uploads/downloads, permissions and move events |
 | `property` | `CategoryBinding` projection and rebuild services |
-| `extension` | Extension/hook system (not implemented) |
-| `template` | Template-related functions (not implemented) |
+| `extension` | Synchronous named extension hooks |
+| `template` | Bounded template transclusion and template bindings |
 
 `common/` holds cross-package helpers with no `apps.*` imports (`utils.actor_name`,
 read-only `admin` base classes); `infrastructure/` is still an empty placeholder.
@@ -198,5 +198,5 @@ The old `Category`/`CategoryLog` raw-ID tables were removed.
 - Content is stored as canonical text, not `JSONField`. Do not rely on ORM JSON key lookups; use projections (`TitleBinding`, `CategoryBinding`).
 - Autoblock triggers (deriving IP blocks from user blocks) and soft edit-only IP blocks are follow-ups (ADR 0012).
 - Protection has no cascading-transclusion or dedicated log-search UI yet.
-- The MediaWiki `action=query/edit/move` adapter, web UI, search, file upload/storage and category rename handling are not implemented. The parser is minimal (redirect/link extraction only).
+- The web UI renders escaped plain text and applies template transclusion; full wikitext rendering (headings, links, emphasis) is not implemented. The parser is deliberately minimal (redirect/link/template extraction) and is pinned by the engine-neutral v1 contract in `docs/contracts/parse-v1.md`; its production target is a Rust service on `POST /internal/v1/parse`. Internal endpoints, the transactional outbox and search relevance ranking are also outstanding (`docs/todo.md`).
 - A prioritized historical defect list and status update lives in `docs/todo.md`; development guides live in `docs/development/`.
