@@ -1047,3 +1047,29 @@ def test_mediawiki_watch_action_and_watchlist(api_client):
     assert watched.data["watch"]["watched"] is True
     assert listing.data["query"]["watchlist"][0]["pageid"] == created.data["id"]
     assert unwatched.data["watch"]["watched"] is False
+
+
+def test_mediawiki_meta_siteinfo_and_userinfo(api_client):
+    """Meta queries expose site data without requiring a title."""
+    response = api_client.get(
+        "/api.php", {"action": "query", "meta": "siteinfo|userinfo"}
+    )
+    anonymous = APIClient().get(
+        "/api.php", {"action": "query", "meta": "userinfo"}
+    )
+
+    assert response.status_code == 200
+    query = response.data["query"]
+    assert query["general"]["sitename"]
+    assert query["namespaces"]["14"]["*"] == "Category"
+    assert query["statistics"]["pages"] >= 0
+    assert query["userinfo"]["name"] == "alice"
+    assert "anon" in anonymous.data["query"]["userinfo"]
+
+
+def test_mediawiki_meta_rejects_unknown_modules(api_client):
+    """Unknown meta modules are explicit validation errors."""
+    response = api_client.get("/api.php", {"action": "query", "meta": "nonsense"})
+
+    assert response.status_code == 400
+    assert "meta" in response.data["error"]["details"]

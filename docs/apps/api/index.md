@@ -228,6 +228,10 @@ key back (including `continue`) to fetch the next page. `allpages`/`prefixsearch
 tokens are title keys, while `search`/`recentchanges`/`logevents` tokens are offsets.
 An exhausted module omits `continue`.
 
+`action=query` supports `meta=siteinfo|userinfo` without a title: `siteinfo` returns
+the site name, namespace registry and page/file counts; `userinfo` returns the
+caller's id/name/groups or the anonymous marker. Unknown metas are a `400`.
+
 `action=query` supports `prop=info|revisions|categories|links|images|imageinfo|fileusage`.
 `inprop=url|protection` adds `fullurl`/`editurl` and active protection rows to
 `prop=info`; unknown inprops are a `400`. `categories` reads

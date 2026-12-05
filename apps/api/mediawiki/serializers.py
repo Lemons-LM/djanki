@@ -49,6 +49,7 @@ class MediaWikiActionSerializer(serializers.Serializer):
         default="ids|timestamp|user|comment|size|flags",
     )
     inprop = serializers.CharField(required=False, allow_blank=True, default="")
+    meta = serializers.CharField(required=False, allow_blank=True, default="")
     list = serializers.CharField(required=False, default="")
     aplimit = serializers.IntegerField(required=False, default=10, min_value=1, max_value=500)
     srlimit = serializers.IntegerField(required=False, default=10, min_value=1, max_value=500)
@@ -101,6 +102,7 @@ class MediaWikiActionSerializer(serializers.Serializer):
         {"ids", "timestamp", "user", "comment", "size", "flags", "content"}
     )
     SUPPORTED_INPROPS = frozenset({"url", "protection"})
+    SUPPORTED_METAS = frozenset({"siteinfo", "userinfo"})
     SUPPORTED_LISTS = frozenset(
         {
             "allpages",
@@ -185,9 +187,14 @@ class MediaWikiActionSerializer(serializers.Serializer):
             unknown_inprops = inprops - self.SUPPORTED_INPROPS
             if unknown_inprops:
                 raise serializers.ValidationError({"inprop": sorted(unknown_inprops)})
+            metas = self._csv_set(attrs["meta"])
+            unknown_metas = metas - self.SUPPORTED_METAS
+            if unknown_metas:
+                raise serializers.ValidationError({"meta": sorted(unknown_metas)})
             attrs["prop_set"] = props
             attrs["rvprop_set"] = rvprops
             attrs["inprop_set"] = inprops
+            attrs["meta_set"] = metas
             attrs["list_set"] = list_modules
         elif attrs["list"]:
             raise serializers.ValidationError({"list": "List modules are query-only."})
@@ -199,7 +206,7 @@ class MediaWikiActionSerializer(serializers.Serializer):
             attrs["protection_set"] = self._parse_protections(attrs["protections"])
             attrs["expiry_at"] = self._parse_expiry(attrs["expiry"])
         required_fields = {
-            "query": () if list_modules else ("title",),
+            "query": () if list_modules or attrs.get("meta_set") else ("title",),
             "parse": (),
             "edit": ("title", "text", "baserevid"),
             "move": ("from_title", "to_title", "baserevid"),

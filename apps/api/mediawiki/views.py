@@ -95,6 +95,8 @@ class MediaWikiActionView(APIView):
         if action == "query":
             if values.get("list_set"):
                 return self._list_query(request, values)
+            if values.get("meta_set"):
+                return self._meta_query(request, values)
             return self._query(request, values)
         if action == "parse":
             return self._parse(request, values)
@@ -349,6 +351,53 @@ class MediaWikiActionView(APIView):
                 }
             }
         )
+
+    def _meta_query(self, request, values: dict) -> Response:
+        """Return siteinfo and/or userinfo metadata."""
+        metas = values["meta_set"]
+        payload: dict = {}
+        if "siteinfo" in metas:
+            from django.conf import settings as django_settings
+
+            from apps.core.models.page import Page
+            from apps.core.models.site import SiteConfig
+            from apps.core.namespaces import FIRST_LETTER_CASE_NAMESPACES
+            from apps.file.models import File
+
+            config = SiteConfig.get_solo()
+            payload["general"] = {
+                "sitename": config.site_name,
+                "generator": "Djanki",
+                "lang": django_settings.LANGUAGE_CODE,
+                "case": "first-letter",
+            }
+            payload["namespaces"] = {
+                str(namespace_id): {
+                    "id": namespace_id,
+                    "case": (
+                        "first-letter"
+                        if namespace_id in FIRST_LETTER_CASE_NAMESPACES
+                        else "case-sensitive"
+                    ),
+                    "*": name,
+                }
+                for namespace_id, name in NAMESPACE_NAMES.items()
+            }
+            payload["statistics"] = {
+                "pages": Page.objects.filter(is_deleted=False).count(),
+                "files": File.objects.filter(is_deleted=False).count(),
+            }
+        if "userinfo" in metas:
+            user = request.user
+            if user.is_authenticated:
+                payload["userinfo"] = {
+                    "id": user.pk,
+                    "name": user.username,
+                    "groups": list(user.groups.values_list("name", flat=True)),
+                }
+            else:
+                payload["userinfo"] = {"id": 0, "name": "", "anon": ""}
+        return Response({"query": payload})
 
     def _list_query(self, request, values: dict) -> Response:
         """Return the requested ``list`` modules and continuation tokens."""
