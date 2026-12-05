@@ -28,6 +28,7 @@ from apps.core.selectors import page_history, visible_pages
 from apps.core.services.parser import render_wikitext
 from apps.core.services.revisions import get_revision_state, resolve_revision
 from apps.core.services.titles import resolve_title
+from apps.file.services.files import image_url_map
 from apps.search.services.index import search_documents, search_snippet
 from apps.template.services.transclusion import expand_templates
 
@@ -115,7 +116,7 @@ def revision_view(request, lookup: str) -> HttpResponse:
         {
             "title": page_title,
             "revision": revision,
-            "content": render_wikitext(main_text),
+            "content": render_wikitext(main_text, image_map=image_url_map(main_text)),
             "page_url": _page_url(page),
             "history_url": reverse(
                 "wiki-history",

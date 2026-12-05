@@ -9,6 +9,7 @@ and lets core work in contexts where no parser is installed.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Protocol, runtime_checkable
 
@@ -58,7 +59,13 @@ class WikitextParser(Protocol):
         """Parse one wikitext document into structured facts."""
         ...
 
-    def render_html(self, wikitext: str, *, link_prefix: str = "/wiki/") -> str:
+    def render_html(
+        self,
+        wikitext: str,
+        *,
+        link_prefix: str = "/wiki/",
+        image_map: Mapping[str, str] | None = None,
+    ) -> str:
         """Render one wikitext document to escaped HTML."""
         ...
 
@@ -88,7 +95,12 @@ def parse_wikitext(wikitext: str) -> ParsedWikitext:
     return _IMPLEMENTATION.parse(wikitext)
 
 
-def render_wikitext(wikitext: str, *, link_prefix: str = "/wiki/") -> str:
+def render_wikitext(
+    wikitext: str,
+    *,
+    link_prefix: str = "/wiki/",
+    image_map: Mapping[str, str] | None = None,
+) -> str:
     """Render wikitext to escaped HTML through the registered implementation.
 
     Raises:
@@ -96,4 +108,4 @@ def render_wikitext(wikitext: str, *, link_prefix: str = "/wiki/") -> str:
     """
     if _IMPLEMENTATION is None:
         raise ParserNotConfigured()
-    return _IMPLEMENTATION.render_html(wikitext, link_prefix=link_prefix)
+    return _IMPLEMENTATION.render_html(wikitext, link_prefix=link_prefix, image_map=image_map)

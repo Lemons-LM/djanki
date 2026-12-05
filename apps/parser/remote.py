@@ -9,6 +9,7 @@ implementation until the Rust renderer lands.
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from urllib import error, request
 
 from apps.core.exceptions import ParserServiceError
@@ -50,16 +51,28 @@ class RemoteWikitextParser:
             images=_string_list(data.get("images")),
         )
 
-    def render_html(self, wikitext: str, *, link_prefix: str = "/wiki/") -> str:
+    def render_html(
+        self,
+        wikitext: str,
+        *,
+        link_prefix: str = "/wiki/",
+        image_map: Mapping[str, str] | None = None,
+    ) -> str:
         """Render through the service's render-v1 endpoint.
 
         Raises:
             ParserServiceError: If the service is unreachable or drifts from the
                 render-v1 contract.
         """
+        payload: dict[str, object] = {
+            "wikitext": wikitext,
+            "link_prefix": link_prefix,
+        }
+        if image_map:
+            payload["images"] = dict(image_map)
         data = self._post(
             "/internal/v1/render",
-            {"wikitext": wikitext, "link_prefix": link_prefix},
+            payload,
             f"{RENDER_CONTRACT_NAME}/{RENDER_CONTRACT_VERSION}",
         )
         html = data.get("html")

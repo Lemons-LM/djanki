@@ -64,9 +64,10 @@ of trusting it. Service failures surface as the `parser_service_error` domain er
 escaped, including in link captions. Templates are expanded by `apps.template`
 before rendering. The browser UI consumes this output. The contract is
 [render-v1](../../contracts/render-v1.md), with canonical cases in
-`apps/parser/contracts/render-v1.json`. Category links are hidden, file links point at their File page, and empty
-category-only paragraphs are omitted. Table attributes, embedded images and full
-template grammar are not rendered yet.
+`apps/parser/contracts/render-v1.json`. Category links are hidden, file links point at their File page unless the caller
+passes an `image_map` of file names to download URLs (the web UI does), and empty
+category-only paragraphs are omitted. Table attributes, image sizing and full template
+grammar are not rendered yet.
 
 ## Contract and conformance
 

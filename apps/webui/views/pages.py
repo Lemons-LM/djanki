@@ -30,6 +30,7 @@ from apps.core.services.parser import render_wikitext
 from apps.core.services.revisions import get_revision_state, resolve_revision
 from apps.core.services.titles import resolve_title
 from apps.core.titles import normalize_title
+from apps.file.services.files import image_url_map
 from apps.template.services.transclusion import expand_templates
 
 from apps.webui.forms import EditPageForm
@@ -83,7 +84,8 @@ def page_view(request, title: str) -> HttpResponse:
     if revision is None:
         raise Http404
     state = get_revision_state(revision)
-    content = render_wikitext(expand_templates(state[SlotRole.MAIN].text, user=request.user))
+    main_text = expand_templates(state[SlotRole.MAIN].text, user=request.user)
+    content = render_wikitext(main_text, image_map=image_url_map(main_text))
     return render(
         request,
         "webui/page.html",

@@ -114,7 +114,13 @@ class ContractFixtureParser:
         """Return the fixture response, or an empty result for unknown input."""
         return self._responses.get(wikitext, ParsedWikitext())
 
-    def render_html(self, wikitext: str, *, link_prefix: str = "/wiki/") -> str:
+    def render_html(
+        self,
+        wikitext: str,
+        *,
+        link_prefix: str = "/wiki/",
+        image_map=None,
+    ) -> str:
         """Return no HTML; this stub only proves the parse contract."""
         return ""
 
@@ -234,6 +240,10 @@ def test_boundary_renders_through_registered_parser():
     """core's render_wikitext dispatches to the parser app implementation."""
     assert render_wikitext("== Heading ==") == "<h2>Heading</h2>"
     assert render_wikitext("[[Foo]]", link_prefix="/p/") == '<p><a href="/p/Foo">Foo</a></p>'
+    assert (
+        render_wikitext("[[File:Photo.jpg]]", image_map={"Photo.jpg": "/api/v1/files/1/"})
+        == '<p><img src="/api/v1/files/1/" alt="Photo.jpg"></p>'
+    )
 
 
 @pytest.fixture
@@ -248,6 +258,7 @@ def parser_service():
             state["token"] = self.headers.get("X-Djanki-Internal-Token")
             state["path"] = self.path
             state["wikitext"] = body.get("wikitext")
+            state["body"] = body
             if state.get("fail"):
                 self.send_response(500)
                 self.send_header("Content-Length", "0")
@@ -301,8 +312,12 @@ def test_remote_parser_uses_the_service_and_token(parser_service):
     assert state["token"] == "secret"
     assert state["wikitext"] == "See [[Foo]]"
     assert state["path"] == "/internal/v1/parse"
-    assert parser.render_html("== Heading ==") == "<h2>Heading</h2>"
+    assert (
+        parser.render_html("== Heading ==", image_map={"Photo.jpg": "/api/v1/files/1/"})
+        == "<h2>Heading</h2>"
+    )
     assert state["path"] == "/internal/v1/render"
+    assert state["body"]["images"] == {"Photo.jpg": "/api/v1/files/1/"}
 
 
 def test_remote_parser_reports_http_failures(parser_service):

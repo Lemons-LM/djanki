@@ -1,5 +1,7 @@
 //! Runs the checked-in render-v1 conformance cases against the Rust renderer.
 
+use std::collections::BTreeMap;
+
 use djanki_parser::json::{self, Json};
 use djanki_parser::render::render_html;
 
@@ -26,14 +28,18 @@ fn rust_renderer_satisfies_render_v1() {
         let name = case.get("name").and_then(Json::as_str).unwrap();
         let wikitext = case.get("wikitext").and_then(Json::as_str).unwrap();
         let expected = case.get("html").and_then(Json::as_str).unwrap();
-        assert_eq!(render_html(wikitext, "/wiki/"), expected, "{name}");
+        assert_eq!(
+            render_html(wikitext, "/wiki/", &BTreeMap::new()),
+            expected,
+            "{name}"
+        );
     }
 }
 
 #[test]
 fn custom_link_prefix_is_honoured() {
     assert_eq!(
-        render_html("[[Foo]]", "/p/"),
+        render_html("[[Foo]]", "/p/", &BTreeMap::new()),
         "<p><a href=\"/p/Foo\">Foo</a></p>"
     );
 }

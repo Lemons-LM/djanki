@@ -244,7 +244,8 @@ def test_file_description_page_and_rendered_file_link(user, settings, tmp_path):
     page_response = client.get("/wiki/File_Host")
     file_response = client.get("/wiki/File:Info.txt")
 
-    assert b"/wiki/File%3AInfo.txt" in page_response.content
+    assert b'<img src="/api/v1/files/' in page_response.content
+    assert b'alt="Info.txt"' in page_response.content
     assert file_response.status_code == 200
     assert b"File:Info.txt" in file_response.content
     assert b"/api/v1/files/" in file_response.content

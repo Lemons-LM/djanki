@@ -8,6 +8,7 @@ import uuid
 
 from django.conf import settings
 from django.core.files.storage import default_storage
+from django.urls import reverse
 from django.core.files.uploadedfile import UploadedFile
 from django.db import IntegrityError, transaction
 from django.db.models import QuerySet
@@ -205,3 +206,32 @@ def file_for_read(*, file_id: int, user: object) -> File:
 def file_revision_history(file_record: File) -> QuerySet[FileRevision]:
     """Return a file's immutable metadata revisions, newest first."""
     return file_record.revisions.select_related("uploaded_by").order_by("-revision_number")
+
+
+def image_url_map(text: str) -> dict[str, str]:
+    """Return file-name to download-URL mappings for the files linked in ``text``."""
+    from apps.core.exceptions import InvalidTitle
+    from apps.core.namespaces import FILE
+    from apps.core.services.parser import parse_wikitext
+    from apps.core.titles import normalize_title
+    from apps.file.models import File
+
+    names: set[str] = set()
+    for raw in parse_wikitext(text).images:
+        try:
+            normalized = normalize_title(raw, FILE)
+        except InvalidTitle:
+            continue
+        if normalized.namespace == FILE:
+            names.add(normalized.display)
+    if not names:
+        return {}
+    records = File.objects.filter(
+        namespace=FILE,
+        title__in=list(names),
+        is_deleted=False,
+    )
+    return {
+        record.title: reverse("api-file-download", kwargs={"file_id": record.pk})
+        for record in records
+    }

@@ -161,7 +161,10 @@ tracks the remaining work. Development guides are in
 - Rust render-v1: the service serves `/internal/v1/render` and passes the checked-in
   render-v1 fixture; the Django remote adapter renders through it.
 - Rust search-v1: `services/search` passes the checked-in fixture, serves the internal
-  query/index routes, is fed by the outbox sink and supports `push_search_index`.
+  query/index routes, is fed by the outbox sink, persists through an append-only log
+  and supports `push_search_index`.
+- Renderer image maps: linked uploaded files render as `<img>` in the web UI through
+  a caller-supplied filename-to-URL map, in both Python and Rust renderers.
 - Contract conformance is an explicit CI step (`parser`, `search`, `outbox` suites),
   and `docs/common/index.md` now documents the real `common/` helpers and the
   intentional `infrastructure/` placeholder.
@@ -182,7 +185,7 @@ removed. The items below are the gaps verified against the code on 2026-12-05.
 
 | Item | Location | Acceptance |
 | --- | --- | --- |
-| Remaining renderer features | `apps/parser` | Table attributes/nesting, embedded images and full template grammar render without violating render-v1 escaping; each addition extends the checked-in cases. |
+| Remaining renderer features | `apps/parser` | Table attributes/nesting, image sizing/thumbnails and full template grammar render without violating render-v1 escaping; each addition extends the checked-in cases. |
 | Broader MediaWiki action coverage | `apps/api/mediawiki/` | Watchlist-style actions and remaining metadata modules translate to core services with no domain logic in the adapter. |
 
 ### P3 — engineering and operations

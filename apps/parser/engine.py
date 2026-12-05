@@ -51,9 +51,15 @@ class RegexWikitextParser:
             images=_image_targets(wikitext or ""),
         )
 
-    def render_html(self, wikitext: str, *, link_prefix: str = "/wiki/") -> str:
+    def render_html(
+        self,
+        wikitext: str,
+        *,
+        link_prefix: str = "/wiki/",
+        image_map=None,
+    ) -> str:
         """Render ``wikitext`` to escaped HTML through the v1 renderer."""
-        return render_wikitext_html(wikitext, link_prefix=link_prefix)
+        return render_wikitext_html(wikitext, link_prefix=link_prefix, image_map=image_map)
 
 
 def _section_headings(wikitext: str) -> list[str]:

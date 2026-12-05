@@ -43,9 +43,11 @@ Escaped HTML as a string:
   a `#fragment` is dropped from the href and, without a caption, from the label.
 - `[[Category:...]]` links are hidden from the rendered body; a paragraph that
   contains only categories is omitted.
-- `[[File:...]]` and `[[Image:...]]` become `<a class="file" href="...">` links to
-  the File-namespace title, labelled with the file name; parameters such as
-  `thumb` and captions are ignored in v1. Embedded images are not rendered.
+- `[[File:...]]` and `[[Image:...]]` normally become `<a class="file" href="...">`
+  links to the File-namespace title, labelled with the file name; parameters such
+  as `thumb` and captions are ignored in v1. When the caller supplies an image map
+  (`{"Photo.jpg": "/api/v1/files/1/"}`), a mapped file renders as
+  `<img src="{url}" alt="{filename}">` instead.
 - `[https://url label]` becomes `<a href="url" rel="nofollow">label</a>`; without a
   label the URL is the label. Only `http` and `https` URLs are linked; any other
   bracketed text stays escaped plain text.
@@ -60,8 +62,8 @@ Escaped HTML as a string:
 
 ### Not fixed by v1
 
-Table attributes and nested tables, embedded image rendering, section
-transclusion and full template grammar are not rendered. Each is additive work under
+Table attributes and nested tables, image sizing/thumbnails, section transclusion
+and full template grammar are not rendered. Each is additive work under
 the same tag/escaping rules and requires new conformance cases or a new version.
 
 ## Service endpoint
@@ -77,7 +79,8 @@ curl -X POST http://127.0.0.1:8787/internal/v1/render \
 ```
 
 It returns `{"html": "..."}` with `X-Djanki-Contract: wikitext-renderer/1` and the
-same token/body-size rules as the parse endpoint. Set `DJANKI_PARSER_SERVICE_URL`
+same token/body-size rules as the parse endpoint. An optional `images` object maps
+file names to download URLs for `<img>` rendering. Set `DJANKI_PARSER_SERVICE_URL`
 and Django's `RemoteWikitextParser.render_html` calls it; a different contract
 version or a transport failure raises `parser_service_error` (HTTP 502).
 

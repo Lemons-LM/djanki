@@ -13,6 +13,7 @@ definitions, image/file links) is future work.
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from urllib.parse import quote
 
@@ -71,12 +72,18 @@ def parse_heading(line: str) -> tuple[int, str] | None:
     return level, text
 
 
-def render_wikitext_html(wikitext: str, *, link_prefix: str = "/wiki/") -> str:
+def render_wikitext_html(
+    wikitext: str,
+    *,
+    link_prefix: str = "/wiki/",
+    image_map: Mapping[str, str] | None = None,
+) -> str:
     """Render one wikitext document to escaped HTML.
 
     ``link_prefix`` is prepended to internal-link targets; the default matches the
     browser route. Every source character outside generated tags is escaped.
     """
+    image_map = image_map or {}
     text = (wikitext or "").replace("\r\n", "\n").replace("\r", "\n")
     blocks: list[str] = []
     paragraph: list[str] = []
@@ -85,19 +92,21 @@ def render_wikitext_html(wikitext: str, *, link_prefix: str = "/wiki/") -> str:
 
     def flush_paragraph() -> None:
         if paragraph:
-            body = "\n".join(_render_inline(line, link_prefix) for line in paragraph).strip()
+            body = "\n".join(
+                _render_inline(line, link_prefix, image_map) for line in paragraph
+            ).strip()
             if body:
                 blocks.append(f"<p>{body}</p>")
             paragraph.clear()
 
     def flush_list() -> None:
         if list_lines:
-            blocks.append(_render_list(list_lines, link_prefix))
+            blocks.append(_render_list(list_lines, link_prefix, image_map))
             list_lines.clear()
 
     def flush_definitions() -> None:
         if definition_lines:
-            blocks.append(_render_definitions(definition_lines, link_prefix))
+            blocks.append(_render_definitions(definition_lines, link_prefix, image_map))
             definition_lines.clear()
 
     lines = text.split("\n")
@@ -122,7 +131,7 @@ def render_wikitext_html(wikitext: str, *, link_prefix: str = "/wiki/") -> str:
                     index += 1
                     break
                 index += 1
-            blocks.append(_render_table(table_lines, link_prefix))
+            blocks.append(_render_table(table_lines, link_prefix, image_map))
             continue
 
         heading = parse_heading(line)
@@ -131,7 +140,7 @@ def render_wikitext_html(wikitext: str, *, link_prefix: str = "/wiki/") -> str:
             flush_list()
             flush_definitions()
             level, heading_text = heading
-            body = _render_inline(heading_text, link_prefix)
+            body = _render_inline(heading_text, link_prefix, image_map)
             blocks.append(f"<h{level}>{body}</h{level}>")
             continue
 
@@ -161,7 +170,7 @@ def render_wikitext_html(wikitext: str, *, link_prefix: str = "/wiki/") -> str:
     return "\n".join(blocks)
 
 
-def _render_table(lines: list[str], link_prefix: str) -> str:
+def _render_table(lines: list[str], link_prefix: str, image_map: Mapping[str, str]) -> str:
     """Render a minimal ``{| ... |}`` table.
 
     Supports ``|-`` rows, ``!`` header and ``|`` data cells split by ``!!``/``||``,
@@ -199,33 +208,41 @@ def _render_table(lines: list[str], link_prefix: str) -> str:
 
     parts = ["<table>"]
     if caption:
-        parts.append(f"<caption>{_render_inline(caption, link_prefix)}</caption>")
+        parts.append(f"<caption>{_render_inline(caption, link_prefix, image_map)}</caption>")
     for row in rows:
         if not row:
             continue
         parts.append("<tr>")
-        parts.extend(f"<{kind}>{_render_inline(text, link_prefix)}</{kind}>" for kind, text in row)
+        parts.extend(
+            f"<{kind}>{_render_inline(text, link_prefix, image_map)}</{kind}>" for kind, text in row
+        )
         parts.append("</tr>")
     parts.append("</table>")
     return "".join(parts)
 
 
-def _render_definitions(lines: list[tuple[str, str]], link_prefix: str) -> str:
+def _render_definitions(
+    lines: list[tuple[str, str]], link_prefix: str, image_map: Mapping[str, str]
+) -> str:
     """Render consecutive ``;``/``:`` lines as a definition list."""
     parts = ["<dl>"]
     for mark, text in lines:
         if mark == ";":
             term, separator, definition = text.partition(":")
-            parts.append(f"<dt>{_render_inline(term.strip(), link_prefix)}</dt>")
+            parts.append(f"<dt>{_render_inline(term.strip(), link_prefix, image_map)}</dt>")
             if separator:
-                parts.append(f"<dd>{_render_inline(definition.strip(), link_prefix)}</dd>")
+                parts.append(
+                    f"<dd>{_render_inline(definition.strip(), link_prefix, image_map)}</dd>"
+                )
         else:
-            parts.append(f"<dd>{_render_inline(text.strip(), link_prefix)}</dd>")
+            parts.append(f"<dd>{_render_inline(text.strip(), link_prefix, image_map)}</dd>")
     parts.append("</dl>")
     return "".join(parts)
 
 
-def _render_list(lines: list[tuple[str, str]], link_prefix: str) -> str:
+def _render_list(
+    lines: list[tuple[str, str]], link_prefix: str, image_map: Mapping[str, str]
+) -> str:
     """Render consecutive list lines into nested ``ul``/``ol`` blocks."""
     roots: list[_ListBlock] = []
     stack: list[tuple[int, _ListBlock]] = []
@@ -243,7 +260,7 @@ def _render_list(lines: list[tuple[str, str]], link_prefix: str) -> str:
             block = _attach_list(roots, stack, kind)
         stack.append((depth, block))
         block.items.append(_ListItem(text))
-    return "".join(_render_list_block(block, link_prefix) for block in roots)
+    return "".join(_render_list_block(block, link_prefix, image_map) for block in roots)
 
 
 def _attach_list(
@@ -258,17 +275,17 @@ def _attach_list(
     return block
 
 
-def _render_list_block(block: _ListBlock, link_prefix: str) -> str:
+def _render_list_block(block: _ListBlock, link_prefix: str, image_map: Mapping[str, str]) -> str:
     """Render one list block and its nested children."""
     items = "".join(
-        f"<li>{_render_inline(item.text, link_prefix)}"
-        f"{_render_list_block(item.children, link_prefix) if item.children else ''}</li>"
+        f"<li>{_render_inline(item.text, link_prefix, image_map)}"
+        f"{_render_list_block(item.children, link_prefix, image_map) if item.children else ''}</li>"
         for item in block.items
     )
     return f"<{block.kind}>{items}</{block.kind}>"
 
 
-def _render_inline(text: str, link_prefix: str) -> str:
+def _render_inline(text: str, link_prefix: str, image_map: Mapping[str, str]) -> str:
     """Render inline internal/external links and emphasis, escaping other text."""
     parts: list[str] = []
     cursor = 0
@@ -277,13 +294,13 @@ def _render_inline(text: str, link_prefix: str) -> str:
         if match.group("url") is not None:
             parts.append(_render_external_link(match))
         else:
-            parts.append(_render_link(match, link_prefix))
+            parts.append(_render_link(match, link_prefix, image_map))
         cursor = match.end()
     parts.append(_render_emphasis(text[cursor:]))
     return "".join(parts)
 
 
-def _render_link(match: re.Match[str], link_prefix: str) -> str:
+def _render_link(match: re.Match[str], link_prefix: str, image_map: Mapping[str, str]) -> str:
     """Render one internal link, applying category and file semantics."""
     raw_target = match.group("target").strip()
     caption = match.group("label")
@@ -300,6 +317,9 @@ def _render_link(match: re.Match[str], link_prefix: str) -> str:
         }
         if prefix_key in file_names:
             filename = remainder.strip() or target
+            image_url = image_map.get(filename)
+            if image_url is not None:
+                return f'<img src="{escape(image_url)}" alt="{escape(filename)}">'
             href = f"{link_prefix}{quote(target.replace(' ', '_'), safe='')}"
             return f'<a class="file" href="{escape(href)}">{_render_emphasis(filename)}</a>'
     label = (caption if caption is not None else target).strip() or target or raw_target
