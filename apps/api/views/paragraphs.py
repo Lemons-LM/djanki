@@ -19,6 +19,7 @@ from apps.api.serializers import (
 from apps.api.serializers.revisions import RevisionSerializer
 from apps.core.constants import MergeProposalStatus
 from apps.core.exceptions import RevisionNotFound, RevisionStateError
+from apps.core.permissions import can_review_suppressed
 from apps.core.selectors import get_page_for_read
 from apps.core.services.locks import (
     active_paragraph_locks,
@@ -62,6 +63,8 @@ class PageParagraphsView(APIView):
         if revid_param is not None:
             revision = resolve_revision(revid_param)
             if revision.page_id != page.pk:
+                raise RevisionNotFound(details={"revid": revid_param, "page_id": page.pk})
+            if revision.suppressed and not can_review_suppressed(request.user):
                 raise RevisionNotFound(details={"revid": revid_param, "page_id": page.pk})
             is_current = revision.pk == page.current_revision_id
         else:

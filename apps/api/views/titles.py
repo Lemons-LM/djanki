@@ -51,6 +51,7 @@ class TitleBindingsView(APIView):
 
     def get(self, request):
         """Return all binding intervals for a title."""
+        require(request.user, "read")
         title = request.query_params.get("title")
         if not title:
             raise serializers.ValidationError({"title": "This query parameter is required"})
@@ -65,16 +66,10 @@ class TitleBindingsView(APIView):
             namespace=normalized.namespace,
             hide_suppressed_revisions=not can_review_suppressed(request.user),
         )
-        privileged = (
-            getattr(request.user, "is_superuser", False)
-            or request.user.has_perm("core.delete_page")
-            or request.user.has_perm("core.suppress_page")
-        )
-        if not privileged:
-            queryset = queryset.filter(
-                page__is_deleted=False,
-                page__is_suppressed=False,
-            )
+        if not can_review_suppressed(request.user):
+            queryset = queryset.filter(page__is_suppressed=False)
+        if not (can_review_suppressed(request.user) or request.user.has_perm("core.delete_page")):
+            queryset = queryset.filter(page__is_deleted=False)
         paginator = PageNumberPagination()
         bindings: list[TitleBinding] = (
             paginator.paginate_queryset(queryset, request, view=self) or []

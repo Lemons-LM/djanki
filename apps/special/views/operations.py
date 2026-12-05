@@ -76,6 +76,8 @@ class OperationHistoryView(APIView):
             since=data.get("since"),
             until=data.get("until"),
         )
+        if not can(request.user, "block"):
+            queryset = queryset.exclude(target_type__in=("ip", "ip_range"))
         if data.get("target_title"):
             queryset = queryset.filter(target_title=data["target_title"])
         paginator = PageNumberPagination()

@@ -140,13 +140,35 @@ fn find_sequence(chars: &[char], start: usize, pattern: &str) -> Option<usize> {
     None
 }
 
+fn is_safe_url(url: &str) -> bool {
+    let trimmed = url.trim();
+    if trimmed.is_empty() || trimmed.chars().any(char::is_control) {
+        return false;
+    }
+    let lowered = trimmed.to_ascii_lowercase();
+    if lowered.starts_with("http://")
+        || lowered.starts_with("https://")
+        || lowered.starts_with("mailto:")
+        || lowered.starts_with('/')
+        || lowered.starts_with('#')
+    {
+        return true;
+    }
+    // Relative URLs are allowed only when no scheme prefix precedes '/', '?' or '#'.
+    let prefix = trimmed.split(['/', '?', '#']).next().unwrap_or("");
+    !prefix.contains(':')
+}
+
 fn render_events(text: &str, link_prefix: &str, images: &BTreeMap<String, String>) -> String {
     let mut output = String::new();
     let mut in_code_block = false;
+    let mut in_image: usize = 0;
+    let mut link_stack: Vec<bool> = Vec::new();
+    let mut image_stack: Vec<bool> = Vec::new();
     let mut events = Parser::new_ext(text, Options::empty()).peekable();
     while let Some(event) = events.next() {
         if let Event::Text(text) = event {
-            if in_code_block {
+            if in_code_block || in_image > 0 {
                 output.push_str(&escape_html(&text));
                 continue;
             }
@@ -171,13 +193,25 @@ fn render_events(text: &str, link_prefix: &str, images: &BTreeMap<String, String
                 Tag::List(Some(_)) => output.push_str("<ol>\n"),
                 Tag::List(None) => output.push_str("<ul>\n"),
                 Tag::Item => output.push_str("<li>"),
-                Tag::Emphasis => output.push_str("<em>"),
-                Tag::Strong => output.push_str("<strong>"),
+                Tag::Emphasis if in_image == 0 => output.push_str("<em>"),
+                Tag::Strong if in_image == 0 => output.push_str("<strong>"),
                 Tag::Link { dest_url, .. } => {
-                    output.push_str(&format!("<a href=\"{}\">", escape_html(&dest_url)))
+                    let emit = in_image == 0 && is_safe_url(&dest_url);
+                    link_stack.push(emit);
+                    if emit {
+                        output.push_str(&format!("<a href=\"{}\">", escape_html(&dest_url)));
+                    }
                 }
                 Tag::Image { dest_url, .. } => {
-                    output.push_str(&format!("<img src=\"{}\" alt=\"", escape_html(&dest_url)))
+                    let emit = in_image == 0 && is_safe_url(&dest_url);
+                    image_stack.push(emit);
+                    in_image += 1;
+                    if emit {
+                        output.push_str(&format!(
+                            "<img src=\"{}\" alt=\"",
+                            escape_html(&dest_url)
+                        ));
+                    }
                 }
                 _ => {}
             },
@@ -193,13 +227,28 @@ fn render_events(text: &str, link_prefix: &str, images: &BTreeMap<String, String
                 TagEnd::List(true) => output.push_str("</ol>\n"),
                 TagEnd::List(false) => output.push_str("</ul>\n"),
                 TagEnd::Item => output.push_str("</li>\n"),
-                TagEnd::Emphasis => output.push_str("</em>"),
-                TagEnd::Strong => output.push_str("</strong>"),
-                TagEnd::Link => output.push_str("</a>"),
-                TagEnd::Image => output.push_str("\">"),
+                TagEnd::Emphasis if in_image == 0 => output.push_str("</em>"),
+                TagEnd::Strong if in_image == 0 => output.push_str("</strong>"),
+                TagEnd::Link => {
+                    if link_stack.pop().unwrap_or(false) {
+                        output.push_str("</a>");
+                    }
+                }
+                TagEnd::Image => {
+                    in_image = in_image.saturating_sub(1);
+                    if image_stack.pop().unwrap_or(false) {
+                        output.push_str("\">");
+                    }
+                }
                 _ => {}
             },
-            Event::Code(code) => output.push_str(&format!("<code>{}</code>", escape_html(&code))),
+            Event::Code(code) => {
+                if in_image > 0 {
+                    output.push_str(&escape_html(&code));
+                } else {
+                    output.push_str(&format!("<code>{}</code>", escape_html(&code)));
+                }
+            }
             Event::Html(html) | Event::InlineHtml(html) => output.push_str(&escape_html(&html)),
             Event::SoftBreak => output.push('\n'),
             Event::HardBreak => output.push_str("<br>\n"),

@@ -21,7 +21,7 @@ from apps.api.serializers import (
 )
 from apps.core.exceptions import PermissionDenied
 from apps.core.models.page import Page
-from apps.core.permissions import can_view_deleted, require
+from apps.core.permissions import can_review_suppressed, can_view_deleted, require
 from apps.core.selectors import get_page_for_read, page_history, visible_pages
 from apps.core.services.moves import move_page
 from apps.core.services.pages import (
@@ -156,8 +156,11 @@ class PageRevisionsView(APIView):
         """Return paginated revisions."""
         page = get_page_for_read(page_id)
         self.check_object_permissions(request, page)
+        queryset = page_history(page)
+        if not can_review_suppressed(request.user):
+            queryset = queryset.filter(suppressed=False)
         paginator = PageNumberPagination()
-        revisions = paginator.paginate_queryset(page_history(page), request, view=self)
+        revisions = paginator.paginate_queryset(queryset, request, view=self)
         return paginator.get_paginated_response(RevisionBriefSerializer(revisions, many=True).data)
 
 
