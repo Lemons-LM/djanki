@@ -16,3 +16,6 @@ path = "src/main.rs"
 [profile.release]
 lto = true
 strip = true
+
+[dependencies]
+pulldown-cmark = { version = "0.13.6", default-features = false }

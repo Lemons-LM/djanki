@@ -32,7 +32,7 @@ an implementation detail behind that contract.
 | --- | --- | --- | --- | --- | --- |
 | Core write service (`core`) | Pages, revisions, slots, content, titles, protection, permissions, blocks | `/internal/v1/...` + outbox events | Django/Python | Django/Python | Write throughput or a team boundary (unlikely) |
 | Public API (`api`) | MediaWiki-compatible REST surface | OpenAPI 3 at `/api/schema/` | DRF/Python | DRF/Python, optionally fronted by a Go gateway | Origin read QPS, auth or rate-limit needs |
-| Parser (`parser`) | Stateless wikitext facts and HTML conversion | `POST /internal/v1/parse` (parse-v1), render-v1 | Rust service `services/parser` + Python fallback | Rust renderer (parse-v1 and render-v1 delivered) | Decided: first production implementation is Rust |
+| Parser (`parser`) | Stateless content parsing and HTML conversion | `POST /internal/v1/parse` (parse-v1), render-v1, markdown-v1 | Rust service `services/parser` + Python fallback | Rust renderer (parse-v1 and render-v1 delivered) | Decided: first production implementation is Rust |
 | Search indexer (`search`) | Search index state derived from changes | Event consumer for `revision.*` / `page.*` | Rust service `services/search`, fed by the outbox sink and full rebuilds | Persistence + tantivy | Index persistence and scale |
 | Search query (`search`) | Query results and snippets | `GET /internal/v1/search` | Rust service `services/search`; database projection fallback | Rust + tantivy, or OpenSearch | Search relevance and scale |
 | Read API / gateway | Stateless reads, auth, aggregation, rate limiting | Public OpenAPI | Not built | Go | Measurement-gated: origin read QPS or framework CPU |
@@ -134,7 +134,7 @@ A component is replaceable only when every box is checked:
 | Item | Status |
 | --- | --- |
 | Contracts and catalog | Delivered for parser (parse-v1, render-v1, markdown-v1), search (search-v1) and events (events-v1), with conformance suites in CI |
-| Rust parser service | Delivered for parse-v1/render-v1; Django uses it with `DJANKI_PARSER_SERVICE_URL`. Markdown rendering is the Python reference until the Rust markdown-v1 implementation |
+| Rust parser service | Delivered for parse-v1/render-v1/markdown-v1; Django uses it with `DJANKI_PARSER_SERVICE_URL` |
 | Transactional outbox | Delivered: revision and page events are written in the write transaction and relayed at least once |
 | Rust search indexer/query | Delivered: `services/search` passes search-v1, is fed by the outbox sink, supports full rebuilds and persists through an append-only log |
 | Search scale | Operational: evaluate tantivy/OpenSearch when index size or relevance requires it; the contract is stable |

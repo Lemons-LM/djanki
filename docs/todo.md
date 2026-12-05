@@ -160,6 +160,8 @@ Development guides are in [development](development/index.md).
   MediaWiki `prop=fileusage`.
 - Rust render-v1: the service serves `/internal/v1/render` and passes the checked-in
   render-v1 fixture; the Django remote adapter renders through it.
+- Rust markdown-v1: the service serves `/internal/v1/render-markdown`, passes the
+  markdown-v1 fixture, and the remote adapter uses it when configured.
 - Rust search-v1: `services/search` passes the checked-in fixture, serves the internal
   query/index routes, is fed by the outbox sink, persists through an append-only log
   and supports `push_search_index`.

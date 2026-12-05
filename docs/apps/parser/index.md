@@ -34,7 +34,7 @@ changing call sites.
 wiki links (`[[Target|caption]]`), template/parser-function expansion performed by
 the caller, and CJK-safe emphasis (`**粗体**` next to Chinese text/punctuation does
 not require spaces). The contract is [markdown-v1](../../contracts/markdown-v1.md);
-`apps.parser.conformance` runs its fixture. `core.render_markdown_text()` is the
+`apps.parser.conformance` runs its fixture; the Rust service serves `POST /internal/v1/render-markdown` with the same contract. `core.render_markdown_text()` is the
 boundary used by the web UI and MediaWiki `action=parse`.
 
 ## Wikitext compatibility

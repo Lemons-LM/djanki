@@ -36,8 +36,11 @@ check_markdown_conformance(render_markdown)   # [] means pass
 ```
 
 Tests run the suite against the reference renderer, a fixture-replay stub and a
-deliberately broken renderer. The Python renderer is the current implementation;
-a Rust markdown-v1 renderer is expected behind the same boundary.
+deliberately broken renderer. Two implementations now pass the fixture: the Python
+renderer and the Rust service (`services/parser`, `cargo test`). The Rust service
+serves `POST /internal/v1/render-markdown` with
+`X-Djanki-Contract: markdown-renderer/1`; set `DJANKI_PARSER_SERVICE_URL` and the
+Django remote adapter uses it.
 
 ## Versioning rules
 

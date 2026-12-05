@@ -287,7 +287,10 @@ def parser_service():
                 self.send_header("Content-Length", "0")
                 self.end_headers()
                 return
-            if self.path.endswith("/render"):
+            if self.path.endswith("/render-markdown"):
+                payload = json.dumps({"html": "<h1>Title</h1>\n"}).encode()
+                contract = "markdown-renderer/1"
+            elif self.path.endswith("/render"):
                 payload = json.dumps({"html": "<h2>Heading</h2>"}).encode()
                 contract = "wikitext-renderer/1"
             else:
@@ -341,6 +344,8 @@ def test_remote_parser_uses_the_service_and_token(parser_service):
     )
     assert state["path"] == "/internal/v1/render"
     assert state["body"]["images"] == {"Photo.jpg": "/api/v1/files/1/"}
+    assert parser.render_markdown("# Title") == "<h1>Title</h1>\n"
+    assert state["path"] == "/internal/v1/render-markdown"
 
 
 def test_remote_parser_reports_http_failures(parser_service):

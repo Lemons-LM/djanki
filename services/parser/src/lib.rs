@@ -6,8 +6,10 @@
 //! supply-chain surface stays empty.
 
 pub mod json;
+pub mod markdown;
 pub mod parser;
 pub mod render;
 
+pub use markdown::render_markdown;
 pub use parser::{parse, ParsedWikitext};
 pub use render::render_html;

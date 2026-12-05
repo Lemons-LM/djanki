@@ -21,8 +21,8 @@ The matrix catches syntax and typing differences between supported Python versio
 ### `rust-services`
 
 Builds `services/parser` and `services/search` with `cargo build --release` and runs
-`cargo test` for each manifest, executing the checked-in parse-v1, render-v1 and
-search-v1 conformance fixtures against the Rust implementations.
+`cargo test` for each manifest, executing the checked-in parse-v1, render-v1, markdown-v1 and search-v1 conformance
+fixtures against the Rust implementations.
 
 Run it locally with:
 

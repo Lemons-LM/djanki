@@ -254,7 +254,7 @@ fn render_table(lines: &[&str], link_prefix: &str, images: &BTreeMap<String, Str
         index += 1;
         if stripped.starts_with("{|") {
             if position == 0 {
-                let (class, id) = table_attributes(&stripped[2..]);
+                let (class, id) = table_attributes(stripped.strip_prefix("{|").unwrap_or(""));
                 table_class = class;
                 table_id = id;
                 continue;
@@ -468,12 +468,25 @@ fn render_internal_link(
             return None;
         }
     }
-
     let raw_target: String = target_part.iter().collect();
+    let caption_text = caption.map(|caption| caption.iter().collect::<String>());
+    Some((
+        render_wiki_link(&raw_target, caption_text.as_deref(), link_prefix, images),
+        end + 2,
+    ))
+}
+
+/// Render one wiki link (``[[Target|caption]]``) to HTML.
+pub fn render_wiki_link(
+    raw_target: &str,
+    caption: Option<&str>,
+    link_prefix: &str,
+    images: &BTreeMap<String, String>,
+) -> String {
     let raw_target = raw_target.trim();
     let target = raw_target.split('#').next().unwrap_or("").trim();
     let caption_text = caption
-        .map(|caption| caption.iter().collect::<String>().trim().to_string())
+        .map(|caption| caption.trim().to_string())
         .filter(|caption| !caption.is_empty());
     let label = caption_text
         .clone()
@@ -487,7 +500,7 @@ fn render_internal_link(
         let category = env::var("DJANKI_CATEGORY_NAMESPACE").unwrap_or_else(|_| "Category".into());
         let category = category.replace('_', " ").to_lowercase();
         if prefix == category {
-            return Some((String::new(), end + 2));
+            return String::new();
         }
         let file = env::var("DJANKI_FILE_NAMESPACE").unwrap_or_else(|_| "File".into());
         let file = file.replace('_', " ").to_lowercase();
@@ -499,36 +512,26 @@ fn render_internal_link(
                 filename.to_string()
             };
             if let Some(url) = images.get(&filename) {
-                let caption_text = caption.map(|chars| chars.iter().collect::<String>());
-                return Some((
-                    render_image(url, &filename, caption_text.as_deref()),
-                    end + 2,
-                ));
+                return render_image(url, &filename, caption);
             }
             let href = format!("{link_prefix}{}", encode_title(target));
-            return Some((
-                format!(
-                    "<a class=\"file\" href=\"{}\">{}</a>",
-                    escape_html(&href),
-                    render_emphasis(&filename.chars().collect::<Vec<_>>())
-                ),
-                end + 2,
-            ));
+            return format!(
+                "<a class=\"file\" href=\"{}\">{}</a>",
+                escape_html(&href),
+                render_emphasis(&filename.chars().collect::<Vec<_>>())
+            );
         }
     }
 
     if target.is_empty() {
-        return Some((render_emphasis(&label.chars().collect::<Vec<_>>()), end + 2));
+        return render_emphasis(&label.chars().collect::<Vec<_>>());
     }
     let href = format!("{link_prefix}{}", encode_title(target));
-    Some((
-        format!(
-            "<a href=\"{}\">{}</a>",
-            escape_html(&href),
-            render_emphasis(&label.chars().collect::<Vec<_>>())
-        ),
-        end + 2,
-    ))
+    format!(
+        "<a href=\"{}\">{}</a>",
+        escape_html(&href),
+        render_emphasis(&label.chars().collect::<Vec<_>>())
+    )
 }
 
 fn render_image(image_url: &str, filename: &str, caption: Option<&str>) -> String {
@@ -713,7 +716,7 @@ fn encode_title(target: &str) -> String {
     output
 }
 
-fn escape_html(input: &str) -> String {
+pub(crate) fn escape_html(input: &str) -> String {
     let mut output = String::with_capacity(input.len());
     for c in input.chars() {
         match c {

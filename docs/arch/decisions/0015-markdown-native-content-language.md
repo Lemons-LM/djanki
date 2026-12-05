@@ -34,9 +34,9 @@ opposite of the intended product.
     wikitext into a Markdown page.
 - Existing pages keep their current content model; there is no bulk rewrite.
 - Add the `markdown-v1` contract and conformance fixture alongside `render-v1`.
-  Markdown rendering is currently the Python reference implementation; the Rust
-  service implements `parse-v1`/`render-v1` and remains the target for a future
-  `markdown-v1` implementation behind the same boundary.
+  Markdown rendering has a Python reference implementation and a Rust
+  implementation in the parser service (`/internal/v1/render-markdown`), both
+  passing the `markdown-v1` fixture.
 
 ## Consequences
 

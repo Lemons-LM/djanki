@@ -16,6 +16,7 @@ use std::thread;
 use std::time::Duration;
 
 use djanki_parser::json;
+use djanki_parser::markdown::render_markdown;
 use djanki_parser::parser::{parse, ParsedWikitext};
 use djanki_parser::render::render_html;
 
@@ -143,6 +144,9 @@ fn handle(stream: TcpStream, config: &Config) -> std::io::Result<()> {
         }
         ("POST", "/internal/v1/parse") => handle_parse(&mut writer, config, &token, &body),
         ("POST", "/internal/v1/render") => handle_render(&mut writer, config, &token, &body),
+        ("POST", "/internal/v1/render-markdown") => {
+            handle_render_markdown(&mut writer, config, &token, &body)
+        }
         (_, "/internal/v1/parse") => respond(
             &mut writer,
             "405 Method Not Allowed",
@@ -315,6 +319,71 @@ fn handle_render(
         "application/json",
         &response,
         Some("wikitext-renderer/1"),
+    )
+}
+
+fn handle_render_markdown(
+    writer: &mut TcpStream,
+    config: &Config,
+    token: &str,
+    body: &[u8],
+) -> std::io::Result<()> {
+    if config.token.is_empty() {
+        return respond(writer, "404 Not Found", "text/plain", "not found\n", None);
+    }
+    if !tokens_equal(token, &config.token) {
+        return respond(
+            writer,
+            "403 Forbidden",
+            "application/json",
+            "{\"error\":{\"code\":\"permission_denied\",\"message\":\"A valid internal token is required\",\"details\":{}}}",
+            None,
+        );
+    }
+    let Ok(text) = std::str::from_utf8(body) else {
+        return respond(
+            writer,
+            "400 Bad Request",
+            "application/json",
+            "{\"error\":{\"code\":\"validation_error\",\"message\":\"Request body must be UTF-8 JSON\",\"details\":{}}}",
+            None,
+        );
+    };
+    let value = match json::parse(text) {
+        Ok(value) => value,
+        Err(error) => {
+            let message = format!("Invalid JSON: {error}");
+            return respond_json_error(writer, "400 Bad Request", "validation_error", &message);
+        }
+    };
+    let Some(markdown) = value.get("markdown").and_then(|value| value.as_str()) else {
+        return respond_json_error(
+            writer,
+            "400 Bad Request",
+            "validation_error",
+            "markdown is required",
+        );
+    };
+    let link_prefix = value
+        .get("link_prefix")
+        .and_then(|value| value.as_str())
+        .unwrap_or("/wiki/");
+    let mut images = BTreeMap::new();
+    if let Some(crate::json::Json::Object(entries)) = value.get("images") {
+        for (name, url) in entries {
+            if let Some(url) = url.as_str() {
+                images.insert(name.clone(), url.to_string());
+            }
+        }
+    }
+    let html = render_markdown(markdown, link_prefix, &images);
+    let response = format!("{{\"html\":\"{}\"}}", json::escape(&html));
+    respond(
+        writer,
+        "200 OK",
+        "application/json",
+        &response,
+        Some("markdown-renderer/1"),
     )
 }
 
