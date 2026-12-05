@@ -302,8 +302,11 @@ class MediaWikiActionView(APIView):
             if len(unique) > limit:
                 break
         has_more = len(unique) > limit
-        rows = [{"*": binding["display_title"]} for binding in unique[:limit]]
-        next_token = unique[limit - 1]["normalized_title"] if has_more and limit else None
+        rows: list[dict[str, object]] = [
+            {"*": binding["display_title"]} for binding in unique[:limit]
+        ]
+        next_value = unique[limit - 1]["normalized_title"] if has_more and limit else None
+        next_token = next_value if isinstance(next_value, str) else None
         return rows, next_token
 
     def _watchlist(self, request, limit: int) -> list[dict]:
