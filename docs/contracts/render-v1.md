@@ -41,6 +41,11 @@ Escaped HTML as a string:
 - `[[Target]]` becomes `<a href="{link_prefix}{target}">Target</a>`;
   `[[Target|caption]]` uses the caption. Spaces become underscores in the href;
   a `#fragment` is dropped from the href and, without a caption, from the label.
+- `[[Category:...]]` links are hidden from the rendered body; a paragraph that
+  contains only categories is omitted.
+- `[[File:...]]` and `[[Image:...]]` become `<a class="file" href="...">` links to
+  the File-namespace title, labelled with the file name; parameters such as
+  `thumb` and captions are ignored in v1. Embedded images are not rendered.
 - `[https://url label]` becomes `<a href="url" rel="nofollow">label</a>`; without a
   label the URL is the label. Only `http` and `https` URLs are linked; any other
   bracketed text stays escaped plain text.
@@ -53,8 +58,8 @@ Escaped HTML as a string:
 
 ### Not fixed by v1
 
-Table attributes and nested tables, definitions, image/file links, section
-transclusion and full template grammar are not rendered. Each is additive work under
+Table attributes and nested tables, embedded image rendering, definitions,
+section transclusion and full template grammar are not rendered. Each is additive work under
 the same tag/escaping rules and requires new conformance cases or a new version.
 
 ## Conformance suite

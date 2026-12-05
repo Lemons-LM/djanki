@@ -140,6 +140,8 @@ tracks the remaining work. Development guides are in
   with new render-v1 conformance cases.
 - MediaWiki `list=allimages`: active file records with download URLs, `ailimit`,
   `aifrom` and title-key continuation.
+- Renderer link semantics: category links are hidden, category-only paragraphs
+  omitted, and file/image links become File-page links with new conformance cases.
 - Contract conformance is an explicit CI step (`parser`, `search`, `outbox` suites),
   and `docs/common/index.md` now documents the real `common/` helpers and the
   intentional `infrastructure/` placeholder.
@@ -160,7 +162,7 @@ removed. The items below are the gaps verified against the code on 2026-12-05.
 
 | Item | Location | Acceptance |
 | --- | --- | --- |
-| Remaining renderer features | `apps/parser` | Table attributes/nesting, image/file links, definitions and full template grammar render without violating render-v1 escaping; each addition extends the checked-in cases. |
+| Remaining renderer features | `apps/parser` | Table attributes/nesting, embedded images, definitions and full template grammar render without violating render-v1 escaping; each addition extends the checked-in cases. |
 | Broader MediaWiki action coverage | `apps/api/mediawiki/` | `prop=fileusage`, watchlist-style actions, and imageinfo metadata translate to core services with no domain logic in the adapter. |
 
 ### P3 — engineering and operations

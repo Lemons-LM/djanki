@@ -152,6 +152,26 @@
       "name": "table-inline-markup",
       "wikitext": "{|\n|-\n| [[Foo|link]] || '''bold'''\n|}",
       "html": "<table><tr><td><a href=\"/wiki/Foo\">link</a></td><td><strong>bold</strong></td></tr></table>"
+    },
+    {
+      "name": "category-link-is-hidden",
+      "wikitext": "Text [[Category:Science]]",
+      "html": "<p>Text</p>"
+    },
+    {
+      "name": "category-only-paragraph-is-omitted",
+      "wikitext": "[[Category:Science]]",
+      "html": ""
+    },
+    {
+      "name": "file-link-renders-as-file-page-link",
+      "wikitext": "[[File:Photo.jpg|thumb|Caption]]",
+      "html": "<p><a class=\"file\" href=\"/wiki/File%3APhoto.jpg\">Photo.jpg</a></p>"
+    },
+    {
+      "name": "image-alias-renders-as-file-page-link",
+      "wikitext": "[[Image:Other.png]]",
+      "html": "<p><a class=\"file\" href=\"/wiki/Image%3AOther.png\">Other.png</a></p>"
     }
   ]
 }

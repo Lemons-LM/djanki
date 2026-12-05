@@ -18,6 +18,8 @@ from urllib.parse import quote
 
 from django.utils.html import escape
 
+from apps.core.namespaces import namespace_name
+
 _LIST_RE = re.compile(r"^(?P<marks>[*#]+)\s*(?P<text>.*)$")
 _INLINE_LINK_RE = re.compile(
     r"\[\[(?P<target>[^\[\]|]+)(?:\|(?P<label>[^\[\]]*))?\]\]"
@@ -81,8 +83,9 @@ def render_wikitext_html(wikitext: str, *, link_prefix: str = "/wiki/") -> str:
 
     def flush_paragraph() -> None:
         if paragraph:
-            body = "\n".join(_render_inline(line, link_prefix) for line in paragraph)
-            blocks.append(f"<p>{body}</p>")
+            body = "\n".join(_render_inline(line, link_prefix) for line in paragraph).strip()
+            if body:
+                blocks.append(f"<p>{body}</p>")
             paragraph.clear()
 
     def flush_list() -> None:
@@ -244,10 +247,24 @@ def _render_inline(text: str, link_prefix: str) -> str:
 
 
 def _render_link(match: re.Match[str], link_prefix: str) -> str:
-    """Render one ``[[target|caption]]`` internal link."""
+    """Render one internal link, applying category and file semantics."""
     raw_target = match.group("target").strip()
     caption = match.group("label")
     target = raw_target.split("#", 1)[0].strip()
+    prefix, separator, remainder = target.partition(":")
+    prefix_key = prefix.strip().replace("_", " ").casefold()
+    if separator:
+        category_name = (namespace_name(14) or "Category").replace("_", " ").casefold()
+        if prefix_key == category_name:
+            return ""
+        file_names = {
+            (namespace_name(6) or "File").replace("_", " ").casefold(),
+            "image",
+        }
+        if prefix_key in file_names:
+            filename = remainder.strip() or target
+            href = f"{link_prefix}{quote(target.replace(' ', '_'), safe='')}"
+            return f'<a class="file" href="{escape(href)}">{_render_emphasis(filename)}</a>'
     label = (caption if caption is not None else target).strip() or target or raw_target
     if not target:
         return _render_emphasis(label)

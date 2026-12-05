@@ -44,7 +44,8 @@ The service must pass the same conformance tests as the in-process implementatio
 escaped, including in link captions. Templates are expanded by `apps.template`
 before rendering. The browser UI consumes this output. The contract is
 [render-v1](../../contracts/render-v1.md), with canonical cases in
-`apps/parser/contracts/render-v1.json`. Table attributes, image/file links and full
+`apps/parser/contracts/render-v1.json`. Category links are hidden, file links point at their File page, and empty
+category-only paragraphs are omitted. Table attributes, embedded images and full
 template grammar are not rendered yet.
 
 ## Contract and conformance
