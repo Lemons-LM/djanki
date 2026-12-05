@@ -536,3 +536,18 @@ def test_boundary_renders_markdown_through_registered_parser():
     from apps.core.services.parser import render_markdown_text
 
     assert render_markdown_text("# Title") == "<h1>Title</h1>\n"
+
+
+def test_markdown_fallback_keeps_unsafe_urls_out_of_attributes():
+    """The Python fallback never emits javascript:/data: into href or src."""
+    from apps.parser.markdown import render_markdown
+
+    for source in (
+        "[x](javascript:alert(1))",
+        "![a](javascript:alert(1))",
+        "![a](data:text/html,x)",
+    ):
+        html = render_markdown(source).lower()
+        assert 'href="javascript:' not in html
+        assert 'src="javascript:' not in html
+        assert 'src="data:' not in html

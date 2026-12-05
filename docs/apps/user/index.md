@@ -95,6 +95,11 @@ uv run python manage.py seed_groups
 Seeding is idempotent and replaces each group's permission set, so stale assignments
 are removed.
 
+Self-service registration (`register_user`) adds every new account to the `user`
+group inside the same transaction, so it can read and edit immediately. Accounts
+created through the admin, shell or another service start with no group unless one
+is assigned explicitly.
+
 ## Object-level checks
 
 `apps/core/permissions.py` provides `can(user, action, page=None)` and `require(...)`.

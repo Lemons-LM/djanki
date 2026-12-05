@@ -711,7 +711,7 @@ def test_logout_requires_post(user):
 
 
 def test_registration_creates_an_account_and_signs_it_in():
-    """Open registration creates the account and starts its session."""
+    """Open registration creates the account, seeds the base group and signs in."""
     from apps.user.models import WikiUser
 
     client = Client()
@@ -722,8 +722,11 @@ def test_registration_creates_an_account_and_signs_it_in():
     )
 
     assert response.status_code == 302
-    assert WikiUser.objects.filter(username="newcomer").exists()
+    newcomer = WikiUser.objects.get(username="newcomer")
+    assert list(newcomer.groups.values_list("name", flat=True)) == ["user"]
     assert client.get("/watchlist/").status_code == 200
+    # The signed-in reader must be able to read the home page, not just sign in.
+    assert client.get("/").status_code == 200
 
 
 def test_registration_rejects_a_short_password():

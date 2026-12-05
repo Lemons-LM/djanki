@@ -137,6 +137,25 @@ def test_suppressed_pages_are_hidden_from_readers(user):
     assert "Suppressed Listing Page" not in body
 
 
+def test_suppressed_pages_are_hidden_from_delete_only_holders(user):
+    """Holding delete_page is not enough to see page-level suppression."""
+    page = make_page(title="Oversighted Listing Page", author=user)
+    page.is_suppressed = True
+    page.save(update_fields=["is_suppressed"])
+    sysop = make_user(username="delete-only")
+    sysop.groups.add(Group.objects.get(name="sysop"))
+    client = Client()
+    client.force_login(sysop)
+
+    body = client.get("/special/new-pages/").content.decode()
+
+    assert "Oversighted Listing Page" not in body
+    # The superuser/oversight path still sees it.
+    admin_client = Client()
+    admin_client.force_login(user)
+    assert "Oversighted Listing Page" in admin_client.get("/special/new-pages/").content.decode()
+
+
 def _redirect(page, target, user):
     """Turn ``page`` into a redirect to ``target``."""
     properties = default_properties(page.primary_title or "")

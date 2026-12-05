@@ -76,7 +76,16 @@ only edits wikitext pages and creates new pages as wikitext.
 `/api/v1/operations/` accepts optional `event`, `target_type`, `target_id`,
 `target_title`, `since`, and `until` filters; `since` and `until` are inclusive
 ISO-8601 timestamps. Delete/restore events are hidden unless the caller holds the
-deleted-content review right (`core.delete_page` or `core.suppress_page`).
+deleted-content review right (`core.delete_page` or `core.suppress_page`); `ip` and
+`ip_range` targets are hidden without `user.block_user`.
+
+Read endpoints require the `read` right: `/api/v1/categories/members/`,
+`/api/v1/categories/bindings/`, `/api/v1/titles/bindings/`,
+`/api/v1/users/{id}/blocks/`, `/api/v1/blocks/ip/` and MediaWiki
+`meta=siteinfo`. Page-level suppression is gated by `core.suppress_page` and
+deletion by `core.delete_page` (or `core.suppress_page`); title and category
+binding history hide suppressed/deleted page titles from callers without those
+rights.
 
 Page responses include:
 

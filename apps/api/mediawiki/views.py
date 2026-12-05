@@ -452,8 +452,13 @@ class MediaWikiActionView(APIView):
                 }
                 for namespace_id, name in NAMESPACE_NAMES.items()
             }
+            countable_pages = Page.objects.filter(is_deleted=False)
+            if not can_review_suppressed(request.user):
+                countable_pages = countable_pages.filter(is_suppressed=False).filter(
+                    Q(current_revision__isnull=True) | Q(current_revision__suppressed=False)
+                )
             payload["statistics"] = {
-                "pages": Page.objects.filter(is_deleted=False).count(),
+                "pages": countable_pages.count(),
                 "files": File.objects.filter(is_deleted=False).count(),
             }
         if "userinfo" in metas:

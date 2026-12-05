@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+from django.contrib.auth.models import Group
 from django.db import transaction
 
 from apps.core.models import SiteConfig
 from apps.user.exceptions import InvalidRegistration
 from apps.user.models import WikiUser
+
+DEFAULT_GROUP = "user"
+"""Group every self-service account joins so it holds ``core.read`` by default."""
 
 MIN_PASSWORD_LENGTH = 8
 """Shortest password accepted at registration.
@@ -22,9 +26,11 @@ MAX_USERNAME_LENGTH = 150
 def register_user(*, username: str, password: str, email: str = "") -> WikiUser:
     """Create an account when the site allows open registration.
 
-    The caller authenticates afterwards; this service never starts a session.
-    Raises ``InvalidRegistration`` when registration is closed, the username is
-    taken, or the password is shorter than ``MIN_PASSWORD_LENGTH``.
+    The new account joins the base ``user`` group, so it can read and edit right
+    away instead of holding no permissions. The caller authenticates afterwards;
+    this service never starts a session. Raises ``InvalidRegistration`` when
+    registration is closed, the username is taken, or the password is shorter
+    than ``MIN_PASSWORD_LENGTH``.
     """
     clean_username = username.strip()
     if not SiteConfig.get_solo().open_registration:
@@ -39,8 +45,13 @@ def register_user(*, username: str, password: str, email: str = "") -> WikiUser:
         raise InvalidRegistration(
             f"Use at least {MIN_PASSWORD_LENGTH} characters for the password."
         )
-    return WikiUser.objects.create_user(
+    user = WikiUser.objects.create_user(
         username=clean_username,
         email=email.strip(),
         password=password,
     )
+    # A bare account holds no permissions, so every read would be denied. New
+    # self-service accounts start in the base group, mirroring MediaWiki.
+    group, _ = Group.objects.get_or_create(name=DEFAULT_GROUP)
+    user.groups.add(group)
+    return user

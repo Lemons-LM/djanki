@@ -251,7 +251,14 @@ fn render_events(text: &str, link_prefix: &str, images: &BTreeMap<String, String
             }
             Event::Html(html) | Event::InlineHtml(html) => output.push_str(&escape_html(&html)),
             Event::SoftBreak => output.push('\n'),
-            Event::HardBreak => output.push_str("<br>\n"),
+            Event::HardBreak => {
+                if in_image > 0 {
+                    // A raw <br> would land inside alt="..."; keep alt text-only.
+                    output.push(' ');
+                } else {
+                    output.push_str("<br>\n");
+                }
+            }
             Event::Rule => output.push_str("<hr>\n"),
             _ => {}
         }
@@ -297,5 +304,30 @@ mod tests {
             render_markdown("[[Foo|bar]]", "/wiki/", &images()),
             "<p><a href=\"/wiki/Foo\">bar</a></p>\n"
         );
+    }
+
+    #[test]
+    fn refuses_unsafe_urls_and_keeps_alt_text_plain() {
+        assert_eq!(
+            render_markdown("[x](javascript:alert(1))", "/wiki/", &images()),
+            "<p>x</p>\n"
+        );
+        assert_eq!(
+            render_markdown("![a](data:text/html,x)", "/wiki/", &images()),
+            "<p>a</p>\n"
+        );
+        assert!(render_markdown("[x](https://example.com)", "/wiki/", &images())
+            .contains("<a href=\"https://example.com\">x</a>"));
+        let alt = render_markdown("![a `b` *c*](https://example.com/i.png)", "/wiki/", &images());
+        assert!(alt.contains("alt=\"a b c\""));
+        assert!(!alt.contains("<code>"));
+        assert!(!alt.contains("<em>"));
+    }
+
+    #[test]
+    fn image_alt_never_emits_raw_tags_on_hard_break() {
+        let html = render_markdown("![a  \nb](https://example.com/i.png)", "/wiki/", &images());
+        assert!(html.contains("alt=\"a b\""));
+        assert!(!html.contains("<br>"));
     }
 }

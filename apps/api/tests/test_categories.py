@@ -77,3 +77,53 @@ def test_category_bindings_history(api_client):
     assert len(rows) == 1
     assert rows[0]["is_active"] is False
     assert rows[0]["released_at"] is not None
+
+
+def _reader_client():
+    """Return an API client for a reader who may read but holds no admin rights."""
+    from django.contrib.auth.models import Group
+    from rest_framework.test import APIClient
+
+    from tests.factories import make_user
+
+    reader = make_user(username="category-reader")
+    reader.groups.add(Group.objects.get(name="user"))
+    client = APIClient()
+    client.force_authenticate(reader)
+    return client
+
+
+def test_category_bindings_hide_suppressed_pages_from_readers():
+    """Binding history does not leak a page-level suppressed member title."""
+    from tests.factories import make_page, make_user
+
+    author = make_user(username="category-author", superuser=True, is_staff=True)
+    page = make_page(title="Suppressed Member", author=author, categories=["Hidden Cat"])
+    page.is_suppressed = True
+    page.save(update_fields=["is_suppressed"])
+
+    response = _reader_client().get("/api/v1/categories/bindings/?title=Hidden Cat")
+
+    assert response.status_code == 200
+    assert response.data["results"] == []
+
+
+def test_category_bindings_hide_deleted_pages_from_readers():
+    """Binding history does not leak a deleted member title to ordinary readers."""
+    from apps.core.services.pages import delete_page
+    from tests.factories import make_page, make_user
+
+    author = make_user(username="category-deleter", superuser=True, is_staff=True)
+    page = make_page(title="Deleted Member", author=author, categories=["Gone Cat"])
+    assert page.current_revision_id is not None
+    delete_page(
+        page_id=page.pk,
+        author=author,
+        base_revid=page.current_revision_id,
+        reason="test",
+    )
+
+    response = _reader_client().get("/api/v1/categories/bindings/?title=Gone Cat")
+
+    assert response.status_code == 200
+    assert response.data["results"] == []

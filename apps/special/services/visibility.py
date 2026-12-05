@@ -6,7 +6,7 @@ from typing import Any
 
 from django.db.models import Q, QuerySet
 
-from apps.core.permissions import can_review_suppressed, can_view_deleted
+from apps.core.permissions import can_review_suppressed
 
 
 def apply_visibility(user: Any, queryset: QuerySet, *, lookup: str = "") -> QuerySet:
@@ -16,7 +16,7 @@ def apply_visibility(user: Any, queryset: QuerySet, *, lookup: str = "") -> Quer
     model (``"page"`` for titles, categories and protections).
     """
     prefix = f"{lookup}__" if lookup else ""
-    if not can_view_deleted(user):
+    if not can_review_suppressed(user):
         queryset = queryset.filter(**{f"{prefix}is_suppressed": False})
     if not can_review_suppressed(user):
         queryset = queryset.filter(

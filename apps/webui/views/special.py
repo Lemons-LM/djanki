@@ -33,6 +33,7 @@ from apps.special.services.cells import page_url
 from apps.special.services.listings import get_listing, listing_sections, resolve_params
 from apps.special.services.maintenance import MAINTENANCE_ACTIONS
 from apps.special.services.operations import record_operation
+from apps.special.services.visibility import apply_visibility
 from apps.template.models.binding import TemplateBinding
 
 PAGE_SIZE = 50
@@ -106,7 +107,6 @@ def special_page_info_view(request) -> HttpResponse:
     """Render a page's metadata summary from projections."""
     if not can(request.user, "read"):
         return HttpResponseForbidden("You may not read this wiki.")
-    from apps.special.services.visibility import apply_visibility
 
     title = (request.GET.get("title") or "").strip()
     context: dict[str, object] = {"title": title, "page": None}
