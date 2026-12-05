@@ -50,7 +50,7 @@ new ADR that names the consistency boundary and the failure model.
 | Parser | [parse-v1](../contracts/parse-v1.md), fixture `apps/parser/contracts/parse-v1.json` | `apps/parser/tests.py` — reference engine, stub replacement, and deliberately broken parsers |
 | Public API | OpenAPI 3 at `/api/schema/` | `apps/api/tests/` |
 | Core write service | Not yet written as `/internal/v1/` contract; covered by service tests | `apps/core/tests/` |
-| Internal parse endpoint | [parse-v1](../contracts/parse-v1.md) over `POST /internal/v1/parse`, shared-token gated | `apps/api/tests/test_internal_api.py` |
+| Internal endpoints | [parse-v1](../contracts/parse-v1.md) over `POST /internal/v1/parse`; [search-v1](../contracts/search-v1.md) over `GET /internal/v1/search`; shared-token gated | `apps/api/tests/test_internal_api.py` |
 | Search | [search-v1](../contracts/search-v1.md), fixture `apps/search/contracts/search-v1.json` | `apps/search/tests.py` — database backend, independent in-memory backend, and a deliberately broken backend |
 | Events / outbox | Not yet written | Not yet |
 

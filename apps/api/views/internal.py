@@ -11,10 +11,11 @@ from __future__ import annotations
 import hmac
 
 from django.conf import settings
+from django.contrib.auth.models import AnonymousUser
 from django.http import Http404
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -24,12 +25,31 @@ from apps.core.services.parser import (
     PARSER_CONTRACT_VERSION,
     parse_wikitext,
 )
+from apps.search.conformance import (
+    CONTRACT_NAME as SEARCH_CONTRACT_NAME,
+    CONTRACT_VERSION as SEARCH_CONTRACT_VERSION,
+    DEFAULT_LIMIT as SEARCH_DEFAULT_LIMIT,
+    MAX_LIMIT as SEARCH_MAX_LIMIT,
+)
+from apps.search.services.index import search_documents, search_snippet
+from apps.user.models import WikiUser
 
 
 class InternalParseRequestSerializer(serializers.Serializer):
     """Request body for the internal parse endpoint."""
 
     wikitext = serializers.CharField(allow_blank=True, trim_whitespace=False)
+
+
+class InternalSearchQuerySerializer(serializers.Serializer):
+    """Query parameters for the internal search endpoint."""
+
+    q = serializers.CharField(min_length=1, max_length=255, trim_whitespace=True)
+    limit = serializers.IntegerField(
+        min_value=1, max_value=SEARCH_MAX_LIMIT, default=SEARCH_DEFAULT_LIMIT
+    )
+    offset = serializers.IntegerField(min_value=0, default=0)
+    user = serializers.CharField(required=False, allow_blank=False, max_length=150)
 
 
 class InternalParseView(APIView):
@@ -56,6 +76,57 @@ class InternalParseView(APIView):
         )
         response["X-Djanki-Contract"] = f"{PARSER_CONTRACT_NAME}/{PARSER_CONTRACT_VERSION}"
         return response
+
+
+class InternalSearchView(APIView):
+    """Query the search-v1 contract on behalf of the trusted internal caller."""
+
+    authentication_classes = []
+    permission_classes = []
+    throttle_classes = []
+
+    @extend_schema(exclude=True)
+    def get(self, request):
+        """Return search-v1 hits, enforcing the actor's read permission."""
+        _require_internal_token(request)
+        serializer = InternalSearchQuerySerializer(data=request.query_params)
+        serializer.is_valid(raise_exception=True)
+        params = serializer.validated_data
+        actor = _resolve_actor(params.get("user"))
+        documents = list(
+            search_documents(query=params["q"], user=actor)[
+                params["offset"] : params["offset"] + params["limit"]
+            ]
+        )
+        response = Response(
+            {
+                "results": [
+                    {
+                        "page_id": document.page_id,
+                        "revision_id": document.source_revision_id,
+                        "title": document.title,
+                        "snippet": search_snippet(document, params["q"]),
+                    }
+                    for document in documents
+                ]
+            }
+        )
+        response["X-Djanki-Contract"] = f"{SEARCH_CONTRACT_NAME}/{SEARCH_CONTRACT_VERSION}"
+        return response
+
+
+def _resolve_actor(username: str | None):
+    """Return the user an internal search runs as, or the anonymous principal.
+
+    Raises:
+        ValidationError: If ``username`` does not name an existing user.
+    """
+    if username is None:
+        return AnonymousUser()
+    try:
+        return WikiUser.objects.get(username=username)
+    except WikiUser.DoesNotExist:
+        raise ValidationError({"user": ["No such user."]}) from None
 
 
 def _require_internal_token(request) -> None:

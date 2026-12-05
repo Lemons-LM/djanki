@@ -7,6 +7,26 @@ splits search into an indexer and a query service. This document is the
 implementation-neutral contract for both. The database `SearchDocument`
 projection and the future Rust/tantivy service are two implementations.
 
+## Service endpoint
+
+The first adapter is `GET /internal/v1/search`:
+
+```bash
+curl -G http://127.0.0.1:8000/internal/v1/search \
+  -H "X-Djanki-Internal-Token: $DJANKI_INTERNAL_TOKEN" \
+  --data-urlencode 'q=lighthouse' --data 'limit=20' --data 'offset=0'
+```
+
+- The shared token comes from `DJANKI_INTERNAL_TOKEN`; an unset token returns `404`,
+  a missing or wrong token returns `403` in the standard error envelope.
+- `q` is required; `limit` (1–100, default 20) and `offset` (default 0) are optional.
+- `user=<username>` runs the query as that user and enforces their read right. When
+  it is omitted the caller is anonymous and `SiteConfig.anonymous_read` applies.
+  Unknown usernames are a `400` validation error, never a silent anonymous fallback.
+- Successful responses carry `X-Djanki-Contract: search/1`.
+- The route is excluded from the public OpenAPI document; deployments must also keep
+  `/internal/` out of the public ingress.
+
 ## Index document
 
 An indexer receives one document per current page revision:
