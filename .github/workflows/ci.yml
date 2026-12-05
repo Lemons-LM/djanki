@@ -1,8 +1,13 @@
 name: CI
 
 on:
-  # Temporarily disabled while the backlog is being completed; restore before finishing.
+  push:
+    branches: [main]
+  pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
