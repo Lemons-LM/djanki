@@ -27,9 +27,10 @@ Escaped HTML as a string:
 
 ### Tag and escaping rules fixed by v1
 
-- The renderer generates only `p`, `h1`–`h6`, `ul`, `ol`, `li`, `a`, `strong` and
-  `em`. Every other character from the source is HTML-escaped; raw HTML is never
-  passed through, including inside link captions and headings.
+- The renderer generates only `p`, `h1`–`h6`, `ul`, `ol`, `li`, `a`, `strong`,
+  `em`, `table`, `tr`, `th`, `td` and `caption`. Every other character from the
+  source is HTML-escaped; raw HTML is never passed through, including inside link
+  captions and headings.
 - `== heading ==` through `====== heading ======` become `h2`–`h6`; a leading or
   trailing space is trimmed. `= heading =` becomes `h1`.
 - Blocks are separated by blank lines and wrapped in `p`. A single newline inside a
@@ -45,11 +46,15 @@ Escaped HTML as a string:
   bracketed text stays escaped plain text.
 - `'''text'''` becomes `strong`; `''text''` becomes `em`, including inside link
   captions.
+- `{| ... |}` becomes a `table`. `|-` starts a row, `!` cells (split by `!!`)
+  become `th`, `|` cells (split by `||`) become `td`, and `|+` becomes a
+  `caption`. Inline markup renders inside cells; cell attribute syntax is treated
+  as cell text in v1.
 
 ### Not fixed by v1
 
-Tables, definitions, image/file links, section transclusion and full template
-grammar are not rendered. Each is additive work under
+Table attributes and nested tables, definitions, image/file links, section
+transclusion and full template grammar are not rendered. Each is additive work under
 the same tag/escaping rules and requires new conformance cases or a new version.
 
 ## Conformance suite

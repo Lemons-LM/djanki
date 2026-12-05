@@ -137,6 +137,21 @@
       "name": "nested-ordered-under-unordered",
       "wikitext": "# first\n#* bullet\n# second",
       "html": "<ol><li>first<ul><li>bullet</li></ul></li><li>second</li></ol>"
+    },
+    {
+      "name": "table-with-headers-and-rows",
+      "wikitext": "{| class=\"wikitable\"\n|-\n! Header 1 !! Header 2\n|-\n| cell 1 || cell 2\n|}",
+      "html": "<table><tr><th>Header 1</th><th>Header 2</th></tr><tr><td>cell 1</td><td>cell 2</td></tr></table>"
+    },
+    {
+      "name": "table-caption",
+      "wikitext": "{|\n|+ Caption\n|-\n| A || B\n|}",
+      "html": "<table><caption>Caption</caption><tr><td>A</td><td>B</td></tr></table>"
+    },
+    {
+      "name": "table-inline-markup",
+      "wikitext": "{|\n|-\n| [[Foo|link]] || '''bold'''\n|}",
+      "html": "<table><tr><td><a href=\"/wiki/Foo\">link</a></td><td><strong>bold</strong></td></tr></table>"
     }
   ]
 }

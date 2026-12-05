@@ -90,10 +90,27 @@ def render_wikitext_html(wikitext: str, *, link_prefix: str = "/wiki/") -> str:
             blocks.append(_render_list(list_lines, link_prefix))
             list_lines.clear()
 
-    for line in text.split("\n"):
+    lines = text.split("\n")
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        index += 1
         if not line.strip():
             flush_paragraph()
             flush_list()
+            continue
+
+        if line.strip().startswith("{|"):
+            flush_paragraph()
+            flush_list()
+            table_lines = [line]
+            while index < len(lines):
+                table_lines.append(lines[index])
+                if lines[index].strip().startswith("|}"):
+                    index += 1
+                    break
+                index += 1
+            blocks.append(_render_table(table_lines, link_prefix))
             continue
 
         heading = parse_heading(line)
@@ -117,6 +134,55 @@ def render_wikitext_html(wikitext: str, *, link_prefix: str = "/wiki/") -> str:
     flush_paragraph()
     flush_list()
     return "\n".join(blocks)
+
+
+def _render_table(lines: list[str], link_prefix: str) -> str:
+    """Render a minimal ``{| ... |}`` table.
+
+    Supports ``|-`` rows, ``!`` header and ``|`` data cells split by ``!!``/``||``,
+    and ``|+`` captions. Cell attribute syntax is treated as cell text in v1.
+    """
+    rows: list[list[tuple[str, str]]] = []
+    caption: str | None = None
+    current: list[tuple[str, str]] | None = None
+    for raw in lines:
+        stripped = raw.strip()
+        if not stripped or stripped.startswith("{|") or stripped.startswith("|}"):
+            continue
+        if stripped.startswith("|+"):
+            caption = stripped[2:].strip()
+            continue
+        if stripped.startswith("|-"):
+            current = []
+            rows.append(current)
+            continue
+        if stripped.startswith("!"):
+            if current is None:
+                current = []
+                rows.append(current)
+            current.extend(("th", part.strip()) for part in stripped[1:].split("!!"))
+            continue
+        if stripped.startswith("|"):
+            if current is None:
+                current = []
+                rows.append(current)
+            current.extend(("td", part.strip()) for part in stripped[1:].split("||"))
+            continue
+        if current:
+            kind, text = current[-1]
+            current[-1] = (kind, f"{text} {stripped}".strip())
+
+    parts = ["<table>"]
+    if caption:
+        parts.append(f"<caption>{_render_inline(caption, link_prefix)}</caption>")
+    for row in rows:
+        if not row:
+            continue
+        parts.append("<tr>")
+        parts.extend(f"<{kind}>{_render_inline(text, link_prefix)}</{kind}>" for kind, text in row)
+        parts.append("</tr>")
+    parts.append("</table>")
+    return "".join(parts)
 
 
 def _render_list(lines: list[tuple[str, str]], link_prefix: str) -> str:

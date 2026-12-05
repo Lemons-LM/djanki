@@ -63,4 +63,4 @@ See [API app](../apps/api/index.md) for request/response details.
 
 Page rendering, canonical redirects, main-slot editing, revision history, revision
 permalinks, recent changes, browser search, a home page and basic wikitext HTML
-rendering (headings, links, lists, emphasis) are implemented. Tables, image/file links and broader navigation remain future work.
+rendering (headings, links, lists, emphasis) are implemented. Image/file links and broader navigation remain future work.
