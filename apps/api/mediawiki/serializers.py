@@ -1,7 +1,10 @@
 """Input validation for the supported MediaWiki action API subset."""
 
 from collections.abc import Mapping
+from datetime import datetime
 
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from rest_framework import serializers
 
 
@@ -9,7 +12,7 @@ class MediaWikiActionSerializer(serializers.Serializer):
     """Validate query, parse, edit, move, delete and undelete parameters."""
 
     action = serializers.ChoiceField(
-        choices=["query", "parse", "edit", "move", "delete", "undelete"]
+        choices=["query", "parse", "edit", "move", "delete", "undelete", "protect"]
     )
     format = serializers.ChoiceField(choices=["json"], required=False)
     title = serializers.CharField(required=False)
@@ -24,6 +27,8 @@ class MediaWikiActionSerializer(serializers.Serializer):
     to_title = serializers.CharField(required=False)
     noredirect = serializers.BooleanField(required=False, default=False)
     reason = serializers.CharField(required=False, allow_blank=True, default="")
+    protections = serializers.CharField(required=False, allow_blank=True, default="")
+    expiry = serializers.CharField(required=False, allow_blank=True, default="")
     prop = serializers.CharField(required=False, default="info")
     rvlimit = serializers.IntegerField(required=False, default=10, min_value=1, max_value=500)
     rvprop = serializers.CharField(
@@ -77,6 +82,45 @@ class MediaWikiActionSerializer(serializers.Serializer):
         tokens = raw.replace("|", ",").split(",")
         return {token.strip() for token in tokens if token.strip()}
 
+    def _parse_protections(self, raw: str) -> dict[str, str]:
+        """Parse ``edit=sysop|move=autoconfirmed`` into a protection mapping.
+
+        Raises:
+            serializers.ValidationError: If no pair or a malformed pair is present.
+        """
+        protections: dict[str, str] = {}
+        for pair in raw.split("|"):
+            pair = pair.strip()
+            if not pair:
+                continue
+            action, separator, level = pair.partition("=")
+            if not separator or not action.strip() or not level.strip():
+                raise serializers.ValidationError({"protections": "Use action=level pairs."})
+            protections[action.strip()] = level.strip()
+        if not protections:
+            raise serializers.ValidationError(
+                {"protections": "At least one protection is required."}
+            )
+        return protections
+
+    def _parse_expiry(self, raw: str) -> datetime | None:
+        """Parse a MediaWiki expiry value into an aware datetime or ``None``.
+
+        Raises:
+            serializers.ValidationError: If the value is not ISO-8601.
+        """
+        value = raw.strip()
+        if value in ("", "infinite", "never"):
+            return None
+        parsed = parse_datetime(value)
+        if parsed is None:
+            raise serializers.ValidationError(
+                {"expiry": "Use an ISO-8601 timestamp or 'infinite'."}
+            )
+        if timezone.is_naive(parsed):
+            parsed = timezone.make_aware(parsed)
+        return parsed
+
     def validate(self, attrs):
         """Require the parameters appropriate to the selected action."""
         allowed_parameters = {*self.fields, "from", "to", "continue"}
@@ -108,6 +152,9 @@ class MediaWikiActionSerializer(serializers.Serializer):
             raise serializers.ValidationError({"list": "List modules are query-only."})
         if attrs["action"] == "parse" and "page" not in attrs and "title" not in attrs:
             raise serializers.ValidationError({"page": "Parse requires a page or title."})
+        if attrs["action"] == "protect":
+            attrs["protection_set"] = self._parse_protections(attrs["protections"])
+            attrs["expiry_at"] = self._parse_expiry(attrs["expiry"])
         required_fields = {
             "query": () if list_modules else ("title",),
             "parse": (),
@@ -115,6 +162,7 @@ class MediaWikiActionSerializer(serializers.Serializer):
             "move": ("from_title", "to_title", "baserevid"),
             "delete": ("title",),
             "undelete": ("title",),
+            "protect": ("title",),
         }[attrs["action"]]
         missing = [field for field in required_fields if field not in attrs]
         if missing:

@@ -289,6 +289,57 @@ def test_mediawiki_parse_enforces_read_permission(user):
     assert response.status_code == 403
 
 
+def test_mediawiki_protect_action(api_client):
+    """Protect parses MediaWiki protection pairs and calls the core service."""
+    created = api_client.post(
+        "/api/v1/pages/", {"title": "Compat Protect", "main": "Text"}, format="json"
+    )
+
+    response = api_client.post(
+        "/api.php",
+        {
+            "action": "protect",
+            "title": "Compat Protect",
+            "protections": "edit=sysop|move=autoconfirmed",
+            "expiry": "infinite",
+            "reason": "vandalism",
+        },
+        format="json",
+    )
+
+    assert response.status_code == 200
+    assert response.data["protect"]["title"] == "Compat Protect"
+    assert response.data["protect"]["expiry"] == "infinite"
+
+    from apps.core.models.page import Page
+
+    page = Page.objects.get(pk=created.data["id"])
+    assert page.protection_level("edit") == "sysop"
+    assert page.protection_level("move") == "autoconfirmed"
+
+
+def test_mediawiki_protect_validation_is_explicit(api_client):
+    """Malformed protections, bad levels and bad expiry are 400s."""
+    api_client.post("/api/v1/pages/", {"title": "Compat Protect Bad", "main": "T"}, format="json")
+    common = {"action": "protect", "title": "Compat Protect Bad"}
+
+    malformed = api_client.post("/api.php", {**common, "protections": "edit"}, format="json")
+    bad_level = api_client.post("/api.php", {**common, "protections": "edit=admin"}, format="json")
+    bad_expiry = api_client.post(
+        "/api.php",
+        {**common, "protections": "edit=sysop", "expiry": "tomorrow"},
+        format="json",
+    )
+    get_request = api_client.get("/api.php", common)
+
+    assert malformed.status_code == 400
+    assert "protections" in malformed.data["error"]["details"]
+    assert bad_level.status_code == 400
+    assert bad_expiry.status_code == 400
+    assert "expiry" in bad_expiry.data["error"]["details"]
+    assert get_request.status_code == 400
+
+
 def test_mediawiki_delete_and_undelete_actions(api_client):
     """Delete and undelete translate to the core lifecycle services."""
     created = api_client.post(

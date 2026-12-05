@@ -16,6 +16,7 @@ from apps.core.services.moves import move_page
 from apps.core.exceptions import PageNotFound
 from apps.core.services.pages import delete_page, edit_page, restore_page
 from apps.core.services.parser import parse_wikitext, render_wikitext
+from apps.core.services.protection import protect_page
 from apps.core.services.revisions import get_revision_state
 from apps.core.services.titles import resolve_title
 from apps.search.services.index import search_documents, search_snippet
@@ -100,6 +101,8 @@ class MediaWikiActionView(APIView):
             return self._delete(request, values)
         if action == "undelete":
             return self._undelete(request, values)
+        if action == "protect":
+            return self._protect(request, values)
         return self._move(request, values)
 
     def _query(self, request, values: dict) -> Response:
@@ -497,6 +500,35 @@ class MediaWikiActionView(APIView):
             reason=values["reason"],
         )
         return Response({"undelete": {"title": display_title, "reason": values["reason"]}})
+
+    def _protect(self, request, values: dict) -> Response:
+        """Update structured page protection through the core service."""
+        title, namespace = _split_title(values["title"], values["namespace"])
+        resolution = resolve_title(title, namespace)
+        page = resolution.page
+        display_title = _full_title(page.primary_title, page.namespace)
+        base_revid = values.get("baserevid") or page.current_revision_id
+        if base_revid is None:
+            raise serializers.ValidationError("The page has no current revision.")
+        protect_page(
+            page_id=page.pk,
+            author=request.user,
+            protection=values["protection_set"],
+            base_revid=base_revid,
+            reason=values["reason"],
+            expires_at=values["expiry_at"],
+        )
+        return Response(
+            {
+                "protect": {
+                    "title": display_title,
+                    "protections": [
+                        {action: level} for action, level in values["protection_set"].items()
+                    ],
+                    "expiry": values["expiry"] or "infinite",
+                }
+            }
+        )
 
     def _move(self, request, values: dict) -> Response:
         """Move a page using the core move service."""

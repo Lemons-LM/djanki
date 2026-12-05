@@ -130,6 +130,8 @@ tracks the remaining work. Development guides are in
   and `logevents`, with module tokens and the generic `continue` marker.
 - MediaWiki `action=delete`/`undelete`: POST-only soft delete and restore through
   the core lifecycle services, with undelation resolved via title-binding history.
+- MediaWiki `action=protect`: MediaWiki protection pairs and expiry parsed into the
+  structured protection service, with explicit validation errors.
 
 ## Remaining backlog
 
@@ -149,7 +151,7 @@ removed. The items below are the gaps verified against the code on 2026-12-05.
 | Item | Location | Acceptance |
 | --- | --- | --- |
 | Remaining renderer features | `apps/parser` | Tables, image/file links, definitions and full template grammar render without violating render-v1 escaping; each addition extends the checked-in cases. |
-| Broader MediaWiki action coverage | `apps/api/mediawiki/` | `protect`, `upload` and remaining prop/list modules translate to core services with no domain logic in the adapter. |
+| Broader MediaWiki action coverage | `apps/api/mediawiki/` | `upload` and remaining prop/list modules translate to core services with no domain logic in the adapter. |
 
 ### P3 — engineering and operations
 
