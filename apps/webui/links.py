@@ -4,8 +4,8 @@ from django.urls import reverse
 
 
 def wiki_action_url(action: str, title: str) -> str:
-    """Return ``/wiki/{title}?action={action}`` for a page action."""
-    return f"{reverse('wiki-page', kwargs={'title': title})}?action={action}"
+    """Return the action-prefixed URL (``/edit/{title}``, ``/history/...``)."""
+    return reverse(f"wiki-{action}", kwargs={"title": title})
 
 
 def wiki_edit_url(title: str) -> str:

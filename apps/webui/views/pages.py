@@ -42,18 +42,7 @@ from apps.webui.links import wiki_edit_url
 
 
 def page_view(request, title: str) -> HttpResponse:
-    """Render a page, or dispatch a query action to edit/history/watch."""
-    action = request.GET.get("action")
-    if action == "edit":
-        return edit_view(request, title)
-    if action == "history":
-        from apps.webui.views.navigation import history_view
-
-        return history_view(request, title)
-    if action == "watch":
-        return watch_view(request, title)
-    if action:
-        raise Http404
+    """Render a page as HTML or permanently redirect to its canonical title."""
     try:
         resolution = resolve_title(title)
     except PageNotFound as exc:

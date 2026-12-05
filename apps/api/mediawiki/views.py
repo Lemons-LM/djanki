@@ -155,9 +155,7 @@ class MediaWikiActionView(APIView):
             if "url" in inprops:
                 full_title = _full_title(page.primary_title, page.namespace)
                 page_payload["fullurl"] = reverse("wiki-page", kwargs={"title": full_title})
-                page_payload["editurl"] = (
-                    f"{reverse('wiki-page', kwargs={'title': full_title})}?action=edit"
-                )
+                page_payload["editurl"] = reverse("wiki-edit", kwargs={"title": full_title})
             if "protection" in inprops:
                 page_payload["protection"] = self._protection_rows(page)
         return Response({"query": {"pages": {str(page.pk): page_payload}}})

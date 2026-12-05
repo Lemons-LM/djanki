@@ -53,9 +53,9 @@ See [API app](../apps/api/index.md) for request/response details.
 | GET | `/` |
 | GET | `/wiki/{title}` (`?oldid=`, `?diff=prev&oldid=`, `?diff=N&oldid=M`) |
 | GET | `/wiki/File:{name}` (file description page) |
-| GET | `/wiki/{title}?action=history` |
-| GET/POST | `/wiki/{title}?action=edit` (creates when missing) |
-| POST | `/wiki/{title}?action=watch` |
+| GET | `/history/{title}` |
+| GET/POST | `/edit/{title}` (creates when missing) |
+| POST | `/watch/{title}` |
 | GET | `/r/{revid-or-slug}` |
 | GET | `/recent-changes/?page=...` |
 | GET | `/watchlist/` |
