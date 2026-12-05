@@ -16,7 +16,7 @@ use std::thread;
 use std::time::Duration;
 
 use djanki_parser::json;
-use djanki_parser::markdown::render_markdown;
+use djanki_parser::markdown::{parse_markdown, render_markdown, ParsedMarkdown};
 use djanki_parser::parser::{parse, ParsedWikitext};
 use djanki_parser::render::render_html;
 
@@ -143,6 +143,9 @@ fn handle(stream: TcpStream, config: &Config) -> std::io::Result<()> {
             respond(&mut writer, "200 OK", "text/plain", "ok\n", None)
         }
         ("POST", "/internal/v1/parse") => handle_parse(&mut writer, config, &token, &body),
+        ("POST", "/internal/v1/parse-markdown") => {
+            handle_parse_markdown(&mut writer, config, &token, &body)
+        }
         ("POST", "/internal/v1/render") => handle_render(&mut writer, config, &token, &body),
         ("POST", "/internal/v1/render-markdown") => {
             handle_render_markdown(&mut writer, config, &token, &body)
@@ -221,6 +224,66 @@ fn handle_parse(
         "application/json",
         &facts_json(&facts),
         Some("wikitext-parser/1"),
+    )
+}
+
+fn handle_parse_markdown(
+    writer: &mut TcpStream,
+    config: &Config,
+    token: &str,
+    body: &[u8],
+) -> std::io::Result<()> {
+    if config.token.is_empty() {
+        return respond(writer, "404 Not Found", "text/plain", "not found\n", None);
+    }
+    if !tokens_equal(token, &config.token) {
+        return respond(
+            writer,
+            "403 Forbidden",
+            "application/json",
+            "{\"error\":{\"code\":\"permission_denied\",\"message\":\"A valid internal token is required\",\"details\":{}}}",
+            None,
+        );
+    }
+    let Ok(text) = std::str::from_utf8(body) else {
+        return respond(
+            writer,
+            "400 Bad Request",
+            "application/json",
+            "{\"error\":{\"code\":\"validation_error\",\"message\":\"Request body must be UTF-8 JSON\",\"details\":{}}}",
+            None,
+        );
+    };
+    let value = match json::parse(text) {
+        Ok(value) => value,
+        Err(error) => {
+            let message = format!("Invalid JSON: {error}");
+            return respond_json_error(writer, "400 Bad Request", "validation_error", &message);
+        }
+    };
+    let Some(markdown) = value.get("markdown").and_then(|value| value.as_str()) else {
+        return respond_json_error(
+            writer,
+            "400 Bad Request",
+            "validation_error",
+            "markdown is required",
+        );
+    };
+    if markdown.chars().count() > MAX_BODY_BYTES {
+        return respond_json_error(
+            writer,
+            "400 Bad Request",
+            "validation_error",
+            "markdown exceeds 1000000 characters",
+        );
+    }
+    let facts = parse_markdown(markdown);
+    respond(
+        writer,
+        "200 OK",
+        "application/json",
+        &markdown_facts_json(&facts),
+        Some("markdown-parser/1"),
     )
 }
 
@@ -447,7 +510,19 @@ fn facts_json(facts: &ParsedWikitext) -> String {
     push_string_array(&mut out, "sections", &facts.sections);
     push_string_array(&mut out, "categories", &facts.categories);
     push_string_array(&mut out, "images", &facts.images);
+    push_string_array(&mut out, "external_links", &facts.external_links);
     out.push('}');
+    out
+}
+
+fn markdown_facts_json(facts: &ParsedMarkdown) -> String {
+    let mut out = String::from("{\"link_targets\":[");
+    push_values(&mut out, &facts.link_targets);
+    out.push_str("],\"template_targets\":[");
+    push_values(&mut out, &facts.template_targets);
+    out.push_str("],\"external_links\":[");
+    push_values(&mut out, &facts.external_links);
+    out.push_str("]}");
     out
 }
 
@@ -455,6 +530,11 @@ fn push_string_array(out: &mut String, name: &str, values: &[String]) {
     out.push_str(",\"");
     out.push_str(name);
     out.push_str("\":[");
+    push_values(out, values);
+    out.push(']');
+}
+
+fn push_values(out: &mut String, values: &[String]) {
     for (index, value) in values.iter().enumerate() {
         if index > 0 {
             out.push(',');
@@ -463,5 +543,4 @@ fn push_string_array(out: &mut String, name: &str, values: &[String]) {
         out.push_str(&json::escape(value));
         out.push('"');
     }
-    out.push(']');
 }

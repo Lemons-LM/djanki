@@ -78,6 +78,11 @@ fn rust_parser_satisfies_parse_v1() {
             strings(expected.get("images").unwrap()),
             "{name}: images"
         );
+        assert_eq!(
+            facts.external_links,
+            strings(expected.get("external_links").unwrap()),
+            "{name}: external_links"
+        );
     }
 }
 

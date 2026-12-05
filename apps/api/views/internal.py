@@ -23,8 +23,11 @@ from rest_framework.views import APIView
 from apps.core.models.page import Page
 from apps.core.permissions import can
 from apps.core.services.parser import (
+    MARKDOWN_PARSE_CONTRACT_NAME,
+    MARKDOWN_PARSE_CONTRACT_VERSION,
     PARSER_CONTRACT_NAME,
     PARSER_CONTRACT_VERSION,
+    parse_markdown_facts,
     parse_wikitext,
 )
 from apps.search.conformance import (
@@ -42,6 +45,16 @@ class InternalParseRequestSerializer(serializers.Serializer):
     """Request body for the internal parse endpoint."""
 
     wikitext = serializers.CharField(
+        allow_blank=True,
+        trim_whitespace=False,
+        max_length=1_000_000,
+    )
+
+
+class InternalParseMarkdownRequestSerializer(serializers.Serializer):
+    """Request body for the internal Markdown fact endpoint."""
+
+    markdown = serializers.CharField(
         allow_blank=True,
         trim_whitespace=False,
         max_length=1_000_000,
@@ -82,9 +95,38 @@ class InternalParseView(APIView):
                 "sections": parsed.sections,
                 "categories": parsed.categories,
                 "images": parsed.images,
+                "external_links": parsed.external_links,
             }
         )
         response["X-Djanki-Contract"] = f"{PARSER_CONTRACT_NAME}/{PARSER_CONTRACT_VERSION}"
+        return response
+
+
+class InternalParseMarkdownView(APIView):
+    """Parse Markdown into contract facts through the registered engine."""
+
+    authentication_classes = []
+    permission_classes = []
+    throttle_classes = []
+    parser_classes = [JSONParser]
+
+    @extend_schema(exclude=True)
+    def post(self, request):
+        """Return the Markdown fact response for the supplied document."""
+        _require_internal_token(request)
+        serializer = InternalParseMarkdownRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        parsed = parse_markdown_facts(serializer.validated_data["markdown"])
+        response = Response(
+            {
+                "link_targets": parsed.link_targets,
+                "template_targets": parsed.template_targets,
+                "external_links": parsed.external_links,
+            }
+        )
+        response["X-Djanki-Contract"] = (
+            f"{MARKDOWN_PARSE_CONTRACT_NAME}/{MARKDOWN_PARSE_CONTRACT_VERSION}"
+        )
         return response
 
 

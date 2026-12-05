@@ -23,8 +23,11 @@ from apps.core.services.parser import (
     PARSER_CONTRACT_VERSION,
     MARKDOWN_CONTRACT_NAME,
     MARKDOWN_CONTRACT_VERSION,
+    MARKDOWN_PARSE_CONTRACT_NAME,
+    MARKDOWN_PARSE_CONTRACT_VERSION,
     RENDER_CONTRACT_NAME,
     RENDER_CONTRACT_VERSION,
+    ParsedMarkdown,
     ParsedWikitext,
 )
 
@@ -42,6 +45,9 @@ RENDER_CASES_PATH = Path(__file__).parent / "contracts" / "render-v1.json"
 
 MARKDOWN_CASES_PATH = Path(__file__).parent / "contracts" / "markdown-v1.json"
 """Path to the canonical v1 Markdown rendering cases."""
+
+MARKDOWN_PARSE_CASES_PATH = Path(__file__).parent / "contracts" / "parse-markdown-v1.json"
+"""Path to the canonical v1 Markdown fact cases."""
 
 
 class FactsParser(Protocol):
@@ -89,6 +95,7 @@ def load_conformance_cases(path: Path = CASES_PATH) -> list[ConformanceCase]:
                     sections=list(raw["expected"]["sections"]),
                     categories=list(raw["expected"]["categories"]),
                     images=list(raw["expected"]["images"]),
+                    external_links=list(raw["expected"]["external_links"]),
                 ),
             )
         )
@@ -136,7 +143,110 @@ def check_parser_conformance(
             )
         if actual.images != case.expected.images:
             failures.append(f"{case.name}: images {actual.images!r} != {case.expected.images!r}")
+        if actual.external_links != case.expected.external_links:
+            failures.append(
+                f"{case.name}: external_links {actual.external_links!r} != "
+                f"{case.expected.external_links!r}"
+            )
     return failures
+
+
+class MarkdownFactsParser(Protocol):
+    """The subset of the parser boundary needed by the Markdown facts suite."""
+
+    def parse_markdown(self, markdown: str) -> ParsedMarkdown:
+        """Parse one Markdown document into structured facts."""
+        ...
+
+
+@dataclass(frozen=True)
+class MarkdownFactsCase:
+    """One Markdown document and the exact facts every implementation must return."""
+
+    name: str
+    markdown: str
+    expected: ParsedMarkdown
+
+
+def load_markdown_fact_cases(path: Path = MARKDOWN_PARSE_CASES_PATH) -> list[MarkdownFactsCase]:
+    """Load and validate the checked-in Markdown fact cases.
+
+    Raises:
+        ValueError: If the file names another contract or version.
+    """
+    payload: Any = json.loads(path.read_text(encoding="utf-8"))
+    if payload.get("contract") != MARKDOWN_PARSE_CONTRACT_NAME:
+        raise ValueError(
+            f"expected contract {MARKDOWN_PARSE_CONTRACT_NAME!r}, "
+            f"got {payload.get('contract')!r}"
+        )
+    if payload.get("version") != MARKDOWN_PARSE_CONTRACT_VERSION:
+        raise ValueError(
+            f"expected contract version {MARKDOWN_PARSE_CONTRACT_VERSION}, "
+            f"got {payload.get('version')!r}"
+        )
+    return [
+        MarkdownFactsCase(
+            name=raw["name"],
+            markdown=raw["markdown"],
+            expected=ParsedMarkdown(
+                link_targets=list(raw["expected"]["link_targets"]),
+                template_targets=list(raw["expected"]["template_targets"]),
+                external_links=list(raw["expected"]["external_links"]),
+            ),
+        )
+        for raw in payload["cases"]
+    ]
+
+
+def check_markdown_conformance(
+    parser: MarkdownFactsParser,
+    cases: Iterable[MarkdownFactsCase] | None = None,
+) -> list[str]:
+    """Run the Markdown fact cases against ``parser``.
+
+    Returns:
+        Human-readable failure lines. An empty list means the implementation
+        satisfies the v1 Markdown fact contract.
+    """
+    failures: list[str] = []
+    for case in load_markdown_fact_cases() if cases is None else cases:
+        try:
+            actual = parser.parse_markdown(case.markdown)
+        except Exception as exc:  # noqa: BLE001 - one bad case must not hide the rest
+            failures.append(f"{case.name}: raised {type(exc).__name__}: {exc}")
+            continue
+        if actual.link_targets != case.expected.link_targets:
+            failures.append(
+                f"{case.name}: link_targets {actual.link_targets!r} != "
+                f"{case.expected.link_targets!r}"
+            )
+        if actual.template_targets != case.expected.template_targets:
+            failures.append(
+                f"{case.name}: template_targets {actual.template_targets!r} != "
+                f"{case.expected.template_targets!r}"
+            )
+        if actual.external_links != case.expected.external_links:
+            failures.append(
+                f"{case.name}: external_links {actual.external_links!r} != "
+                f"{case.expected.external_links!r}"
+            )
+    return failures
+
+
+def assert_markdown_conformance(
+    parser: MarkdownFactsParser,
+    cases: Iterable[MarkdownFactsCase] | None = None,
+) -> None:
+    """Assert that ``parser`` satisfies every Markdown fact case.
+
+    Raises:
+        AssertionError: Listing every failure when the implementation does not
+            satisfy the contract.
+    """
+    failures = check_markdown_conformance(parser, cases)
+    if failures:
+        raise AssertionError("markdown conformance failures:\n" + "\n".join(failures))
 
 
 def assert_parser_conformance(
@@ -244,10 +354,10 @@ def load_markdown_cases(path: Path = MARKDOWN_CASES_PATH) -> list[MarkdownCase]:
     ]
 
 
-def check_markdown_conformance(
+def check_markdown_render_conformance(
     renderer: Callable[[str], str], cases: Iterable[MarkdownCase] | None = None
 ) -> list[str]:
-    """Run the Markdown cases against ``renderer``; return failure lines."""
+    """Run the Markdown rendering cases against ``renderer``; return failure lines."""
     failures: list[str] = []
     for case in load_markdown_cases() if cases is None else cases:
         try:
@@ -260,10 +370,10 @@ def check_markdown_conformance(
     return failures
 
 
-def assert_markdown_conformance(
+def assert_markdown_render_conformance(
     renderer: Callable[[str], str], cases: Iterable[MarkdownCase] | None = None
 ) -> None:
-    """Assert that ``renderer`` satisfies every Markdown case."""
-    failures = check_markdown_conformance(renderer, cases)
+    """Assert that ``renderer`` satisfies every Markdown rendering case."""
+    failures = check_markdown_render_conformance(renderer, cases)
     if failures:
         raise AssertionError("markdown conformance failures:\n" + "\n".join(failures))

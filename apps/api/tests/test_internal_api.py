@@ -22,6 +22,16 @@ def _post(client: APIClient, payload: dict, token: str | None = TOKEN):
     )
 
 
+def _post_markdown(client: APIClient, payload: dict, token: str | None = TOKEN):
+    """POST to the internal Markdown fact endpoint with an optional token header."""
+    return client.post(
+        "/internal/v1/parse-markdown",
+        payload,
+        format="json",
+        HTTP_X_DJANKI_INTERNAL_TOKEN=token or "",
+    )
+
+
 def _get(client: APIClient, params: dict, token: str | None = TOKEN):
     """GET the internal search endpoint with an optional token header."""
     return client.get(
@@ -70,6 +80,32 @@ def test_internal_parse_returns_contract_v1_facts():
         "sections": [],
         "categories": [],
         "images": [],
+        "external_links": [],
+    }
+
+
+@override_settings(DJANKI_INTERNAL_TOKEN="")
+def test_internal_parse_markdown_is_absent_when_no_token_is_configured():
+    """An unset token disables the Markdown fact endpoint too."""
+    response = _post_markdown(APIClient(), {"markdown": "Hello"})
+
+    assert response.status_code == 404
+
+
+@override_settings(DJANKI_INTERNAL_TOKEN=TOKEN)
+def test_internal_parse_markdown_returns_contract_v1_facts():
+    """A valid call returns the Markdown fact shape and contract header."""
+    response = _post_markdown(
+        APIClient(),
+        {"markdown": "[[Foo]] {{Bar}} [x](https://e.com)"},
+    )
+
+    assert response.status_code == 200
+    assert response["X-Djanki-Contract"] == "markdown-parser/1"
+    assert response.data == {
+        "link_targets": ["Foo"],
+        "template_targets": ["Bar"],
+        "external_links": ["https://e.com"],
     }
 
 
@@ -87,6 +123,7 @@ def test_internal_parse_accepts_blank_and_preserves_whitespace():
         "sections": [],
         "categories": [],
         "images": [],
+        "external_links": [],
     }
 
     padded = _post(client, {"wikitext": "  #REDIRECT [[Foo]]  "})

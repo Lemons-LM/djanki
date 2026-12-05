@@ -207,8 +207,7 @@ def _external_links(wikitext: str) -> list[str]:
         if wikitext.startswith("[[", start):
             index = start + 2
             continue
-        remainder = wikitext[start + 1 :]
-        if not (remainder.startswith("http://") or remainder.startswith("https://")):
+        if not wikitext.startswith(("http://", "https://"), start + 1):
             index = start + 1
             continue
         end = wikitext.find("]", start + 1)
@@ -237,8 +236,11 @@ def _markdown_external_links(markdown: str) -> list[str]:
 
 
 def _is_absolute_http(url: str) -> bool:
-    """Return whether ``url`` is an absolute http(s) URL."""
-    parsed = urlsplit(url)
+    """Return whether ``url`` is a well-formed absolute http(s) URL."""
+    try:
+        parsed = urlsplit(url)
+    except ValueError:
+        return False
     return parsed.scheme in {"http", "https"} and bool(parsed.netloc)
 
 

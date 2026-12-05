@@ -6,9 +6,47 @@ use std::collections::BTreeMap;
 
 use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 
+use crate::parser::{is_absolute_http, link_targets, template_targets};
 use crate::render::{escape_html, render_wiki_link};
 
 const PLACEHOLDER: &str = "DJANKIMARKDOWNPLACEHOLDER{}END";
+
+/// Structured facts extracted from one Markdown document (markdown-parser/1).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ParsedMarkdown {
+    pub link_targets: Vec<String>,
+    pub template_targets: Vec<String>,
+    pub external_links: Vec<String>,
+}
+
+/// Extract wiki links, transclusions and absolute external links from Markdown.
+pub fn parse_markdown(text: &str) -> ParsedMarkdown {
+    let chars: Vec<char> = text.chars().collect();
+    let mut external_links: Vec<String> = Vec::new();
+    for event in Parser::new_ext(text, Options::empty()) {
+        if let Event::Start(Tag::Link { dest_url, .. }) = event {
+            let url = dest_url.as_ref();
+            if is_absolute_http(url) && !external_links.iter().any(|existing| existing == url) {
+                external_links.push(url.to_string());
+            }
+        }
+    }
+    ParsedMarkdown {
+        link_targets: dedupe(link_targets(&chars)),
+        template_targets: dedupe(template_targets(&chars)),
+        external_links,
+    }
+}
+
+fn dedupe(values: Vec<String>) -> Vec<String> {
+    let mut result: Vec<String> = Vec::new();
+    for value in values {
+        if !result.contains(&value) {
+            result.push(value);
+        }
+    }
+    result
+}
 
 /// Render one Markdown document to escaped HTML.
 pub fn render_markdown(text: &str, link_prefix: &str, images: &BTreeMap<String, String>) -> String {
