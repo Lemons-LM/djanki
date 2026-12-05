@@ -174,6 +174,7 @@ Development guides are in [development](development/index.md).
 - Template parser functions and magic words: `#if`, `#ifeq`, `#switch`, `#expr`,
   `#ifexist`, page/site magic words, with page context wiring.
 - Renderer nested tables and `class`/`id` table attributes, with conformance cases.
+- Browser page creation from a missing title (Markdown default).
 - Native Markdown content language (ADR 0015): `markdown` is the default content
   model, `markdown-v1` contract and CJK-safe emphasis, web UI/action=parse dispatch
   by content model, and MediaWiki edit restricted to wikitext pages.

@@ -12,5 +12,5 @@ class EditPageForm(forms.Form):
         strip=False,
         widget=forms.Textarea(attrs={"rows": 24, "cols": 90}),
     )
-    base_revid = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
+    base_revid = forms.IntegerField(min_value=0, widget=forms.HiddenInput)
     comment = forms.CharField(label="Edit summary", required=False, max_length=500)

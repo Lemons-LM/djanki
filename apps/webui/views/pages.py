@@ -21,11 +21,12 @@ from apps.core.exceptions import (
     PermissionDenied,
     RedirectLoop,
     RevisionNotFound,
+    TitleConflict,
 )
 from apps.core.namespaces import FILE, namespace_name
 from apps.core.permissions import can, can_review_suppressed
 from apps.core.services.diff import diff_revisions
-from apps.core.services.pages import edit_page
+from apps.core.services.pages import create_page, edit_page
 from apps.core.services.parser import render_markdown_text, render_wikitext
 from apps.core.services.revisions import get_revision_state, resolve_revision
 from apps.core.services.titles import resolve_title
@@ -45,7 +46,21 @@ def page_view(request, title: str) -> HttpResponse:
         file_response = _file_view(request, title)
         if file_response is not None:
             return file_response
-        raise Http404 from exc
+        try:
+            normalized = normalize_title(title)
+        except InvalidTitle:
+            raise Http404 from exc
+        if normalized.namespace == FILE or not can(request.user, "read"):
+            raise Http404 from exc
+        return render(
+            request,
+            "webui/missing.html",
+            {
+                "title": normalized.full_title,
+                "edit_url": reverse("wiki-edit", kwargs={"title": normalized.full_title}),
+            },
+            status=404,
+        )
     except (InvalidTitle, RedirectLoop) as exc:
         raise Http404 from exc
 
@@ -134,7 +149,9 @@ def edit_view(request, title: str) -> HttpResponse:
 
     try:
         resolution = resolve_title(title)
-    except (InvalidTitle, PageNotFound, RedirectLoop) as exc:
+    except PageNotFound:
+        return _missing_edit_view(request, title)
+    except (InvalidTitle, RedirectLoop) as exc:
         raise Http404 from exc
 
     page = resolution.page
@@ -297,3 +314,36 @@ def watch_view(request, title: str) -> HttpResponse:
         resolution.canonical_binding.display_title,
     )
     return HttpResponseRedirect(reverse("wiki-page", kwargs={"title": canonical_title}))
+
+
+def _missing_edit_view(request, title: str) -> HttpResponse:
+    """Create a page from the browser when the title does not exist yet."""
+    try:
+        normalized = normalize_title(title)
+    except InvalidTitle as exc:
+        raise Http404 from exc
+    if not can(request.user, "edit"):
+        return HttpResponseForbidden("You do not have permission to create pages.")
+
+    if request.method == "GET":
+        form = EditPageForm(initial={"main": "", "base_revid": 0})
+        return _render_edit_form(request, normalized.full_title, form)
+
+    form = EditPageForm(request.POST)
+    if not form.is_valid():
+        return _render_edit_form(request, normalized.full_title, form, status=400)
+    try:
+        create_page(
+            title=normalized.display,
+            namespace=normalized.namespace,
+            main_content=form.cleaned_data["main"],
+            author=request.user,
+            comment=form.cleaned_data["comment"],
+            content_model=ContentModel.MARKDOWN,
+        )
+    except (ContentValidationError, InvalidTitle, TitleConflict) as exc:
+        form.add_error(None, exc.message if hasattr(exc, "message") else str(exc))
+        return _render_edit_form(request, normalized.full_title, form, status=400)
+    except PermissionDenied:
+        return HttpResponseForbidden("You do not have permission to create pages.")
+    return HttpResponseRedirect(reverse("wiki-page", kwargs={"title": normalized.full_title}))

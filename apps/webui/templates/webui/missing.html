@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ title }} (missing)</title>
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a href="{% url 'wiki-home' %}">Home</a> ·
+        <a href="{% url 'wiki-search' %}">Search</a>
+      </nav>
+      <h1>{{ title }}</h1>
+      <p>This page does not exist yet.</p>
+      <p><a href="{{ edit_url }}">Create this page</a></p>
+    </main>
+  </body>
+</html>

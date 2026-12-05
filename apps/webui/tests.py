@@ -423,3 +423,42 @@ def test_webui_watchlist_requires_login(user):
     response = Client().get("/watchlist/")
 
     assert response.status_code == 403
+
+
+def test_missing_page_offers_creation_and_creates_markdown(user):
+    """A missing title links to the editor, which creates a Markdown page."""
+    client = Client()
+    client.force_login(user)
+
+    missing = client.get("/wiki/Brand New Page")
+    form = client.get("/wiki/Brand New Page/edit")
+    created = client.post(
+        "/wiki/Brand New Page/edit",
+        {"main": "# New page", "base_revid": 0, "comment": "create"},
+    )
+
+    assert missing.status_code == 404
+    assert b"Create this page" in missing.content
+    assert form.status_code == 200
+    assert created.status_code == 302
+
+    from apps.core.models.page import Page
+
+    page = Page.objects.get(
+        title_bindings__display_title="Brand New Page",
+        title_bindings__released_at__isnull=True,
+    )
+    assert page.current_revision is not None
+    assert page.current_revision.slots.get(role="main").content.content_model == "markdown"
+    rendered = client.get("/wiki/Brand_New_Page")
+    assert b"<h1>New page</h1>" in rendered.content
+
+
+def test_anonymous_cannot_create_pages(user):
+    """Creation follows the edit permission."""
+    response = Client().post(
+        "/wiki/Anonymous Page/edit",
+        {"main": "Text", "base_revid": 0, "comment": ""},
+    )
+
+    assert response.status_code == 403

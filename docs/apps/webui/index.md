@@ -7,8 +7,8 @@ through `apps.core.services.titles.resolve_title`, permanently redirect aliases 
 redirect pages to the canonical title, and render the main slot through
 `render_markdown_text()` for Markdown pages or `render_wikitext()` for wikitext
 pages: headings, internal links, lists and emphasis are HTML, and all
-other source text is escaped. The edit form calls `edit_page()` with the displayed
-revision ID and preserves drafts on edit conflicts. Template transclusion is applied
+other source text is escaped. The edit form calls `edit_page()` with the displayed revision ID, or `create_page()`
+with `base_revid=0` for a missing title, and preserves drafts on edit conflicts. Template transclusion is applied
 before rendering. Linked uploaded files render through an image map, including `thumb` figures,
 `NNpx` widths and captions; broader navigation and non-numeric image sizing remain.
 
@@ -20,7 +20,7 @@ before rendering. Linked uploaded files render through an image map, including `
 | `/wiki/{title}` | `pages.page_view` | Read a page, canonicalize titles, `?oldid=` permalink, `?diff=` unified diff |
 | `/wiki/File:{name}` | `pages.page_view` (`_file_view`) | File description page with metadata and download link |
 | `/wiki/{title}/history` | `navigation.history_view` | Paginated revision history with permalinks |
-| `/wiki/{title}/edit` | `pages.edit_view` | Edit the main slot through `edit_page()` |
+| `/wiki/{title}/edit` | `pages.edit_view` | Edit the main slot; creates a new Markdown page when the title is missing |
 | `/r/{revid-or-slug}` | `navigation.revision_view` | Render one revision with metadata |
 | `/recent-changes/` | `navigation.recent_changes_view` | Newest visible revisions across the wiki |
 | `/search/` | `navigation.search_view` | Search form and current-revision results |
