@@ -1,0 +1,188 @@
+# API 应用
+
+REST API 使用 Django REST Framework，OpenAPI 由 `drf-spectacular` 生成。参见 [ADR 0006](../../arch/decisions/0006-drf-api-and-versioning.md)。
+
+## 基础 URL
+
+- `/api/v1/` — REST 端点
+- `/internal/v1/` — 服务间端点，从公共 schema 中排除，并受共享的 `DJANKI_INTERNAL_TOKEN` 门控（`POST parse`、`GET search`）
+- `/api/schema/` — OpenAPI 文档
+- `/api/docs/` — Swagger UI
+
+## 认证
+
+- 面向浏览器客户端的会话认证。
+- 面向工具的令牌认证（`rest_framework.authtoken`）。
+- 机器人凭证使用 `Authorization: Bot <credential-uuid>:<secret>`；密钥由 `/api/v1/bot-credentials/` 一次性签发，并且只以密码哈希形式存储。
+- OAuth2 bearer 令牌通过配置的 HTTPS 内省端点校验，并映射到已有的 Djanki 用户名。
+- 匿名读取遵循 `SiteConfig.anonymous_read`；匿名写入会被拒绝。
+
+## 端点
+
+| 方法 | 路径 | 用途 |
+| --- | --- | --- |
+| GET/POST | `/api/v1/pages/` | 列出或创建页面（`content_model` 默认为 `markdown`） |
+
+页面创建接受 `content_model`（默认为 `markdown`，为兼容性可使用 `wikitext`/`text`）。编辑会保留槽位现有的内容模型；MediaWiki `action=edit` 只能编辑 wikitext 页面，并以 wikitext 创建新页面。
+| GET | `/api/v1/operations/` | 按事件、目标和时间过滤的分页操作 |
+| GET | `/api/v1/search/?q=...` | 搜索当前页面标题、文本和属性 |
+| POST | `/api/v1/bot-credentials/` | 签发一次性机器人密钥（需要用户权限管理权限） |
+| DELETE | `/api/v1/bot-credentials/{uuid}/` | 撤销机器人密钥 |
+| POST | `/api/v1/files/` | 上传文件或创建新版本（multipart） |
+| GET | `/api/v1/files/{id}/` | 以附件形式下载文件 |
+| GET | `/api/v1/files/{id}/revisions/` | 文件上传历史 |
+| POST | `/api/v1/files/{id}/move` | 移动文件标题 |
+| GET | `/api/v1/recent-changes/` | 可见页面修订的按时间倒序分页摘要 |
+| GET | `/api/v1/pages/{id}/` | 页面元数据 |
+| DELETE | `/api/v1/pages/{id}/` | 软删除 |
+| POST | `/api/v1/pages/{id}/edit` | 创建修订 |
+| GET | `/api/v1/pages/{id}/revisions/` | 分页历史 |
+| POST | `/api/v1/pages/{id}/restore` | 恢复软删除的页面 |
+| POST | `/api/v1/pages/{id}/move` | 重命名、重定向或交换 |
+| POST | `/api/v1/pages/{id}/protect` |
+| POST/DELETE | `/api/v1/pages/{id}/watch` |
+| GET | `/api/v1/watchlist/` | 设置保护 |
+| GET | `/api/v1/revisions/{lookup}/` | 按 revid 或 `p42-r7` 获取修订，含主槽位大小和 SHA-1 |
+| GET | `/api/v1/revisions/{lookup}/slots/` | 仅槽位映射 |
+| GET | `/api/v1/titles/?title=...&namespace=0` | 解析标题/别名/重定向 |
+| GET | `/api/v1/titles/bindings/?title=...` | 绑定历史 |
+| GET | `/api/v1/categories/members/?title=...&namespace=14` | 分类的活跃成员 |
+| GET | `/api/v1/categories/bindings/?title=...&namespace=14` | 成员区间历史 |
+| POST | `/api/v1/users/{id}/block` | 创建用户封禁 |
+| POST | `/api/v1/users/{id}/unblock` | 解除活跃的用户封禁 |
+| GET | `/api/v1/users/{id}/blocks/` | 封禁历史 |
+| POST | `/api/v1/blocks/` | 封禁用户、IP 或 CIDR 范围（恰好一个 `target_*` 字段） |
+| POST | `/api/v1/blocks/lift` | 解除任意目标类型的封禁 |
+| GET | `/api/v1/blocks/ip/?ip=...` | 覆盖某 IP 的活跃封禁 |
+| GET | `/api/v1/revisions/{lookup}/diff/?against=...` | 槽位级比较（默认：父修订） |
+| GET | `/api/v1/namespaces/` | 命名空间注册表：ID、名称、大小写规则 |
+| GET | `/api/v1/pages/{id}/paragraphs/?revid=...` | 段落列表，含逐段落锁 |
+| POST | `/api/v1/pages/{id}/paragraphs/lock/` | 申请独占段落锁 |
+| DELETE | `/api/v1/pages/{id}/paragraphs/lock/{index}/` | 释放调用者的锁 |
+| POST | `/api/v1/pages/{id}/edit-paragraphs/` | 段落级编辑：修订或待处理提议 |
+| GET | `/api/v1/pages/{id}/merge-proposals/?status=...` | 供审核的合并提议 |
+| GET | `/api/v1/pages/{id}/merge-proposals/{pid}/` | 含逐段落状态的提议详情 |
+| POST | `/api/v1/pages/{id}/merge-proposals/{pid}/decide/` | 采纳/拒绝段落 |
+| POST | `/api/v1/pages/{id}/merge-proposals/{pid}/apply/` | 将已采纳段落落为修订 |
+| POST | `/api/v1/pages/{id}/merge-proposals/{pid}/withdraw/` | 撤回待处理提议 |
+| GET/POST | `/api.php` | MediaWiki 兼容的 `query`/`parse` 和写入操作 |
+
+`/api/v1/operations/` 接受可选的 `event`、`target_type`、`target_id`、`target_title`、`since` 和 `until` 过滤器；`since` 与 `until` 是包含端点的 ISO-8601 时间戳。除非调用者拥有已删除内容审核权限（`core.delete_page` 或 `core.suppress_page`），否则删除/恢复事件会被隐藏；没有 `user.block_user` 时，`ip` 和 `ip_range` 目标会被隐藏。
+
+读取端点需要 `read` 权限：`/api/v1/categories/members/`、`/api/v1/categories/bindings/`、`/api/v1/titles/bindings/`、`/api/v1/users/{id}/blocks/`、`/api/v1/blocks/ip/` 以及 MediaWiki `meta=siteinfo`。页面级隐藏由 `core.suppress_page` 门控，删除由 `core.delete_page`（或 `core.suppress_page`）门控；没有这些权限的调用者，标题与分类绑定历史会隐藏已隐藏/已删除的页面标题。
+
+页面响应包含：
+
+- `protection` — 活跃的 `action → level` 映射
+- `protections` — 完整的结构化保护行（级别、过期时间、设置者、原因）
+- `categories` — 活跃的分类标题
+
+## 写入契约
+
+每次编辑、移动、删除、恢复和保护变更都需要 `base_revid`。不匹配会返回 `409 edit_conflict`，且数据库保持不变。
+
+```json
+{
+  "base_revid": 12,
+  "comment": "Update title",
+  "properties": {
+    "schema": 1,
+    "titles": {"primary": "Main Page", "aliases": ["Home"]}
+  },
+  "additional_slots": {
+    "footer": {"content_model": "text", "content": "Page footer"}
+  }
+}
+```
+
+页面创建和编辑接受 `additional_slots`。每个附加槽位把角色名映射到 `{"content_model": "...", "content": ...}`；未变更的槽位会被复用或自动携带。
+
+## 错误包络
+
+```json
+{
+  "error": {
+    "code": "edit_conflict",
+    "message": "The page changed since base_revid",
+    "details": {"base_revid": 10, "current_revid": 11, "current_slug": "p7-r5"}
+  }
+}
+```
+
+领域错误映射为：400 校验/标题/内容/封禁错误，403 权限，404 页面/修订/用户未找到，409 编辑/标题冲突或重定向循环。
+
+## 封禁请求
+
+```json
+{
+  "reason": "vandalism",
+  "expires_at": "2026-12-01T00:00:00Z",
+  "autoblock": false,
+  "no_create": false
+}
+```
+
+`expires_at` 可为 `null` 表示无限期封禁。过去的过期时间、自我封禁以及针对已删除用户的封禁会返回 `400 invalid_block`。
+
+## 保护请求
+
+```json
+{
+  "base_revid": 12,
+  "protection": {"edit": "sysop", "move": "autoconfirmed"},
+  "expires_at": "2026-12-01T00:00:00Z",
+  "reason": "edit war",
+  "cascade": true
+}
+```
+
+`expires_at` 作用于请求中的每个操作。使用级别 `open` 可移除保护。`cascade` 会把配置的级别应用到受保护页面直接或间接嵌入的页面。每次变更都会追加一行保护日志。
+
+## 段落编辑
+
+参见 [ADR 0013](../../arch/decisions/0013-paragraph-locks-and-merge-proposals.md)。
+
+```json
+{
+  "base_revid": 12,
+  "paragraphs": [{"index": 1, "text": "Rewritten paragraph"},
+                 {"index": 3, "text": "New paragraph", "insert": true},
+                 {"index": 4, "deleted": true}],
+  "comment": "Copy edit",
+  "apply": false
+}
+```
+
+- 当 `base_revid` 为当前值时，响应为 `{"result": "revision", ...}`。
+- 当 base 已过期时，服务会进行三方合并：在没有段落冲突时，`apply: true` 会将合并后的文本落库（`"auto_merged": true`）；否则默认返回 `{"result": "proposal", ...}` —— 一个待审核的产物。后续编辑者可以列出提议，逐项决定 `adopted`/`rejected`，然后 `apply` 会将已采纳的段落落为新修订（响应会报告 `overridden_indices` 和 `skipped_indices`）。
+- 段落锁：通过 `POST .../paragraphs/lock/`（`{"paragraph_index": 1, "base_revid": 12, "ttl_seconds": 900}`）申请，通过 `DELETE .../paragraphs/lock/1/` 释放。对已被他人锁定段落的提交修改会返回 `409 paragraph_locked`；当段落文本发生变化时，锁锚点会自动失效。
+
+领域错误：409 `paragraph_locked`、404 `merge_proposal_not_found`、409 `invalid_merge_proposal_state`。
+
+## MediaWiki 兼容性
+
+`/api.php` 支持一个刻意保持精简的 `action=query/parse/edit/move/delete/undelete/protect/upload` 子集。查询使用 GET；编辑和移动使用 POST 并需要 `baserevid`。可识别来自当前命名空间注册表的命名空间前缀。请求会转换为与 REST 相同的核心服务；不支持的操作和属性不会被模拟。成功时使用 MediaWiki 风格的响应对象，而错误仍保留 Djanki 的标准错误包络。领域模型保持独立于 MediaWiki 的响应结构。
+
+`action=delete` 与 `action=undelete` 仅支持 POST，接受 `title` 以及可选的 `baserevid`/`reason`，并调用 `delete_page` / `restore_page`；服务会强制删除权限。Undelete 通过其已释放的标题绑定历史找到软删除的页面。
+
+`action=upload` 仅支持 POST multipart，接受 `file` 以及可选的 `filename` 和 `comment`，并通过文件服务存储文件（文件服务会强制上传权限）。
+
+`action=protect` 仅支持 POST，接受 `title`、MediaWiki `edit=sysop|move=autoconfirmed` 形式的 `protections`、可选的 ISO-8601 或 `infinite` 的 `expiry`，以及 `reason`，然后使用解析后的映射调用 `protect_page`。
+
+`action=watch`（POST）将页面加入或移出调用者的监视列表；传入 `unwatch=true` 可移除。
+
+`action=parse`（GET 或 POST）接受 `page`（或 `title`）以及命名空间，返回 `parse: {title, pageid, revid, text: {"*": html}}`，其中 HTML 由 `expand_templates` + `render_wikitext` 在调用者的读取权限下生成。
+
+`action=query` 支持 `list=allpages|allimages|allusers|allcategories|search|recentchanges|prefixsearch|logevents|watchlist` 作为 `title` 的替代。`allpages` 返回按命名空间和标题排序的活跃主标题（使用 `aplimit`）；`search` 使用搜索服务，接受 `srsearch`/`srlimit`，返回页面 ID、标题和摘要；`recentchanges` 返回按时间倒序的编辑行（`rclimit`），含 revid、old_revid、用户、时间戳、注释和标志；`prefixsearch` 按规范化前缀匹配活跃标题（`pssearch`/`pslimit`）；`watchlist` 列出已登录调用者监视的页面（`wllimit`）；`allusers` 和 `allcategories` 枚举活跃账户和分类标题（`aulimit`/`aufrom`、`aclimit`/`acfrom`）；`allimages` 列出活跃文件记录，含 `ailimit`/`aifrom` 和下载 URL；`logevents` 将操作日志条目映射为 MediaWiki 日志类型/操作（`letype`/`lelimit`），并在没有删除审核权限时隐藏删除日志。没有审核权限时，已删除和已隐藏页面会被隐藏；未知的 list 模块或日志类型会返回 `400`。
+
+列表模块支持 MediaWiki 续页：还有更多行时，响应会包含 `continue: {"continue": "||", "<module>continue": token}`；把每个续页键都回传（包括 `continue`）以获取下一页。`allpages`/`prefixsearch` 的令牌是标题键，而 `search`/`recentchanges`/`logevents` 的令牌是偏移量。模块耗尽时会省略 `continue`。
+
+`action=query` 支持不带标题的 `meta=siteinfo|userinfo`：`siteinfo` 返回站点名称、命名空间注册表以及页面/文件计数；`userinfo` 返回调用者的 id/name/groups 或匿名标记。未知的 meta 会返回 `400`。
+
+`action=query` 支持 `prop=info|revisions|categories|links|images|imageinfo|fileusage`。`inprop=url|protection` 会向 `prop=info` 添加 `fullurl` 和 MediaWiki 风格的 `editurl`（`/wiki/{title}?action=edit`），以及活跃保护行；未知的 inprop 会返回 `400`。`categories` 读取 properties 槽位并输出已注册的分类命名空间标题；`links` 使用解析器的链接提取，去除片段、去重并解析命名空间前缀；`images` 将唯一文件链接列为 File 命名空间标题；对 File 标题使用 `imageinfo` 会返回本地元数据（`url`、`size`、`sha1`、`mime`、`timestamp`、`user`）或 MediaWiki 的 `missing` 标记；`fileusage` 列出使用该文件的可见页面。使用 `prop=revisions` 时，`rvlimit`（1–500，默认 10）和 `rvprop=ids|timestamp|user|comment|size|flags|content` 选择返回字段；修订按时间倒序，没有删除/隐藏审核权限时已隐藏修订会被隐藏，`content` 以经典的 `"*"` 键返回。未知的 prop 或 rvprop 会返回 `400`，而不是被忽略。
+
+## 测试
+
+```bash
+uv run pytest apps/api/tests -q
+```

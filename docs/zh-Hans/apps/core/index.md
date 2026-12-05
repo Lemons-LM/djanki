@@ -1,0 +1,116 @@
+# Core 应用
+
+`apps/core` 负责页面、修订、内容槽位、标题绑定、重定向、站点配置以及写入服务。参见[项目架构](../../arch/project.md)和 [ADR 索引](../../arch/decisions/index.md)。
+
+## 内容语言
+
+主槽位的 `content_model` 默认为 `markdown`（ADR 0015）。为兼容 MediaWiki 仍保留 `wikitext`；`edit_page` 会保留当前模型，`create_page` 接受显式的文本模型。渲染会根据该字段分派。
+
+## 模型
+
+| 模型 | 用途 |
+| --- | --- |
+| `Content` | 不可变的规范内容，以 `(content_model, sha1)` 去重 |
+| `Revision` | 一次编辑；全局 `id` 即 revid，`(page, page_rev_number)` 唯一 |
+| `RevisionSlot` | 修订中的命名内容角色：`main` 或 `properties` |
+| `Page` | 命名空间、当前修订、修订计数器、重定向目标、标志 |
+| `PageProtection` | 每个页面/操作的当前结构化保护及其过期时间 |
+| `ProtectionLog` | 仅追加的保护级别变更历史 |
+| `TitleBinding` | 带释放历史、可重建的标题投影 |
+| `LinkBinding` | 针对活跃标题解析、可重建的 `[[...]]`/`{{...}}` 引用投影 |
+| `ExternalLinkBinding` | 带释放历史、可重建的绝对 URL 投影 |
+| `SiteConfig` | 站点名称、匿名读取、站点级权限的单例 |
+| `ParagraphLock` | 锚定段落内容的独占段落编辑锁 |
+| `MergeProposal` | 自动生成、等待编辑审核的段落合并结果 |
+| `MergeProposalItem` | 提议中的单个段落变更及其审核决定 |
+| `OutboxEvent` | 带版本化投递包络的事务性发件箱行 |
+
+每个修订始终恰好有两个槽位。未变更的槽位会复用先前的 `Content` 行，因此属性编辑不会重复文本，文本编辑也不会重复 properties JSON。
+
+## 服务
+
+| 模块 | 公共函数 |
+| --- | --- |
+| `services/content.py` | `canonicalize`, `get_or_create_content`, `validate_properties`, `default_properties` |
+| `services/revisions.py` | `create_revision`, `get_revision_state`, `resolve_revision`, `edit_conflict` |
+| `services/pages.py` | `create_page`, `edit_page`, `delete_page`, `restore_page`, `suppress_revision` |
+| `services/protection.py` | `protect_page`（为兼容性从 `services.pages` 重新导出） |
+| `services/titles.py` | `sync_title_bindings`, `resolve_title`, `rebuild_title_bindings` |
+| `services/links.py` | `sync_link_bindings`, `rebuild_link_bindings` |
+| `services/gc.py` | `gc_unreferenced_content` |
+| `services/moves.py` | `move_page`（重命名、重定向、交换） |
+| `services/paragraphs.py` | `split_paragraph_segments`, `join_segments`, `apply_paragraph_ops`, `three_way_merge`, `hunks_from_ops` |
+| `services/locks.py` | `claim_paragraph_lock`, `release_paragraph_lock`, `active_paragraph_locks`, `locked_paragraph_conflicts` |
+| `services/proposals.py` | `submit_paragraph_edit`, `decide_merge_proposal`, `apply_merge_proposal`, `withdraw_merge_proposal` |
+| `services/parser.py` | `parse_wikitext`, `parse_markdown_facts`, `parse_cache`, `render_wikitext`, `WikitextParser` 协议 —— 解析器边界 |
+| `services/events.py` | `record_event`、载荷构建器 —— 事务性发件箱记录 |
+| `services/outbox.py` | `relay_outbox`, `resolve_sink`, `log_sink` —— 发件箱投递 |
+| `projections.py` | `register_projection_sync`, `register_projection_release`, `sync_projections`, `release_projections` —— 投影注册表 |
+| `hooks.py` | `register_hook`, `dispatch_hook`, `emit_operation` —— 同步事件钩子 |
+
+每个公共服务都是原子的并会做权限检查。编辑、移动、删除、恢复和保护变更都必须提供 `base_revid`；过期的值在所有地方都会抛出相同的 `edit_conflict` 载荷结构（由 `edit_conflict()` 构建）。成功的核心写入命令返回 `WriteResult[T]`；预期内的失败仍会抛出类型化的领域异常，调用方会显式解包命令值。修订始终包含 `main` 和 `properties` 槽位，也可以包含具有任意非空内容模型标识符的命名附加槽位。未变更的附加槽位会自动携带；写入可通过 REST 的 `additional_slots` 映射创建或替换它们。
+
+`create_revision()` 会调用投影注册表（`projections.py`），因此标题以及所有已注册投影（分类、文件使用、模板、链接和搜索）都在同一个事务中从同一个 properties 对象派生。参见 [ADR 0011](../arch/decisions/0011-projection-registry-and-parser-boundary.md)。删除页面会释放标题绑定和分类绑定；恢复会重新同步它们，如果标题已被占用则会以 `TitleConflict` 失败。生命周期钩子在领域事务内同步运行；钩子失败会回滚写入。`apps.special` 订阅规范化的 `operation` 事件以持久化统一操作日志。
+
+## 结构化保护
+
+`PageProtection` 每个 `(page, action)` 一行，`expires_at` 可为空，并带一个 `cascade` 标志。级联保护通过 template 应用的 `TemplateBinding` 投影传播，包括嵌套嵌入（最多十跳）。`Page.protection_level(action)` 返回活跃级别或 `open`。`ProtectionLog` 记录每次级别/过期时间变更，含操作者、原因和当前修订。`services/protection.py::protect_page()` 校验操作和级别，要求 `core.protect_page`，并以原子方式更新行和日志。不再有自由形式的 `Page.protection` JSON 字段。每个级别需要哪个用户组是数据（`permissions.LEVEL_REQUIREMENTS`），而不是内联分支。
+
+## 标题与 URL
+
+`properties.titles` 是事实来源：
+
+```json
+{"schema": 1, "titles": {"primary": "Main Page", "aliases": ["Home"]}}
+```
+
+- 主标题决定规范 URL 和页面标题。
+- 别名可解析到页面；Web 层应 301 到主标题。
+- 重定向页面是带 `redirect_target` 的普通 `Page`；其标题按常规绑定。`create_page` 和 `edit_page` 会在写入事务内将指针与 `properties.redirect` 同步，因此移除的重定向会被清除。
+- 移除或更改标题会释放绑定；绑定永远不会被删除。查询 `TitleBinding` 可获得完整历史。
+- 标题规范化在 Python 侧完成：NFC、下划线/空格、空白折叠、命名空间的首字母或大小写敏感规则，以及限制为 255 个字符和 255 个 UTF-8 字节的 `casefold()` 唯一键。字节限制独立于字符限制进行检查。
+
+### 命名空间注册表
+
+可以通过设置中的 `DJANKI_NAMESPACES` 扩展或覆盖内置命名空间，以非负命名空间 ID 为键。每个条目必须定义唯一的 `name` 和 `case` 规则（`first-letter` 或 `case-sensitive`）；当偶数命名空间 ID 和下一个奇数 ID 都注册时，它们会配对为讨论命名空间。例如：
+
+```python
+DJANKI_NAMESPACES = {
+    100: {"name": "Module", "case": "first-letter"},
+    101: {"name": "Module talk", "case": "case-sensitive"},
+}
+```
+
+注册表为标题前缀解析、大小写规范化、命名空间校验以及 `GET /api/v1/namespaces/` 提供数据。
+
+## 修订标识
+
+- `Revision.id` — 全局 revid，兼容 MediaWiki。
+- `Revision.slug` — `p{page_id}-r{page_rev_number}`，用于可读的固定链接。
+- `Revision.parse_slug()` 解析 slug；查找时会校验两个字段。
+
+## 段落编辑、锁与合并提议
+
+段落级编辑是对整页通道的补充（参见 [ADR 0013](../arch/decisions/0013-paragraph-locks-and-merge-proposals.md)）：
+
+- `services/paragraphs.py` 是纯文本机制：无损段落切分（连续空行和标题行会切分块）、从操作重建，以及段落级 diff3（`three_way_merge`），它直接接受提交者声明的 hunk（`hunks_from_ops`），因此独立的相邻变更永远不会被合并。
+- `services/locks.py` 管理 `ParagraphLock` 行：内容锚定（base revid + 段落 SHA-1）、TTL 上限、在过期或段落文本变化时惰性失效。`submit_paragraph_edit` 和 `apply_merge_proposal` 会拒绝修改/删除被他人活跃锁覆盖的目标；插入永远不会被阻止。
+- `services/proposals.py` 提交段落编辑：base 为当前值时立即落为修订，base 过期时会对当前文本进行三方合并，并——默认情况下——将逐段落结果保存为待处理的 `MergeProposal`，供后续编辑者逐段采纳/拒绝。在零冲突时 `apply=True` 会直接自动合并。应用时会按内容把已采纳段落重新锚定到当前文本上，并报告覆盖（原地重写）和跳过（段落已删除）。
+- 段落操作仅适用于文本型 `main` 槽位；整页 `edit_page` 通道不受段落锁约束。
+
+新增领域错误：`paragraph_locked`（409）、`merge_proposal_not_found`（404）、`invalid_merge_proposal_state`（409）。
+
+## 管理命令
+
+- `rebuild_title_bindings [--check]` — 从当前修订重建标题投影。
+- `rebuild_link_bindings [--check]` — 从每个当前修订重建 `LinkBinding` 和 `ExternalLinkBinding` 行并报告漂移。
+- `gc_content [--check] [--batch-size N]` — 删除没有任何修订槽位引用的 `Content` 行，并报告回收的字节数。有引用的行永远不会被触碰（`RevisionSlot.content` 为 `on_delete=PROTECT`）。
+- `relay_outbox [--limit N] [--sink dotted.path]` — 将待处理的 `OutboxEvent` 行投递到 sink（默认 `DJANKI_OUTBOX_SINK`，会记录 JSON），标记为已投递，并记录失败以供重试。包络为 [events-v1](../../contracts/events-v1.md)；投递至少一次，并以事件 UUID 为键。
+
+## 测试
+
+```bash
+uv run pytest apps/core/tests -q
+```
+
+测试覆盖槽位不变量、内容去重、过期 `base_revid` 回滚、标题/别名及释放历史、移动/重定向/交换、删除/恢复、结构化保护与过期、被封禁的编辑者以及重建的幂等性。段落机制由 `test_paragraph_merge.py`（切分 + diff3）、`test_paragraph_locks.py`（锁生命周期）和 `test_merge_edits.py`（提交、审核、应用）覆盖。
