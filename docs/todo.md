@@ -126,6 +126,8 @@ tracks the remaining work. Development guides are in
   `rel=nofollow`, escaped labels), with new render-v1 conformance cases.
 - MediaWiki `list=logevents`: operation-log entries mapped to log type/action with
   `letype`/`lelimit`, hiding delete logs from callers without the delete review right.
+- MediaWiki continuation for `allpages`, `prefixsearch`, `search`, `recentchanges`
+  and `logevents`, with module tokens and the generic `continue` marker.
 
 ## Remaining backlog
 
@@ -145,7 +147,7 @@ removed. The items below are the gaps verified against the code on 2026-12-05.
 | Item | Location | Acceptance |
 | --- | --- | --- |
 | Remaining renderer features | `apps/parser` | Tables, image/file links, definitions and full template grammar render without violating render-v1 escaping; each addition extends the checked-in cases. |
-| Broader MediaWiki action coverage | `apps/api/mediawiki/` | Continuation tokens and additional write actions translate to core services with no domain logic in the adapter. |
+| Broader MediaWiki action coverage | `apps/api/mediawiki/` | Additional write actions (`delete`, `undelete`, `protect`) and remaining prop/list modules translate to core services with no domain logic in the adapter. |
 
 ### P3 — engineering and operations
 

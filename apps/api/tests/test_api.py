@@ -502,6 +502,61 @@ def test_mediawiki_query_list_recentchanges(api_client):
     assert rows[0]["minor"] is False
 
 
+def test_mediawiki_allpages_continuation_round_trips(api_client):
+    """``apcontinue`` returns the next page of titles and stops when exhausted."""
+    for title in ("Alpha Page", "Bravo Page", "Charlie Page"):
+        api_client.post("/api/v1/pages/", {"title": title, "main": "Text"}, format="json")
+
+    first = api_client.get("/api.php", {"action": "query", "list": "allpages", "aplimit": 2})
+    token = first.data["continue"]["apcontinue"]
+    assert first.data["continue"]["continue"] == "||"
+    assert len(first.data["query"]["allpages"]) == 2
+
+    second = api_client.get(
+        "/api.php",
+        {
+            "action": "query",
+            "list": "allpages",
+            "aplimit": 2,
+            "apcontinue": token,
+            "continue": "||",
+        },
+    )
+
+    assert second.status_code == 200
+    assert [row["title"] for row in second.data["query"]["allpages"]] == ["Charlie Page"]
+    assert "continue" not in second.data
+
+
+def test_mediawiki_search_continuation_round_trips(api_client):
+    """``srcontinue`` pages through search hits by offset."""
+    for title in ("Search One", "Search Two", "Search Three"):
+        api_client.post(
+            "/api/v1/pages/",
+            {"title": title, "main": "shared lighthouse text"},
+            format="json",
+        )
+
+    first = api_client.get(
+        "/api.php",
+        {"action": "query", "list": "search", "srsearch": "lighthouse", "srlimit": 2},
+    )
+    second = api_client.get(
+        "/api.php",
+        {
+            "action": "query",
+            "list": "search",
+            "srsearch": "lighthouse",
+            "srlimit": 2,
+            "srcontinue": first.data["continue"]["srcontinue"],
+        },
+    )
+
+    assert len(first.data["query"]["search"]) == 2
+    assert len(second.data["query"]["search"]) == 1
+    assert "continue" not in second.data
+
+
 def test_mediawiki_query_list_search_uses_the_search_service(api_client):
     """``list=search`` returns page hits with snippets."""
     created = api_client.post(

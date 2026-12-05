@@ -200,6 +200,12 @@ type/action (`letype`/`lelimit`) and hides delete logs without the delete review
 Deleted and suppressed pages are hidden without the review rights; unknown list
 modules or log types are a `400`.
 
+List modules support MediaWiki continuation: a response that has more rows includes
+`continue: {"continue": "||", "<module>continue": token}`; send every continuation
+key back (including `continue`) to fetch the next page. `allpages`/`prefixsearch`
+tokens are title keys, while `search`/`recentchanges`/`logevents` tokens are offsets.
+An exhausted module omits `continue`.
+
 `action=query` supports `prop=info|revisions|categories|links`. `categories` reads
 the properties slot and emits registered category-namespace titles; `links` uses the
 parser's link extraction, strips fragments, deduplicates and resolves namespace

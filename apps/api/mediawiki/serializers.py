@@ -36,21 +36,28 @@ class MediaWikiActionSerializer(serializers.Serializer):
     pslimit = serializers.IntegerField(required=False, default=10, min_value=1, max_value=500)
     letype = serializers.CharField(required=False, allow_blank=True, default="")
     lelimit = serializers.IntegerField(required=False, default=10, min_value=1, max_value=500)
+    apcontinue = serializers.CharField(required=False, allow_blank=True, default="")
+    pscontinue = serializers.CharField(required=False, allow_blank=True, default="")
+    srcontinue = serializers.IntegerField(required=False, default=0, min_value=0)
+    rccontinue = serializers.IntegerField(required=False, default=0, min_value=0)
+    lecontinue = serializers.IntegerField(required=False, default=0, min_value=0)
 
     def to_internal_value(self, data):
-        """Map the MediaWiki ``from``/``to`` request keys onto their field names.
+        """Map the MediaWiki ``from``/``to`` keys and drop the ``continue`` marker.
 
-        ``from`` and ``to`` are Python keywords, so they cannot be field names, and
+        ``from``, ``to`` and ``continue`` cannot be field names, and
         ``Field.get_value`` reads only ``field_name`` from input — ``source`` remaps
         serialization output, not deserialization input.
         """
-        if isinstance(data, Mapping) and ("from" in data or "to" in data):
+        if isinstance(data, Mapping) and ("from" in data or "to" in data or "continue" in data):
             # Index (not dict()) so QueryDict inputs keep their single-value form.
             remapped = {key: data[key] for key in data}
             if "from" in remapped:
                 remapped.setdefault("from_title", remapped.pop("from"))
             if "to" in remapped:
                 remapped.setdefault("to_title", remapped.pop("to"))
+            # The generic continuation marker is metadata, not a field.
+            remapped.pop("continue", None)
             data = remapped
         return super().to_internal_value(data)
 
@@ -69,7 +76,7 @@ class MediaWikiActionSerializer(serializers.Serializer):
 
     def validate(self, attrs):
         """Require the parameters appropriate to the selected action."""
-        allowed_parameters = {*self.fields, "from", "to"}
+        allowed_parameters = {*self.fields, "from", "to", "continue"}
         unsupported = set(self.initial_data) - allowed_parameters
         if unsupported:
             raise serializers.ValidationError({"unsupported_parameters": sorted(unsupported)})

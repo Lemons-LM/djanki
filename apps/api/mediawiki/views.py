@@ -1,5 +1,6 @@
 """Thin MediaWiki action API compatibility views."""
 
+from django.db.models import Q
 from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -178,25 +179,57 @@ class MediaWikiActionView(APIView):
         )
 
     def _list_query(self, request, values: dict) -> Response:
-        """Return the requested ``list`` modules for the caller."""
+        """Return the requested ``list`` modules and continuation tokens."""
         require(request.user, "read")
         modules = values["list_set"]
         payload: dict = {}
+        continuation: dict[str, object] = {}
         if "allpages" in modules:
-            payload["allpages"] = self._allpages(request, values["aplimit"])
+            rows, token = self._allpages(request, values["aplimit"], values["apcontinue"])
+            payload["allpages"] = rows
+            if token:
+                continuation["apcontinue"] = token
         if "search" in modules:
-            payload["search"] = self._search_list(request, values["srsearch"], values["srlimit"])
-        if "recentchanges" in modules:
-            payload["recentchanges"] = self._recent_changes(request, values["rclimit"])
-        if "prefixsearch" in modules:
-            payload["prefixsearch"] = self._prefix_search(
-                request, values["pssearch"], values["namespace"], values["pslimit"]
+            rows, next_offset = self._search_list(
+                request, values["srsearch"], values["srlimit"], values["srcontinue"]
             )
+            payload["search"] = rows
+            if next_offset is not None:
+                continuation["srcontinue"] = next_offset
+        if "recentchanges" in modules:
+            rows, next_offset = self._recent_changes(
+                request, values["rclimit"], values["rccontinue"]
+            )
+            payload["recentchanges"] = rows
+            if next_offset is not None:
+                continuation["rccontinue"] = next_offset
+        if "prefixsearch" in modules:
+            rows, token = self._prefix_search(
+                request,
+                values["pssearch"],
+                values["namespace"],
+                values["pslimit"],
+                values["pscontinue"],
+            )
+            payload["prefixsearch"] = rows
+            if token:
+                continuation["pscontinue"] = token
         if "logevents" in modules:
-            payload["logevents"] = self._log_events(request, values["letype"], values["lelimit"])
-        return Response({"query": payload})
+            rows, next_offset = self._log_events(
+                request, values["letype"], values["lelimit"], values["lecontinue"]
+            )
+            payload["logevents"] = rows
+            if next_offset is not None:
+                continuation["lecontinue"] = next_offset
+        response: dict = {"query": payload}
+        if continuation:
+            continuation["continue"] = "||"
+            response["continue"] = continuation
+        return Response(response)
 
-    def _log_events(self, request, log_type: str, limit: int) -> list[dict]:
+    def _log_events(
+        self, request, log_type: str, limit: int, offset: int
+    ) -> tuple[list[dict], int | None]:
         """Return operation-log entries in the MediaWiki logevents shape."""
         queryset = OperationLog.objects.select_related("actor").exclude(event="page.edited")
         if log_type:
@@ -206,8 +239,10 @@ class MediaWikiActionView(APIView):
             queryset = queryset.filter(event__in=events)
         if not can_view_deleted(request.user):
             queryset = queryset.exclude(event__in=LOG_TYPE_EVENTS["delete"])
+        logs = list(queryset.order_by("-created_at", "-pk")[offset : offset + limit + 1])
+        has_more = len(logs) > limit
         rows: list[dict] = []
-        for log in queryset.order_by("-created_at", "-pk")[:limit]:
+        for log in logs[:limit]:
             mapped = LOG_EVENT_MAP[log.event]
             rows.append(
                 {
@@ -222,9 +257,11 @@ class MediaWikiActionView(APIView):
                     "params": log.details,
                 }
             )
-        return rows
+        return rows, offset + limit if has_more else None
 
-    def _prefix_search(self, request, search: str, namespace: int, limit: int) -> list[dict]:
+    def _prefix_search(
+        self, request, search: str, namespace: int, limit: int, token: str
+    ) -> tuple[list[dict], str | None]:
         """Return active primary titles whose normalized title starts with ``search``."""
         from apps.core.exceptions import InvalidTitle
         from apps.core.titles import normalize_title
@@ -233,7 +270,7 @@ class MediaWikiActionView(APIView):
         try:
             key = normalize_title(target, resolved_namespace).key
         except InvalidTitle:
-            return []
+            return [], None
         bindings = TitleBinding.objects.filter(
             is_primary=True,
             released_at__isnull=True,
@@ -241,21 +278,26 @@ class MediaWikiActionView(APIView):
             normalized_title__startswith=key,
             page__is_deleted=False,
         ).select_related("page")
+        if token:
+            bindings = bindings.filter(normalized_title__gt=token)
         if not can_view_deleted(request.user):
             bindings = bindings.filter(page__is_suppressed=False)
         if not can_review_suppressed(request.user):
             bindings = bindings.filter(page__current_revision__suppressed=False)
-        bindings = bindings.order_by("normalized_title")[:limit]
-        return [
+        found = list(bindings.order_by("normalized_title")[: limit + 1])
+        has_more = len(found) > limit
+        rows = [
             {
                 "ns": binding.namespace,
                 "title": _full_title(binding.display_title, binding.namespace),
                 "pageid": binding.page_id,
             }
-            for binding in bindings
+            for binding in found[:limit]
         ]
+        next_token = found[limit - 1].normalized_title if has_more and limit else None
+        return rows, next_token
 
-    def _recent_changes(self, request, limit: int) -> list[dict]:
+    def _recent_changes(self, request, limit: int, offset: int) -> tuple[list[dict], int | None]:
         """Return newest visible revisions in the MediaWiki recentchanges shape."""
         revisions = Revision.objects.filter(
             page_id__in=visible_pages(request.user).values("pk"),
@@ -263,8 +305,10 @@ class MediaWikiActionView(APIView):
         ).select_related("page", "author")
         if not can_review_suppressed(request.user):
             revisions = revisions.exclude(suppressed=True)
+        found = list(revisions.order_by("-created_at", "-pk")[offset : offset + limit + 1])
+        has_more = len(found) > limit
         rows: list[dict] = []
-        for revision in revisions.order_by("-created_at", "-pk")[:limit]:
+        for revision in found[:limit]:
             page = revision.page
             rows.append(
                 {
@@ -285,41 +329,64 @@ class MediaWikiActionView(APIView):
                     "bot": revision.bot,
                 }
             )
-        return rows
+        return rows, offset + limit if has_more else None
 
-    def _allpages(self, request, limit: int) -> list[dict]:
+    def _allpages(self, request, limit: int, token: str) -> tuple[list[dict], str | None]:
         """Return active primary titles ordered by namespace and title."""
         bindings = TitleBinding.objects.filter(
             is_primary=True,
             released_at__isnull=True,
             page__is_deleted=False,
         ).select_related("page")
+        if token:
+            namespace_text, separator, title = token.partition("|")
+            if separator and namespace_text.isdigit():
+                namespace_id = int(namespace_text)
+                bindings = bindings.filter(
+                    Q(namespace__gt=namespace_id)
+                    | Q(namespace=namespace_id, normalized_title__gt=title)
+                )
+            else:
+                bindings = bindings.filter(normalized_title__gt=token)
         if not can_view_deleted(request.user):
             bindings = bindings.filter(page__is_suppressed=False)
         if not can_review_suppressed(request.user):
             bindings = bindings.filter(page__current_revision__suppressed=False)
-        bindings = bindings.order_by("namespace", "normalized_title")[:limit]
-        return [
+        found = list(bindings.order_by("namespace", "normalized_title")[: limit + 1])
+        has_more = len(found) > limit
+        rows = [
             {
                 "pageid": binding.page_id,
                 "ns": binding.namespace,
                 "title": _full_title(binding.display_title, binding.namespace),
             }
-            for binding in bindings
+            for binding in found[:limit]
         ]
+        next_token = (
+            f"{found[limit - 1].namespace}|{found[limit - 1].normalized_title}"
+            if has_more and limit
+            else None
+        )
+        return rows, next_token
 
-    def _search_list(self, request, query: str, limit: int) -> list[dict]:
+    def _search_list(
+        self, request, query: str, limit: int, offset: int
+    ) -> tuple[list[dict], int | None]:
         """Return search hits in the MediaWiki ``list=search`` shape."""
-        documents = search_documents(query=query, user=request.user)[:limit]
-        return [
+        documents = list(
+            search_documents(query=query, user=request.user)[offset : offset + limit + 1]
+        )
+        has_more = len(documents) > limit
+        rows = [
             {
                 "pageid": document.page_id,
                 "ns": document.page.namespace,
                 "title": document.title,
                 "snippet": search_snippet(document, query),
             }
-            for document in documents
+            for document in documents[:limit]
         ]
+        return rows, offset + limit if has_more else None
 
     def _revisions(self, request, page, values: dict) -> list[dict]:
         """Return the requested revision properties, newest first."""
