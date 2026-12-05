@@ -463,6 +463,38 @@ def test_mediawiki_query_categories_and_links(api_client):
     ]
 
 
+def test_mediawiki_list_allimages(user, api_client, settings, tmp_path):
+    """``list=allimages`` lists file records with continuation."""
+    settings.MEDIA_ROOT = str(tmp_path)
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from apps.file.services.files import upload_file
+
+    for name in ("A.txt", "B.txt", "C.txt"):
+        upload_file(
+            uploaded_file=SimpleUploadedFile(name, b"content"),
+            author=user,
+        )
+
+    first = api_client.get("/api.php", {"action": "query", "list": "allimages", "ailimit": 2})
+    token = first.data["continue"]["aicontinue"]
+    second = api_client.get(
+        "/api.php",
+        {
+            "action": "query",
+            "list": "allimages",
+            "ailimit": 2,
+            "aicontinue": token,
+        },
+    )
+
+    assert [row["name"] for row in first.data["query"]["allimages"]] == ["A.txt", "B.txt"]
+    assert first.data["query"]["allimages"][0]["url"].startswith("/api/v1/files/")
+    assert first.data["query"]["allimages"][0]["title"] == "File:A.txt"
+    assert [row["name"] for row in second.data["query"]["allimages"]] == ["C.txt"]
+    assert "continue" not in second.data
+
+
 def test_mediawiki_query_prop_images(api_client):
     """``prop=images`` returns unique file links as File-namespace titles."""
     created = api_client.post(

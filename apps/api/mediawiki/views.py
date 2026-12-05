@@ -1,6 +1,7 @@
 """Thin MediaWiki action API compatibility views."""
 
 from django.db.models import Q
+from django.urls import reverse
 from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -248,11 +249,45 @@ class MediaWikiActionView(APIView):
             payload["logevents"] = rows
             if next_offset is not None:
                 continuation["lecontinue"] = next_offset
+        if "allimages" in modules:
+            rows, token = self._all_images(
+                values["ailimit"], values["aifrom"], values["aicontinue"]
+            )
+            payload["allimages"] = rows
+            if token:
+                continuation["aicontinue"] = token
         response: dict = {"query": payload}
         if continuation:
             continuation["continue"] = "||"
             response["continue"] = continuation
         return Response(response)
+
+    def _all_images(self, limit: int, start: str, token: str) -> tuple[list[dict], str | None]:
+        """Return active file records ordered by title."""
+        from apps.file.models import File
+
+        queryset = File.objects.filter(is_deleted=False)
+        if start:
+            queryset = queryset.filter(title__gte=start)
+        if token:
+            queryset = queryset.filter(title__gt=token)
+        files = list(queryset.order_by("title")[: limit + 1])
+        has_more = len(files) > limit
+        rows = [
+            {
+                "name": file_record.title,
+                "title": f"File:{file_record.title}",
+                "url": reverse("api-file-download", kwargs={"file_id": file_record.pk}),
+                "size": file_record.size,
+                "sha1": file_record.sha1,
+                "mime": file_record.mime_type,
+                "timestamp": file_record.created_at.isoformat(),
+                "user": file_record.uploaded_by.username if file_record.uploaded_by else "",
+            }
+            for file_record in files[:limit]
+        ]
+        next_token = files[limit - 1].title if has_more and limit else None
+        return rows, next_token
 
     def _log_events(
         self, request, log_type: str, limit: int, offset: int

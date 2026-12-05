@@ -203,13 +203,15 @@ right).
 returns `parse: {title, pageid, revid, text: {"*": html}}`, where the HTML is
 produced by `expand_templates` + `render_wikitext` under the caller's read rights.
 
-`action=query` supports `list=allpages|search|recentchanges|prefixsearch|logevents`
-as an alternative to `title`. `allpages` returns active primary titles ordered by
+`action=query` supports
+`list=allpages|allimages|search|recentchanges|prefixsearch|logevents` as an
+alternative to `title`. `allpages` returns active primary titles ordered by
 namespace and title (with `aplimit`); `search` uses the search service with
 `srsearch`/`srlimit` and returns page ids, titles and snippets; `recentchanges`
 returns newest-first edit rows (`rclimit`) with revid, old_revid, user, timestamp,
 comment and flags; `prefixsearch` matches active titles by normalized prefix
-(`pssearch`/`pslimit`); `logevents` maps operation-log entries to MediaWiki log
+(`pssearch`/`pslimit`); `allimages` lists active file records with `ailimit`/`aifrom`
+and download URLs; `logevents` maps operation-log entries to MediaWiki log
 type/action (`letype`/`lelimit`) and hides delete logs without the delete review right.
 Deleted and suppressed pages are hidden without the review rights; unknown list
 modules or log types are a `400`.

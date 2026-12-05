@@ -59,6 +59,9 @@ class MediaWikiActionSerializer(serializers.Serializer):
     srcontinue = serializers.IntegerField(required=False, default=0, min_value=0)
     rccontinue = serializers.IntegerField(required=False, default=0, min_value=0)
     lecontinue = serializers.IntegerField(required=False, default=0, min_value=0)
+    ailimit = serializers.IntegerField(required=False, default=10, min_value=1, max_value=500)
+    aifrom = serializers.CharField(required=False, allow_blank=True, default="")
+    aicontinue = serializers.CharField(required=False, allow_blank=True, default="")
 
     def to_internal_value(self, data):
         """Map the MediaWiki ``from``/``to`` keys and drop the ``continue`` marker.
@@ -84,7 +87,7 @@ class MediaWikiActionSerializer(serializers.Serializer):
         {"ids", "timestamp", "user", "comment", "size", "flags", "content"}
     )
     SUPPORTED_LISTS = frozenset(
-        {"allpages", "search", "recentchanges", "prefixsearch", "logevents"}
+        {"allpages", "allimages", "search", "recentchanges", "prefixsearch", "logevents"}
     )
 
     def _csv_set(self, raw: str) -> set[str]:
