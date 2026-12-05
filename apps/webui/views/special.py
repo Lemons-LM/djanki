@@ -65,7 +65,10 @@ def special_listing_view(request, listing: str) -> HttpResponse:
 
     params = resolve_params(entry, request.GET)
     page_obj = Paginator(entry.source(request, params), PAGE_SIZE).get_page(request.GET.get("page"))
-    rows = [entry.row(obj) for obj in page_obj]
+    rows = [
+        [{**cell, "kind": column.kind} for cell, column in zip(entry.row(obj), entry.columns)]
+        for obj in page_obj
+    ]
     query = urlencode({key: value for key, value in params.items() if value})
     return render(
         request,
@@ -76,6 +79,10 @@ def special_listing_view(request, listing: str) -> HttpResponse:
             "rows": rows,
             "page_obj": page_obj,
             "page_query": f"&{query}" if query else "",
+            "param_inputs": [
+                {"name": param.name, "label": param.label, "value": params[param.name]}
+                for param in entry.params
+            ],
         },
     )
 

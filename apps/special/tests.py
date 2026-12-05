@@ -18,7 +18,7 @@ from apps.special.services.listings import (
     resolve_params,
 )
 from apps.user.services.blocks import block_user
-from tests.factories import make_page, make_user
+from tests.factories import make_page, make_revision, make_user
 
 pytestmark = pytest.mark.django_db
 
@@ -583,3 +583,129 @@ def test_lonely_talk_pages_are_listed(user):
     body = client.get("/special/lonely-talk-pages/").content.decode()
 
     assert "Lonely Topic" in body
+
+
+def test_user_contributions_hides_suppressed_and_deleted(user):
+    """Suppressed revisions and deleted pages do not leak through contributions."""
+    from apps.core.services.pages import delete_page, suppress_revision
+
+    reader = _reader()
+    page = create_page(
+        title="Contribution Hiding",
+        main_content="old",
+        author=reader,
+        comment="secret comment",
+    ).value
+    make_revision(page, main="new", author=reader, comment="visible comment")
+    first = page.revisions.get(page_rev_number=1)
+    suppress_revision(revision_id=first.pk, author=user)
+    deleted = make_page(title="Deleted Contribution Page", author=reader)
+    delete_page(page_id=deleted.pk, author=user, base_revid=_base(deleted))
+
+    client = Client()
+    client.force_login(reader)
+    body = client.get("/special/user-contributions/", {"user": "reader"}).content.decode()
+
+    assert "secret comment" not in body
+    assert "visible comment" in body
+    assert "Deleted Contribution Page" not in body
+
+
+def test_log_hides_delete_events_from_readers(user):
+    """Delete/restore log rows require the deleted-content right."""
+    page = make_page(title="Deleted Log Page", author=user)
+    delete_page(page_id=page.pk, author=user, base_revid=_base(page))
+    reader = _reader()
+
+    reader_client = Client()
+    reader_client.force_login(reader)
+    reader_log = reader_client.get("/special/log/", {"event": "page.deleted"}).content.decode()
+    assert "Deleted Log Page" not in reader_log
+    api = reader_client.get("/api/v1/operations/", {"event": "page.deleted"})
+    assert api.json()["results"] == []
+
+    admin_client = Client()
+    admin_client.force_login(user)
+    admin_log = admin_client.get("/special/log/", {"event": "page.deleted"}).content.decode()
+    assert "Deleted Log Page" in admin_log
+
+
+def test_redirects_hide_suppressed_targets(user):
+    """A redirect to a suppressed page is not shown to readers."""
+    target = make_page(title="Suppressed Redirect Target", author=user)
+    target.is_suppressed = True
+    target.save(update_fields=["is_suppressed"])
+    source = make_page(title="Redirect Source", author=user)
+    _redirect(source, target, user)
+    reader = _reader()
+
+    client = Client()
+    client.force_login(reader)
+    body = client.get("/special/redirects/").content.decode()
+
+    assert "Suppressed Redirect Target" not in body
+
+
+def test_related_changes_rejects_suppressed_hub(user):
+    """A suppressed hub does not expose its outgoing link graph."""
+    make_page(title="Hidden Related Target", author=user)
+    hub = make_page(title="Suppressed Hub", author=user, main="[[Hidden Related Target]]")
+    hub.is_suppressed = True
+    hub.save(update_fields=["is_suppressed"])
+    reader = _reader()
+
+    client = Client()
+    client.force_login(reader)
+    body = client.get("/special/related-changes/", {"title": "Suppressed Hub"}).content.decode()
+
+    assert "Hidden Related Target" not in body
+
+
+def test_unused_templates_ignore_deleted_transcluders(user):
+    """A template used only by a deleted page is unused again."""
+    make_page(title="Deleted Transclusion Template", author=user, namespace=10)
+    source = make_page(
+        title="Transcluder To Delete",
+        author=user,
+        main="{{Deleted Transclusion Template}}",
+    )
+    delete_page(page_id=source.pk, author=user, base_revid=_base(source))
+    reader = _reader()
+    client = Client()
+    client.force_login(reader)
+
+    body = client.get("/special/unused-templates/").content.decode()
+
+    assert "Deleted Transclusion Template" in body
+
+
+def test_unused_files_ignore_suppressed_sources(user):
+    """A file used only by a suppressed page is unused for readers."""
+    _make_file("Suppressed Use.png")
+    source = make_page(
+        title="Suppressed File User",
+        author=user,
+        main="[[File:Suppressed Use.png]]",
+    )
+    source.is_suppressed = True
+    source.save(update_fields=["is_suppressed"])
+    reader = _reader()
+    client = Client()
+    client.force_login(reader)
+
+    body = client.get("/special/unused-files/").content.decode()
+
+    assert "Suppressed Use.png" in body
+
+
+def test_category_tree_handles_cycles(user):
+    """Mutually nested categories still render instead of disappearing."""
+    make_page(title="Cycle A", author=user, namespace=14, categories=["Cycle B"])
+    make_page(title="Cycle B", author=user, namespace=14, categories=["Cycle A"])
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/category-tree/").content.decode()
+
+    assert "Cycle A" in body
+    assert "Cycle B" in body

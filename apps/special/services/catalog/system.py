@@ -17,7 +17,7 @@ from apps.user.models import Block, WikiUser
 
 
 def statistics_context() -> dict[str, Any]:
-    """Return site-wide counts for the statistics page."""
+    """Return site-wide counts, including rows hidden from the caller."""
     now = timezone.now()
     return {
         "pages": Page.objects.filter(is_deleted=False).count(),

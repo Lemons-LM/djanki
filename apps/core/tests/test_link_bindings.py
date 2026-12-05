@@ -55,6 +55,38 @@ def test_markdown_revision_records_links_and_external_links(user):
     ) == ["https://example.com"]
 
 
+def test_leading_colon_transclusion_forces_main_namespace(user):
+    """``{{:Shared}}`` transcludes a main-namespace page, not a template."""
+    page = make_page(title="Colon Source", main="{{:Shared Page}}", author=user)
+    assert LinkBinding.objects.filter(
+        source_page=page,
+        kind="transclusion",
+        namespace=0,
+        normalized_title="shared page",
+    ).exists()
+
+
+def test_overlong_external_urls_are_skipped(user):
+    """URLs beyond the column and index budget do not reach the projection."""
+    long_url = "https://example.com/" + "a" * 3000
+    page = make_page(
+        title="Long Url",
+        main=f"[x]({long_url})",
+        author=user,
+        content_model="markdown",
+    )
+    assert not ExternalLinkBinding.objects.filter(source_page=page).exists()
+
+    cjk_url = "https://例子.example/" + "例" * 1000
+    page = make_page(
+        title="CJK Url",
+        main=f"[x]({cjk_url})",
+        author=user,
+        content_model="markdown",
+    )
+    assert not ExternalLinkBinding.objects.filter(source_page=page).exists()
+
+
 def test_new_revision_releases_removed_links(user):
     """Removed references are released instead of deleted."""
     page = make_page(title="Edit Me", main="[[Old]]", author=user)
@@ -99,3 +131,12 @@ def test_rebuild_command_check_reports_drift(user, capsys):
     call_command("rebuild_link_bindings", "--check")
     output = capsys.readouterr().out
     assert "drift=1" in output
+
+
+def test_rebuild_check_reports_stale_deleted_page_bindings(user):
+    """Check mode counts active bindings on deleted pages as drift."""
+    page = make_page(title="Stale Deleted", main="[[Stale]]", author=user)
+    assert page.current_revision_id is not None
+    delete_page(page_id=page.pk, author=user, base_revid=page.current_revision_id)
+    LinkBinding.objects.filter(source_page=page).update(released_at=None)
+    assert rebuild_link_bindings(check_only=True).drift == 1

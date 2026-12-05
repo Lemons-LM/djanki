@@ -76,7 +76,7 @@ MAINTENANCE_ACTIONS: dict[str, MaintenanceAction] = {
         event="maintenance.template_bindings",
         supports_check=True,
         requires_confirm=False,
-        run=lambda check_only: {"previous": rebuild_template_bindings(check_only=check_only)},
+        run=lambda check_only: {"affected": rebuild_template_bindings(check_only=check_only)},
     ),
     "gc-content": MaintenanceAction(
         slug="gc-content",

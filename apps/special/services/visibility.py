@@ -9,7 +9,7 @@ from django.db.models import Q, QuerySet
 from apps.core.permissions import can_review_suppressed, can_view_deleted
 
 
-def visible_pages(user: Any, queryset: QuerySet, *, lookup: str = "") -> QuerySet:
+def apply_visibility(user: Any, queryset: QuerySet, *, lookup: str = "") -> QuerySet:
     """Filter a page-based queryset the same way ``visible_pages`` does.
 
     ``lookup`` is the relation path to the page when the queryset starts at another

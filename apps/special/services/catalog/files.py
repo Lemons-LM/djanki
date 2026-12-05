@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from django.db.models import Count, Sum
+from django.db.models import Count, Q, Sum
 
 from apps.core.exceptions import InvalidTitle
 from apps.core.models.page import Page
@@ -18,11 +18,11 @@ from apps.special.services.cells import (
     title_cell,
 )
 from apps.special.services.listings import Column, Listing, Param
-from apps.special.services.visibility import visible_pages
+from apps.special.services.visibility import apply_visibility
 from apps.template.models import TemplateBinding
 
 
-def _file_key(title: str) -> str | None:
+def file_key(title: str) -> str | None:
     """Return a file title's normalization key, or ``None`` when invalid."""
     try:
         return normalize_title(title, FILE).key
@@ -35,17 +35,24 @@ def _file_cell(file: File) -> dict[str, str]:
     return title_cell(FILE, file.title)
 
 
+def _visible_page_ids(user):
+    """Return the ids of pages the caller may see."""
+    return apply_visibility(user, Page.objects.filter(is_deleted=False)).values("pk")
+
+
 def _unused_files(request, params):
     """Return active files with no active usage binding."""
     used = set(
-        FileUsageBinding.objects.filter(namespace=FILE, released_at__isnull=True).values_list(
-            "normalized_title", flat=True
-        )
+        FileUsageBinding.objects.filter(
+            namespace=FILE,
+            released_at__isnull=True,
+            page_id__in=_visible_page_ids(request.user),
+        ).values_list("normalized_title", flat=True)
     )
     return [
         file
         for file in File.objects.filter(is_deleted=False).order_by("title", "pk")
-        if _file_key(file.title) not in used
+        if file_key(file.title) not in used
     ]
 
 
@@ -169,7 +176,7 @@ MOST_LINKED_FILES = Listing(
     description="Files with the most active uses.",
     section="files",
     columns=(Column("title", "File", "file"), Column("uses", "Uses", "number")),
-    source=lambda request, params: _most_linked_files(),
+    source=lambda request, params: _most_linked_files(request.user),
     row=lambda row: [
         _file_cell(row["file"]) if row["file"] else text_cell(row["key"]),
         number_cell(row["uses"]),
@@ -177,11 +184,15 @@ MOST_LINKED_FILES = Listing(
 )
 
 
-def _most_linked_files() -> list[dict]:
-    """Return active file-usage counts mapped to file records."""
-    files_by_key = {_file_key(file.title): file for file in File.objects.filter(is_deleted=False)}
+def _most_linked_files(user) -> list[dict]:
+    """Return visible active file-usage counts mapped to file records."""
+    files_by_key = {file_key(file.title): file for file in File.objects.filter(is_deleted=False)}
     usage = (
-        FileUsageBinding.objects.filter(namespace=FILE, released_at__isnull=True)
+        FileUsageBinding.objects.filter(
+            namespace=FILE,
+            released_at__isnull=True,
+            page_id__in=_visible_page_ids(user),
+        )
         .values("normalized_title")
         .annotate(uses=Count("id"))
         .order_by("-uses", "normalized_title")
@@ -203,11 +214,15 @@ UNUSED_TEMPLATES = Listing(
     section="files",
     columns=(Column("title", "Template", "page"),),
     source=lambda request, params: (
-        visible_pages(
+        apply_visibility(
             request.user,
             Page.objects.filter(namespace=TEMPLATE, is_deleted=False),
         )
-        .exclude(pk__in=TemplateBinding.objects.values("template_page_id"))
+        .exclude(
+            pk__in=TemplateBinding.objects.filter(
+                source_page_id__in=_visible_page_ids(request.user)
+            ).values("template_page_id")
+        )
         .prefetch_related(active_primary_bindings_prefetch())
         .order_by("pk")
     ),
@@ -221,11 +236,16 @@ MOST_TRANSCLUSIONS = Listing(
     section="files",
     columns=(Column("title", "Template", "page"), Column("uses", "Transclusions", "number")),
     source=lambda request, params: (
-        visible_pages(
+        apply_visibility(
             request.user,
             Page.objects.filter(namespace=TEMPLATE, is_deleted=False),
         )
-        .annotate(uses=Count("transcluded_from"))
+        .annotate(
+            uses=Count(
+                "transcluded_from",
+                filter=Q(transcluded_from__source_page_id__in=_visible_page_ids(request.user)),
+            )
+        )
         .filter(uses__gt=0)
         .prefetch_related(active_primary_bindings_prefetch())
         .order_by("-uses", "pk")
@@ -250,12 +270,14 @@ UNUSED_CATEGORIES = Listing(
 def _unused_categories(user) -> list[Page]:
     """Return visible live category pages whose key has no active member."""
     used = set(
-        CategoryBinding.objects.filter(namespace=CATEGORY, released_at__isnull=True).values_list(
-            "normalized_title", flat=True
-        )
+        CategoryBinding.objects.filter(
+            namespace=CATEGORY,
+            released_at__isnull=True,
+            page_id__in=_visible_page_ids(user),
+        ).values_list("normalized_title", flat=True)
     )
     pages = (
-        visible_pages(
+        apply_visibility(
             user,
             Page.objects.filter(namespace=CATEGORY, is_deleted=False),
         )

@@ -13,11 +13,13 @@ from apps.core.models.page import Page
 from apps.core.models.revision import Revision
 from apps.core.models.title_binding import TitleBinding
 from apps.core.namespaces import CATEGORY, FILE, TEMPLATE
+from apps.core.permissions import can
 from apps.core.selectors import active_primary_bindings_prefetch
 from apps.core.services.titles import resolve_title
 from apps.core.titles import normalize_title
 from apps.file.models import File, FileUsageBinding
 from apps.property.models.category import CategoryBinding
+from apps.special.services.catalog.files import file_key
 from apps.special.services.catalog.pages import lonely_page_queryset
 from apps.special.services.cells import (
     datetime_cell,
@@ -28,7 +30,7 @@ from apps.special.services.cells import (
     url_cell,
 )
 from apps.special.services.listings import Column, Listing, Param
-from apps.special.services.visibility import visible_pages
+from apps.special.services.visibility import apply_visibility
 
 TALK_NAMESPACES = (1, 3, 5, 7, 9, 11, 13, 15)
 """Built-in talk namespaces."""
@@ -48,7 +50,7 @@ def _active_title() -> Exists:
 def _wanted_links(user, kind: str, namespace: int):
     """Return unresolved references of one kind in one namespace, by count."""
     return (
-        visible_pages(
+        apply_visibility(
             user,
             LinkBinding.objects.filter(
                 kind=kind,
@@ -118,7 +120,7 @@ WANTED_CATEGORIES = Listing(
         Column("members", "Members", "number"),
     ),
     source=lambda request, params: (
-        visible_pages(
+        apply_visibility(
             request.user,
             CategoryBinding.objects.filter(
                 namespace=CATEGORY,
@@ -139,19 +141,11 @@ WANTED_CATEGORIES = Listing(
 )
 
 
-def _file_key(title: str) -> str | None:
-    """Return a file title's normalization key, or ``None`` when invalid."""
-    try:
-        return normalize_title(title, FILE).key
-    except InvalidTitle:
-        return None
-
-
 def _wanted_files(request, params):
     """Return active file references that have no file record."""
-    known = {_file_key(file.title) for file in File.objects.filter(is_deleted=False)}
+    known = {file_key(file.title) for file in File.objects.filter(is_deleted=False)}
     usage = (
-        visible_pages(
+        apply_visibility(
             request.user,
             FileUsageBinding.objects.filter(namespace=FILE, released_at__isnull=True),
             lookup="page",
@@ -193,7 +187,7 @@ def _what_links_here(request, params):
     if target is None:
         return LinkBinding.objects.none()
     return (
-        visible_pages(
+        apply_visibility(
             request.user,
             LinkBinding.objects.filter(
                 kind=LinkBinding.KIND_LINK,
@@ -231,7 +225,7 @@ MOST_LINKED_PAGES = Listing(
         Column("links", "Links", "number"),
     ),
     source=lambda request, params: (
-        visible_pages(
+        apply_visibility(
             request.user,
             LinkBinding.objects.filter(
                 kind=LinkBinding.KIND_LINK,
@@ -258,8 +252,10 @@ def _related_changes(request, params):
         resolution = resolve_title(params.get("title", ""))
     except (InvalidTitle, PageNotFound, RedirectLoop):
         return Revision.objects.none()
+    if not can(request.user, "read", resolution.page):
+        return Revision.objects.none()
 
-    pairs = set(
+    pairs = list(
         LinkBinding.objects.filter(
             source_page=resolution.page,
             kind=LinkBinding.KIND_LINK,
@@ -268,11 +264,17 @@ def _related_changes(request, params):
     )
     if not pairs:
         return Revision.objects.none()
-    query = Q()
-    for namespace, key in pairs:
-        query |= Q(namespace=namespace, normalized_title=key)
-    page_ids = TitleBinding.objects.filter(query, released_at__isnull=True).values("page_id")
-    visible_ids = visible_pages(request.user, Page.objects.filter(pk__in=page_ids)).values("pk")
+    page_ids: set[int] = set()
+    for start in range(0, len(pairs), 200):
+        query = Q()
+        for namespace, key in pairs[start : start + 200]:
+            query |= Q(namespace=namespace, normalized_title=key)
+        page_ids.update(
+            TitleBinding.objects.filter(query, released_at__isnull=True).values_list(
+                "page_id", flat=True
+            )
+        )
+    visible_ids = apply_visibility(request.user, Page.objects.filter(pk__in=page_ids)).values("pk")
     return (
         Revision.objects.filter(
             page_id__in=visible_ids,
@@ -313,7 +315,7 @@ def _external_links(request, params):
     if not query:
         return ExternalLinkBinding.objects.none()
     return (
-        visible_pages(
+        apply_visibility(
             request.user,
             ExternalLinkBinding.objects.filter(released_at__isnull=True, url__icontains=query),
             lookup="source_page",

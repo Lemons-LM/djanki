@@ -215,6 +215,8 @@ block the feature-complete status above:
   is REST-only today).
 - A shared parse cache across the file-usage, template and link projections per
   revision (ADR 0016 follow-up).
+- A projection release hook so `TemplateBinding` rows are removed on page delete;
+  the listings filter deleted sources today, but the write path still leaves rows.
 
 ## Historical note
 

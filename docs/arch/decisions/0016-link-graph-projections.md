@@ -55,7 +55,11 @@ component (ADR 0014).
 - Block-list data is restricted to `user.block_user`; other listings use the same
   deleted/suppressed filters as `visible_pages`.
 - External links are absolute `http(s)` only; relative links, fragments, images and
-  `mailto:` are not indexed.
+  `mailto:` are not indexed. URLs over 2,048 characters or UTF-8 bytes are skipped so
+  SQLite and PostgreSQL behave identically and the btree index stays valid.
+- The migration creates empty projections. Existing wikis must run
+  `manage.py rebuild_link_bindings` once after deploying this change; new and edited
+  revisions populate the projections automatically.
 
 ## Rejected alternatives
 

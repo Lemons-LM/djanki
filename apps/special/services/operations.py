@@ -6,8 +6,12 @@ from datetime import datetime
 
 from django.db.models import QuerySet
 
+from apps.core.permissions import can_view_deleted
 from apps.special.models import OperationLog
 from common.utils import actor_name
+
+DELETE_EVENTS = frozenset({"page.deleted", "page.restored"})
+"""Operation events that reveal deleted content and require the review right."""
 
 
 def record_operation(
@@ -53,4 +57,12 @@ def operation_history(
         queryset = queryset.filter(created_at__gte=since)
     if until is not None:
         queryset = queryset.filter(created_at__lte=until)
+    return queryset
+
+
+def visible_operation_history(user, **filters) -> QuerySet[OperationLog]:
+    """Return history with delete/restore events hidden from unauthorized callers."""
+    queryset = operation_history(**filters)
+    if not can_view_deleted(user):
+        queryset = queryset.exclude(event__in=DELETE_EVENTS)
     return queryset

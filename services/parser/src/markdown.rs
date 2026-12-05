@@ -2,7 +2,7 @@
 //! wiki links, and CJK-safe emphasis. Behavior is pinned by
 //! `apps/parser/contracts/markdown-v1.json`.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 
@@ -23,11 +23,15 @@ pub struct ParsedMarkdown {
 pub fn parse_markdown(text: &str) -> ParsedMarkdown {
     let chars: Vec<char> = text.chars().collect();
     let mut external_links: Vec<String> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
     for event in Parser::new_ext(text, Options::empty()) {
         if let Event::Start(Tag::Link { dest_url, .. }) = event {
             let url = dest_url.as_ref();
-            if is_absolute_http(url) && !external_links.iter().any(|existing| existing == url) {
-                external_links.push(url.to_string());
+            if is_absolute_http(url) {
+                let owned = url.to_string();
+                if seen.insert(owned.clone()) {
+                    external_links.push(owned);
+                }
             }
         }
     }
@@ -39,9 +43,10 @@ pub fn parse_markdown(text: &str) -> ParsedMarkdown {
 }
 
 fn dedupe(values: Vec<String>) -> Vec<String> {
+    let mut seen: HashSet<String> = HashSet::new();
     let mut result: Vec<String> = Vec::new();
     for value in values {
-        if !result.contains(&value) {
+        if seen.insert(value.clone()) {
             result.push(value);
         }
     }

@@ -4,6 +4,7 @@
 //! Every scan is linear; there are no backtracking expressions, so a hostile
 //! document cannot force quadratic work.
 
+use std::collections::HashSet;
 use std::env;
 
 /// Structured facts extracted from one wikitext document (parse-v1).
@@ -55,6 +56,7 @@ pub(crate) fn is_absolute_http(url: &str) -> bool {
 
 fn external_links(chars: &[char]) -> Vec<String> {
     let mut links: Vec<String> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
     let mut index = 0;
     while index < chars.len() {
         if chars[index] != '[' {
@@ -76,8 +78,11 @@ fn external_links(chars: &[char]) -> Vec<String> {
         };
         let raw: String = chars[index + 1..index + 1 + end].iter().collect();
         let url = raw.split_whitespace().next().unwrap_or("");
-        if is_absolute_http(url) && !links.iter().any(|existing| existing == url) {
-            links.push(url.to_string());
+        if is_absolute_http(url) {
+            let owned = url.to_string();
+            if seen.insert(owned.clone()) {
+                links.push(owned);
+            }
         }
         index = index + 1 + end + 1;
     }

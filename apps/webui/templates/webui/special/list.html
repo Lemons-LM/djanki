@@ -3,6 +3,14 @@
 {% block content %}
   <h1>{{ listing.title }}</h1>
   <p>{{ listing.description }}</p>
+  {% if param_inputs %}
+    <form method="get">
+      {% for param in param_inputs %}
+        <label>{{ param.label }} <input name="{{ param.name }}" value="{{ param.value }}"></label>
+      {% endfor %}
+      <button type="submit">Filter</button>
+    </form>
+  {% endif %}
   <table>
     <thead>
       <tr>
@@ -13,7 +21,7 @@
       {% for row in rows %}
         <tr>
           {% for cell in row %}
-            <td>{% if cell.url %}<a href="{{ cell.url }}">{{ cell.text }}</a>{% else %}{{ cell.text }}{% endif %}</td>
+            <td data-kind="{{ cell.kind }}">{% if cell.url %}<a href="{{ cell.url }}">{{ cell.text }}</a>{% else %}{{ cell.text }}{% endif %}</td>
           {% endfor %}
         </tr>
       {% empty %}

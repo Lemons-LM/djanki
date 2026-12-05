@@ -9,7 +9,8 @@ from django.db.models import Count, Max
 from django.utils import timezone
 
 from apps.core.models.revision import Revision
-from apps.core.selectors import active_primary_bindings_prefetch
+from apps.core.permissions import can_review_suppressed
+from apps.core.selectors import active_primary_bindings_prefetch, visible_pages
 from apps.special.services.cells import (
     datetime_cell,
     number_cell,
@@ -18,7 +19,7 @@ from apps.special.services.cells import (
     text_cell,
 )
 from apps.special.services.listings import Column, Listing, Param
-from apps.special.services.operations import operation_history
+from apps.special.services.operations import visible_operation_history
 from apps.user.models import WikiUser
 
 
@@ -28,6 +29,23 @@ def _days(params: dict[str, str]) -> int:
         return max(1, min(int(params.get("days", "30") or "30"), 3650))
     except ValueError:
         return 30
+
+
+def _active_users(request, params):
+    """Return edit counts for visible, non-suppressed revisions in the window."""
+    queryset = Revision.objects.filter(
+        author__isnull=False,
+        deleted=False,
+        created_at__gte=timezone.now() - timedelta(days=_days(params)),
+        page_id__in=visible_pages(request.user).values("pk"),
+    )
+    if not can_review_suppressed(request.user):
+        queryset = queryset.filter(suppressed=False)
+    return (
+        queryset.values("author", "author_name")
+        .annotate(edits=Count("id"), last=Max("created_at"))
+        .order_by("-edits", "author_name")
+    )
 
 
 ACTIVE_USERS = Listing(
@@ -40,15 +58,7 @@ ACTIVE_USERS = Listing(
         Column("edits", "Edits", "number"),
         Column("last", "Last edit", "datetime"),
     ),
-    source=lambda request, params: (
-        Revision.objects.filter(
-            author__isnull=False,
-            created_at__gte=timezone.now() - timedelta(days=_days(params)),
-        )
-        .values("author", "author_name")
-        .annotate(edits=Count("id"), last=Max("created_at"))
-        .order_by("-edits", "author_name")
-    ),
+    source=lambda request, params: _active_users(request, params),
     row=lambda row: [
         text_cell(row["author_name"]),
         number_cell(row["edits"]),
@@ -56,6 +66,26 @@ ACTIVE_USERS = Listing(
     ],
     params=(Param("days", "Days", max_length=4),),
 )
+
+
+def _contributions(request, params):
+    """Return visible, non-suppressed revisions by the requested user."""
+    username = params.get("user", "")
+    if not username:
+        return Revision.objects.none()
+    queryset = Revision.objects.filter(
+        author__username=username,
+        deleted=False,
+        page_id__in=visible_pages(request.user).values("pk"),
+    )
+    if not can_review_suppressed(request.user):
+        queryset = queryset.filter(suppressed=False)
+    return (
+        queryset.select_related("page")
+        .prefetch_related(active_primary_bindings_prefetch("page__title_bindings"))
+        .order_by("-created_at", "-pk")
+    )
+
 
 USER_CONTRIBUTIONS = Listing(
     slug="user-contributions",
@@ -68,14 +98,7 @@ USER_CONTRIBUTIONS = Listing(
         Column("comment", "Comment", "text"),
         Column("when", "When", "datetime"),
     ),
-    source=lambda request, params: (
-        Revision.objects.filter(author__username=params.get("user", ""))
-        .select_related("page")
-        .prefetch_related(active_primary_bindings_prefetch("page__title_bindings"))
-        .order_by("-created_at", "-pk")
-        if params.get("user")
-        else Revision.objects.none()
-    ),
+    source=lambda request, params: _contributions(request, params),
     row=lambda revision: [
         revision_cell(revision.pk),
         page_cell(revision.page),
@@ -128,7 +151,8 @@ LOG = Listing(
         Column("actor", "Actor", "text"),
         Column("when", "When", "datetime"),
     ),
-    source=lambda request, params: operation_history(
+    source=lambda request, params: visible_operation_history(
+        request.user,
         target_type=params.get("target_type") or None,
         event=params.get("event") or None,
     ),

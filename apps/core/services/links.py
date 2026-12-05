@@ -17,7 +17,7 @@ from apps.core.exceptions import InvalidTitle
 from apps.core.models.link_binding import ExternalLinkBinding, LinkBinding
 from apps.core.models.page import Page
 from apps.core.models.revision import Revision
-from apps.core.namespaces import FILE, TEMPLATE, namespace_name
+from apps.core.namespaces import FILE, MAIN, TEMPLATE, namespace_name
 from apps.core.services.parser import (
     ParsedMarkdown,
     ParsedWikitext,
@@ -26,6 +26,12 @@ from apps.core.services.parser import (
 )
 from apps.core.services.revisions import get_revision_state
 from apps.core.titles import NormalizedTitle, normalize_title
+
+MAX_EXTERNAL_URL_CHARS = 2048
+"""Character budget for an external URL (matches the column)."""
+
+MAX_EXTERNAL_URL_BYTES = 2048
+"""UTF-8 byte budget, kept below PostgreSQL's btree entry limit."""
 
 
 @dataclass
@@ -53,7 +59,7 @@ def _canonical_target(raw: str, *, default_namespace: int) -> NormalizedTitle | 
         value = f"{namespace_name(FILE)}:{remainder}"
 
     try:
-        return normalize_title(value, default_namespace)
+        return normalize_title(value, MAIN if leading_colon else default_namespace)
     except InvalidTitle:
         return None
 
@@ -85,7 +91,16 @@ def _desired_references(revision: Revision) -> tuple[dict[tuple[str, int, str], 
                 (kind, normalized.namespace, normalized.key),
                 normalized.display,
             )
-    return desired, {url for url in external if url}
+    return desired, {url for url in external if _fits_external_url(url)}
+
+
+def _fits_external_url(url: str) -> bool:
+    """Return whether a URL fits the storage column and index budget."""
+    if not url:
+        return False
+    if len(url) > MAX_EXTERNAL_URL_CHARS:
+        return False
+    return len(url.encode("utf-8")) <= MAX_EXTERNAL_URL_BYTES
 
 
 def sync_link_bindings(*, page: Page, revision: Revision, properties: dict) -> None:
@@ -164,10 +179,13 @@ def rebuild_link_bindings(*, check_only: bool = False) -> LinkRebuildReport:
         active_external = ExternalLinkBinding.objects.filter(
             source_page=page, released_at__isnull=True
         )
-        report.released += active_links.count() + active_external.count()
-        if not check_only:
-            active_links.update(released_at=now, released_revision=page.current_revision)
-            active_external.update(released_at=now, released_revision=page.current_revision)
+        active_count = active_links.count() + active_external.count()
+        if check_only:
+            report.drift += active_count
+            continue
+        report.released += active_count
+        active_links.update(released_at=now, released_revision=page.current_revision)
+        active_external.update(released_at=now, released_revision=page.current_revision)
 
     pages = (
         Page.objects.filter(is_deleted=False)
