@@ -17,6 +17,15 @@ pages. The initial operation history endpoint is `GET /api/v1/operations/`.
 - All views require the permission service's checks; anonymous access follows
   `SiteConfig.anonymous_read`.
 
+## Listing framework
+
+`services/listings.py` defines `Column`, `Param` and `Listing` plus the `LISTINGS`
+registry, `get_listing`, `listing_sections` and `resolve_params`. Each listing
+supplies a `source(request, params)` returning a `QuerySet` or a sequence and a
+`row(obj)` returning pre-formatted cells. `services/cells.py` builds `{"text",
+"url"}` cells for pages, titles, revisions and plain values. The generic web view
+paginates at 50 and applies read/visibility checks.
+
 ## Follow-up
 
 - Management listings: recent pages, broken redirects, orphaned pages, block list.

@@ -1,0 +1,87 @@
+"""Declarative registry for the special-page listings."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any
+
+from django.db.models import QuerySet
+from django.http import HttpRequest
+
+Cell = dict[str, str]
+ListingSource = Callable[[HttpRequest, dict[str, str]], "QuerySet[Any] | Sequence[Any]"]
+
+SECTION_ORDER = ("maintenance", "pages", "files", "links", "users", "system")
+"""Display order for listing sections."""
+
+
+@dataclass(frozen=True)
+class Column:
+    """One column in a listing table."""
+
+    key: str
+    label: str
+    kind: str = "text"
+
+
+@dataclass(frozen=True)
+class Param:
+    """One validated query-string parameter."""
+
+    name: str
+    label: str
+    max_length: int = 255
+
+
+@dataclass(frozen=True)
+class Listing:
+    """A paginated, permission-checked table rendered by one generic view."""
+
+    slug: str
+    title: str
+    description: str
+    section: str
+    columns: tuple[Column, ...]
+    source: ListingSource
+    row: Callable[[Any], list[Cell]]
+    params: tuple[Param, ...] = ()
+    empty_message: str = "Nothing to show."
+
+
+LISTINGS: dict[str, Listing] = {}
+"""All tabular special-page listings, keyed by route slug."""
+
+
+def get_listing(slug: str, registry: Mapping[str, Listing] | None = None) -> Listing | None:
+    """Return the listing registered under ``slug``, if any."""
+    return (LISTINGS if registry is None else registry).get(slug)
+
+
+def listing_sections(
+    registry: Mapping[str, Listing] | None = None,
+) -> list[tuple[str, tuple[Listing, ...]]]:
+    """Group listings into ordered sections for the index page."""
+    entries = (LISTINGS if registry is None else registry).values()
+    grouped: dict[str, list[Listing]] = {}
+    for listing in entries:
+        grouped.setdefault(listing.section, []).append(listing)
+
+    order = {section: index for index, section in enumerate(SECTION_ORDER)}
+    sections = sorted(
+        grouped,
+        key=lambda section: (order.get(section, len(order)), section),
+    )
+    return [
+        (section, tuple(sorted(grouped[section], key=lambda item: item.slug)))
+        for section in sections
+    ]
+
+
+def resolve_params(listing: Listing, query_params: Mapping[str, str]) -> dict[str, str]:
+    """Return validated, trimmed and length-limited values for a listing's params."""
+    resolved: dict[str, str] = {}
+    for param in listing.params:
+        value = query_params.get(param.name, "")
+        resolved[param.name] = str(value).strip()[: param.max_length]
+    return resolved
