@@ -49,7 +49,7 @@ class MediaWikiActionSerializer(serializers.Serializer):
             data = remapped
         return super().to_internal_value(data)
 
-    SUPPORTED_PROPS = frozenset({"info", "revisions"})
+    SUPPORTED_PROPS = frozenset({"info", "revisions", "categories", "links"})
     SUPPORTED_RVPROPS = frozenset(
         {"ids", "timestamp", "user", "comment", "size", "flags", "content"}
     )

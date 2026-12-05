@@ -287,6 +287,44 @@ def test_mediawiki_parse_enforces_read_permission(user):
     assert response.status_code == 403
 
 
+def test_mediawiki_query_categories_and_links(api_client):
+    """``prop=categories|links`` projects properties and parsed link targets."""
+    created = api_client.post(
+        "/api/v1/pages/",
+        {
+            "title": "Compat Projection",
+            "main": "See [[Other Page]] and [[User:Alice#top]] and [[Other Page|again]]",
+            "properties": {
+                "schema": 1,
+                "titles": {"primary": "Compat Projection", "aliases": []},
+                "categories": ["Science", "Category:History"],
+                "infobox": {},
+            },
+        },
+        format="json",
+    )
+
+    response = api_client.get(
+        "/api.php",
+        {
+            "action": "query",
+            "title": "Compat Projection",
+            "prop": "categories|links",
+        },
+    )
+
+    assert response.status_code == 200
+    page = response.data["query"]["pages"][str(created.data["id"])]
+    assert page["categories"] == [
+        {"ns": 14, "title": "Category:Science"},
+        {"ns": 14, "title": "Category:History"},
+    ]
+    assert page["links"] == [
+        {"ns": 0, "title": "Other Page"},
+        {"ns": 2, "title": "User:Alice"},
+    ]
+
+
 def test_mediawiki_query_list_allpages_orders_titles(api_client):
     """``list=allpages`` returns active primary titles in title order."""
     api_client.post("/api/v1/pages/", {"title": "Zeta Page", "main": "Z"}, format="json")
@@ -334,7 +372,7 @@ def test_mediawiki_adapter_rejects_unimplemented_query_properties(api_client):
     """Unsupported MediaWiki properties fail explicitly instead of being ignored."""
     bad_prop = api_client.get(
         "/api.php",
-        {"action": "query", "title": "Main Page", "prop": "categories"},
+        {"action": "query", "title": "Main Page", "prop": "images"},
     )
     bad_parameter = api_client.get(
         "/api.php",

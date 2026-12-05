@@ -195,7 +195,10 @@ produced by `expand_templates` + `render_wikitext` under the caller's read right
 page ids, titles and snippets. Deleted and suppressed pages are hidden without the
 review rights; unknown list modules are a `400`.
 
-`action=query` supports `prop=info|revisions`. With `prop=revisions`, `rvlimit`
+`action=query` supports `prop=info|revisions|categories|links`. `categories` reads
+the properties slot and emits registered category-namespace titles; `links` uses the
+parser's link extraction, strips fragments, deduplicates and resolves namespace
+prefixes. With `prop=revisions`, `rvlimit`
 (1–500, default 10) and `rvprop=ids|timestamp|user|comment|size|flags|content`
 select the returned fields; revisions are newest first, suppressed revisions are
 hidden without the delete/suppress review rights, and `content` is returned under

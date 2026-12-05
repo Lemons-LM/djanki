@@ -10,7 +10,7 @@ from apps.core.namespaces import NAMESPACE_NAMES, namespace_name
 from apps.core.permissions import can_view_deleted, require
 from apps.core.services.moves import move_page
 from apps.core.services.pages import edit_page
-from apps.core.services.parser import render_wikitext
+from apps.core.services.parser import parse_wikitext, render_wikitext
 from apps.core.services.revisions import get_revision_state
 from apps.core.services.titles import resolve_title
 from apps.search.services.index import search_documents, search_snippet
@@ -87,9 +87,46 @@ class MediaWikiActionView(APIView):
             "lastrevid": revision.pk,
             "length": main_content.size,
         }
-        if "revisions" in values.get("prop_set", set()):
+        props = values.get("prop_set", set())
+        if "revisions" in props:
             page_payload["revisions"] = self._revisions(request, page, values)
+        if "categories" in props:
+            page_payload["categories"] = self._category_rows(slots["properties"].as_json())
+        if "links" in props:
+            page_payload["links"] = self._link_rows(main_content.text)
         return Response({"query": {"pages": {str(page.pk): page_payload}}})
+
+    def _category_rows(self, properties: object) -> list[dict]:
+        """Return the page's property categories as MediaWiki category links."""
+        if not isinstance(properties, dict):
+            return []
+        raw_categories = properties.get("categories")
+        if not isinstance(raw_categories, list):
+            return []
+        default_namespace = NAMESPACE_IDS_BY_NAME.get("category", 14)
+        rows: list[dict] = []
+        for raw in raw_categories:
+            if not isinstance(raw, str) or not raw.strip():
+                continue
+            target, namespace = _split_title(raw.strip(), default_namespace)
+            rows.append({"ns": namespace, "title": _full_title(target, namespace)})
+        return rows
+
+    def _link_rows(self, text: str) -> list[dict]:
+        """Return unique internal link targets with fragments removed."""
+        rows: list[dict] = []
+        seen: set[tuple[int, str]] = set()
+        for raw in parse_wikitext(text).link_targets:
+            target, namespace = _split_title(raw.split("#", 1)[0].strip(), 0)
+            if not target:
+                continue
+            title = _full_title(target, namespace)
+            key = (namespace, title)
+            if key in seen:
+                continue
+            seen.add(key)
+            rows.append({"ns": namespace, "title": title})
+        return rows
 
     def _parse(self, request, values: dict) -> Response:
         """Render a page's current revision to HTML through the parser boundary."""
