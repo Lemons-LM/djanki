@@ -185,6 +185,12 @@ services as REST; unsupported actions and properties are not emulated. Success u
 MediaWiki-style response objects, while errors keep Djanki's standard error envelope.
 The domain model remains independent of MediaWiki response shapes.
 
+`action=query` supports `list=allpages|search` as an alternative to `title`.
+`allpages` returns active primary titles ordered by namespace and title (with
+`aplimit`); `search` uses the search service with `srsearch`/`srlimit` and returns
+page ids, titles and snippets. Deleted and suppressed pages are hidden without the
+review rights; unknown list modules are a `400`.
+
 `action=query` supports `prop=info|revisions`. With `prop=revisions`, `rvlimit`
 (1–500, default 10) and `rvprop=ids|timestamp|user|comment|size|flags|content`
 select the returned fields; revisions are newest first, suppressed revisions are

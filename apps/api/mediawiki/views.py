@@ -5,12 +5,14 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.api.mediawiki.serializers import MediaWikiActionSerializer
+from apps.core.models.title_binding import TitleBinding
 from apps.core.namespaces import NAMESPACE_NAMES, namespace_name
 from apps.core.permissions import can_view_deleted, require
 from apps.core.services.moves import move_page
 from apps.core.services.pages import edit_page
 from apps.core.services.revisions import get_revision_state
 from apps.core.services.titles import resolve_title
+from apps.search.services.index import search_documents, search_snippet
 
 NAMESPACE_IDS_BY_NAME = {
     name.casefold(): namespace_id for namespace_id, name in NAMESPACE_NAMES.items() if name
@@ -56,6 +58,8 @@ class MediaWikiActionView(APIView):
         if is_get and action != "query":
             raise serializers.ValidationError("Write actions require POST.")
         if action == "query":
+            if values.get("list_set"):
+                return self._list_query(request, values)
             return self._query(request, values)
         if action == "edit":
             return self._edit(request, values)
@@ -82,6 +86,49 @@ class MediaWikiActionView(APIView):
         if "revisions" in values.get("prop_set", set()):
             page_payload["revisions"] = self._revisions(request, page, values)
         return Response({"query": {"pages": {str(page.pk): page_payload}}})
+
+    def _list_query(self, request, values: dict) -> Response:
+        """Return the requested ``list`` modules for the caller."""
+        require(request.user, "read")
+        modules = values["list_set"]
+        payload: dict = {}
+        if "allpages" in modules:
+            payload["allpages"] = self._allpages(request, values["aplimit"])
+        if "search" in modules:
+            payload["search"] = self._search_list(request, values["srsearch"], values["srlimit"])
+        return Response({"query": payload})
+
+    def _allpages(self, request, limit: int) -> list[dict]:
+        """Return active primary titles ordered by namespace and title."""
+        bindings = TitleBinding.objects.filter(
+            is_primary=True,
+            released_at__isnull=True,
+            page__is_deleted=False,
+        ).select_related("page")
+        if not can_view_deleted(request.user):
+            bindings = bindings.filter(page__is_suppressed=False)
+        bindings = bindings.order_by("namespace", "normalized_title")[:limit]
+        return [
+            {
+                "pageid": binding.page_id,
+                "ns": binding.namespace,
+                "title": _full_title(binding.display_title, binding.namespace),
+            }
+            for binding in bindings
+        ]
+
+    def _search_list(self, request, query: str, limit: int) -> list[dict]:
+        """Return search hits in the MediaWiki ``list=search`` shape."""
+        documents = search_documents(query=query, user=request.user)[:limit]
+        return [
+            {
+                "pageid": document.page_id,
+                "ns": document.page.namespace,
+                "title": document.title,
+                "snippet": search_snippet(document, query),
+            }
+            for document in documents
+        ]
 
     def _revisions(self, request, page, values: dict) -> list[dict]:
         """Return the requested revision properties, newest first."""

@@ -26,6 +26,10 @@ class MediaWikiActionSerializer(serializers.Serializer):
         required=False,
         default="ids|timestamp|user|comment|size|flags",
     )
+    list = serializers.CharField(required=False, default="")
+    aplimit = serializers.IntegerField(required=False, default=10, min_value=1, max_value=500)
+    srlimit = serializers.IntegerField(required=False, default=10, min_value=1, max_value=500)
+    srsearch = serializers.CharField(required=False, allow_blank=True, default="")
 
     def to_internal_value(self, data):
         """Map the MediaWiki ``from``/``to`` request keys onto their field names.
@@ -48,6 +52,7 @@ class MediaWikiActionSerializer(serializers.Serializer):
     SUPPORTED_RVPROPS = frozenset(
         {"ids", "timestamp", "user", "comment", "size", "flags", "content"}
     )
+    SUPPORTED_LISTS = frozenset({"allpages", "search"})
 
     def _csv_set(self, raw: str) -> set[str]:
         """Split a pipe- or comma-separated MediaWiki parameter value."""
@@ -60,17 +65,14 @@ class MediaWikiActionSerializer(serializers.Serializer):
         unsupported = set(self.initial_data) - allowed_parameters
         if unsupported:
             raise serializers.ValidationError({"unsupported_parameters": sorted(unsupported)})
-        required_fields = {
-            "query": ("title",),
-            "edit": ("title", "text", "baserevid"),
-            "move": ("from_title", "to_title", "baserevid"),
-        }[attrs["action"]]
-        missing = [field for field in required_fields if field not in attrs]
-        if missing:
-            raise serializers.ValidationError(
-                {field: "This field is required for this action." for field in missing}
-            )
+        list_modules: set[str] = set()
         if attrs["action"] == "query":
+            list_modules = self._csv_set(attrs["list"])
+            unknown_lists = list_modules - self.SUPPORTED_LISTS
+            if unknown_lists:
+                raise serializers.ValidationError({"list": sorted(unknown_lists)})
+            if "search" in list_modules and not attrs["srsearch"].strip():
+                raise serializers.ValidationError({"srsearch": "Search requires a query."})
             props = self._csv_set(attrs["prop"])
             unknown_props = props - self.SUPPORTED_PROPS
             if unknown_props:
@@ -81,4 +83,17 @@ class MediaWikiActionSerializer(serializers.Serializer):
                 raise serializers.ValidationError({"rvprop": sorted(unknown_rvprops)})
             attrs["prop_set"] = props
             attrs["rvprop_set"] = rvprops
+            attrs["list_set"] = list_modules
+        elif attrs["list"]:
+            raise serializers.ValidationError({"list": "List modules are query-only."})
+        required_fields = {
+            "query": () if list_modules else ("title",),
+            "edit": ("title", "text", "baserevid"),
+            "move": ("from_title", "to_title", "baserevid"),
+        }[attrs["action"]]
+        missing = [field for field in required_fields if field not in attrs]
+        if missing:
+            raise serializers.ValidationError(
+                {field: "This field is required for this action." for field in missing}
+            )
         return attrs

@@ -107,6 +107,9 @@ tracks the remaining work. Development guides are in
 - MediaWiki `action=query&prop=revisions`: `rvlimit`/`rvprop` select revision fields
   (ids, timestamp, user, comment, size, flags, content), newest first, with suppressed
   revisions hidden from readers and unknown props rejected.
+- MediaWiki `action=query&list=allpages|search`: alphabetical active titles with
+  `aplimit`, and search-service hits with `srsearch`/`srlimit`; unknown list modules
+  and missing search terms are explicit validation errors.
 
 ## Remaining backlog
 
@@ -127,7 +130,7 @@ removed. The items below are the gaps verified against the code on 2026-12-05.
 | --- | --- | --- |
 | Remaining renderer features | `apps/parser` | Tables, external links, nested lists, image/file links and full template grammar render without violating render-v1 escaping; each addition extends the checked-in cases. |
 | Parser section/category structure | `apps/parser` | Section boundaries and `[[Category:...]]` links are returned as additive contract fields with conformance cases. |
-| Broader MediaWiki action coverage | `apps/api/mediawiki/` | `action=query` list modules (`allpages`, `recentchanges`, `search`), `prop=categories|links`, and additional write actions translate to core services with no domain logic in the adapter. |
+| Broader MediaWiki action coverage | `apps/api/mediawiki/` | Remaining query modules (`recentchanges`), `prop=categories|links`, continuation tokens, and additional write actions translate to core services with no domain logic in the adapter. |
 
 ### P3 — engineering and operations
 

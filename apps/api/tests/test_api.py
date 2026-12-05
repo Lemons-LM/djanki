@@ -242,6 +242,49 @@ def test_mediawiki_query_revisions_honours_rvprop_selection(api_client):
     assert set(row) == {"revid", "parentid"}
 
 
+def test_mediawiki_query_list_allpages_orders_titles(api_client):
+    """``list=allpages`` returns active primary titles in title order."""
+    api_client.post("/api/v1/pages/", {"title": "Zeta Page", "main": "Z"}, format="json")
+    api_client.post("/api/v1/pages/", {"title": "Alpha Page", "main": "A"}, format="json")
+
+    response = api_client.get("/api.php", {"action": "query", "list": "allpages"})
+
+    assert response.status_code == 200
+    titles = [row["title"] for row in response.data["query"]["allpages"]]
+    assert titles == ["Alpha Page", "Zeta Page"]
+
+
+def test_mediawiki_query_list_search_uses_the_search_service(api_client):
+    """``list=search`` returns page hits with snippets."""
+    created = api_client.post(
+        "/api/v1/pages/",
+        {"title": "Searchable Compat", "main": "A lighthouse stands here"},
+        format="json",
+    )
+
+    response = api_client.get(
+        "/api.php",
+        {"action": "query", "list": "search", "srsearch": "lighthouse"},
+    )
+
+    assert response.status_code == 200
+    hit = response.data["query"]["search"][0]
+    assert hit["pageid"] == created.data["id"]
+    assert hit["title"] == "Searchable Compat"
+    assert "lighthouse" in hit["snippet"]
+
+
+def test_mediawiki_query_list_validation_is_explicit(api_client):
+    """Unknown list modules and missing search terms fail with field errors."""
+    unknown = api_client.get("/api.php", {"action": "query", "list": "random"})
+    missing_term = api_client.get("/api.php", {"action": "query", "list": "search"})
+
+    assert unknown.status_code == 400
+    assert "list" in unknown.data["error"]["details"]
+    assert missing_term.status_code == 400
+    assert "srsearch" in missing_term.data["error"]["details"]
+
+
 def test_mediawiki_adapter_rejects_unimplemented_query_properties(api_client):
     """Unsupported MediaWiki properties fail explicitly instead of being ignored."""
     bad_prop = api_client.get(
