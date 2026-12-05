@@ -355,6 +355,44 @@ def test_mediawiki_allpages_hides_suppressed_current_revisions(user, api_client)
     assert "Suppressed Allpages" in reviewer_titles
 
 
+def test_mediawiki_query_list_recentchanges(api_client):
+    """``list=recentchanges`` returns newest-first edit rows."""
+    created = api_client.post(
+        "/api/v1/pages/",
+        {"title": "Recent Compat", "main": "One"},
+        format="json",
+    )
+    first_revid = created.data["current_revision"]["revid"]
+    edited = api_client.post(
+        "/api.php",
+        {
+            "action": "edit",
+            "title": "Recent Compat",
+            "text": "Two",
+            "baserevid": first_revid,
+            "comment": "second",
+        },
+        format="json",
+    )
+    second_revid = edited.data["edit"]["newrevid"]
+
+    response = api_client.get(
+        "/api.php",
+        {"action": "query", "list": "recentchanges", "rclimit": 2},
+    )
+
+    assert response.status_code == 200
+    rows = response.data["query"]["recentchanges"]
+    assert [row["revid"] for row in rows] == [second_revid, first_revid]
+    assert rows[0]["type"] == "edit"
+    assert rows[0]["pageid"] == created.data["id"]
+    assert rows[0]["title"] == "Recent Compat"
+    assert rows[0]["old_revid"] == first_revid
+    assert rows[0]["comment"] == "second"
+    assert rows[0]["timestamp"]
+    assert rows[0]["minor"] is False
+
+
 def test_mediawiki_query_list_search_uses_the_search_service(api_client):
     """``list=search`` returns page hits with snippets."""
     created = api_client.post(

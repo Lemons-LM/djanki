@@ -31,6 +31,7 @@ class MediaWikiActionSerializer(serializers.Serializer):
     aplimit = serializers.IntegerField(required=False, default=10, min_value=1, max_value=500)
     srlimit = serializers.IntegerField(required=False, default=10, min_value=1, max_value=500)
     srsearch = serializers.CharField(required=False, allow_blank=True, default="")
+    rclimit = serializers.IntegerField(required=False, default=10, min_value=1, max_value=500)
 
     def to_internal_value(self, data):
         """Map the MediaWiki ``from``/``to`` request keys onto their field names.
@@ -53,7 +54,7 @@ class MediaWikiActionSerializer(serializers.Serializer):
     SUPPORTED_RVPROPS = frozenset(
         {"ids", "timestamp", "user", "comment", "size", "flags", "content"}
     )
-    SUPPORTED_LISTS = frozenset({"allpages", "search"})
+    SUPPORTED_LISTS = frozenset({"allpages", "search", "recentchanges"})
 
     def _csv_set(self, raw: str) -> set[str]:
         """Split a pipe- or comma-separated MediaWiki parameter value."""

@@ -5,9 +5,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.api.mediawiki.serializers import MediaWikiActionSerializer
+from apps.core.models.revision import Revision
 from apps.core.models.title_binding import TitleBinding
 from apps.core.namespaces import NAMESPACE_NAMES, namespace_name
 from apps.core.permissions import can_view_deleted, require
+from apps.core.selectors import visible_pages
 from apps.core.services.moves import move_page
 from apps.core.services.pages import edit_page
 from apps.core.services.parser import parse_wikitext, render_wikitext
@@ -160,7 +162,41 @@ class MediaWikiActionView(APIView):
             payload["allpages"] = self._allpages(request, values["aplimit"])
         if "search" in modules:
             payload["search"] = self._search_list(request, values["srsearch"], values["srlimit"])
+        if "recentchanges" in modules:
+            payload["recentchanges"] = self._recent_changes(request, values["rclimit"])
         return Response({"query": payload})
+
+    def _recent_changes(self, request, limit: int) -> list[dict]:
+        """Return newest visible revisions in the MediaWiki recentchanges shape."""
+        revisions = Revision.objects.filter(
+            page_id__in=visible_pages(request.user).values("pk"),
+            deleted=False,
+        ).select_related("page", "author")
+        if not _can_review_suppressed(request.user):
+            revisions = revisions.exclude(suppressed=True)
+        rows: list[dict] = []
+        for revision in revisions.order_by("-created_at", "-pk")[:limit]:
+            page = revision.page
+            rows.append(
+                {
+                    "type": "edit",
+                    "ns": page.namespace,
+                    "title": (
+                        _full_title(page.primary_title, page.namespace)
+                        if page.primary_title
+                        else f"Page {page.pk}"
+                    ),
+                    "pageid": page.pk,
+                    "revid": revision.pk,
+                    "old_revid": revision.parent_revision_id,
+                    "user": revision.author_name,
+                    "timestamp": revision.created_at.isoformat(),
+                    "comment": revision.comment,
+                    "minor": revision.minor,
+                    "bot": revision.bot,
+                }
+            )
+        return rows
 
     def _allpages(self, request, limit: int) -> list[dict]:
         """Return active primary titles ordered by namespace and title."""
