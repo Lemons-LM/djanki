@@ -1,0 +1,112 @@
+# Search Contract v1
+
+Status: current. Contract name `search`, version `1`.
+
+[ADR 0014](../arch/decisions/0014-replaceable-components-and-language-neutrality.md)
+splits search into an indexer and a query service. This document is the
+implementation-neutral contract for both. The database `SearchDocument`
+projection and the future Rust/tantivy service are two implementations.
+
+## Index document
+
+An indexer receives one document per current page revision:
+
+```json
+{
+  "title": "Coast",
+  "text": "A lighthouse stands by the coast.",
+  "properties": {"infobox": {"climate": "Temperate"}}
+}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `title` | `string` | Primary page title. |
+| `text` | `string` | Canonical main-slot text. |
+| `properties` | `object` | Additional searchable properties (infobox and similar), serialized with sorted keys for matching. |
+
+The indexer assigns each document a stable page id (`page_id`) and records the
+source `revision_id`; the query response returns both. Indexing the same page
+again replaces its previous document.
+
+## Query
+
+```json
+{"query": "lighthouse", "limit": 20, "offset": 0}
+```
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `query` | `string` | required | Case-insensitive substring to match. An empty or whitespace-only query returns no results. |
+| `limit` | `integer` | `20` | Maximum hits to return. Implementations clamp to `100`. |
+| `offset` | `integer` | `0` | Number of leading hits to skip. |
+
+## Response
+
+```json
+{
+  "results": [
+    {"page_id": 1, "revision_id": 10, "title": "Coast", "snippet": "…lighthouse stands…"}
+  ]
+}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `page_id` | `integer` | Stable page identifier. |
+| `revision_id` | `integer` | Revision that supplied the indexed content. |
+| `title` | `string` | Primary title. |
+| `snippet` | `string` | Non-empty plain-text excerpt; contains the query (case-insensitively) when the match is in indexed content. |
+
+### Semantics fixed by v1
+
+- Matching is a case-insensitive substring match over title, text and serialized
+  properties.
+- Deleted and suppressed pages are never returned.
+- Read permission is enforced by the calling service; backends do not authorize.
+- Each `page_id` appears at most once per response.
+- `limit`/`offset` are honoured.
+
+### Not fixed by v1
+
+Result ordering is deliberately unspecified: v1 allows ranking by update time (the
+current database backend) or by relevance (the planned Rust backend) without a
+contract change. Consumers must not depend on order. Changing the matching mode or
+a field's meaning requires a new contract version.
+
+## Conformance suite
+
+The canonical corpus and query cases are checked in at
+[`apps/search/contracts/search-v1.json`](../../apps/search/contracts/search-v1.json).
+The JSON declares the contract name and version, a `corpus` of documents and
+`cases` of queries with `expected_keys`, optional `max_results`, optional
+`snippet_contains_query`, and optional `limit`/`offset`.
+
+Python implementations implement `apps.search.conformance.SearchBackend`:
+
+```python
+class SearchBackend(Protocol):
+    def reset(self) -> None: ...
+    def index(self, document: IndexDocument) -> int: ...
+    def search(self, query: str, *, limit: int = 20, offset: int = 0) -> list[SearchHit]: ...
+```
+
+`check_search_conformance(backend)` indexes the corpus and returns failure lines
+(empty means pass); `assert_search_conformance(backend)` raises on failure. Tests
+run the suite against:
+
+- `apps.search.backends.DatabaseSearchBackend`, the reference implementation;
+- `InMemorySearchBackend`, an independent implementation proving engine neutrality;
+- `EmptySearchBackend`, which must fail, proving the suite is not vacuous.
+
+Run:
+
+```bash
+uv run pytest apps/search/tests.py -q
+```
+
+## Versioning rules
+
+The rules in [parse-v1](parse-v1.md#versioning-rules) apply unchanged: additive
+fields are backward compatible, removing or re-typing a field requires a new
+fixture and page, and every implementation must pass the checked-in suite in CI.

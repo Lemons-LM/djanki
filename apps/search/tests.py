@@ -1,9 +1,21 @@
-"""Tests for the current-revision search projection."""
+"""Tests for the current-revision search projection and the v1 contract."""
+
+import json
 
 import pytest
 
 from apps.core.exceptions import PermissionDenied
 from apps.core.services.pages import create_page, edit_page
+from apps.search.backends import DatabaseSearchBackend
+from apps.search.conformance import (
+    CONTRACT_VERSION,
+    DEFAULT_LIMIT,
+    IndexDocument,
+    SearchHit,
+    assert_search_conformance,
+    check_search_conformance,
+    load_search_contract,
+)
 from apps.search.models import SearchDocument
 from apps.search.services.index import rebuild_search_index, search_documents
 
@@ -59,3 +71,102 @@ def test_search_requires_read_permission(plain_user):
     """Search does not expose indexed content without the site's read right."""
     with pytest.raises(PermissionDenied):
         search_documents(query="anything", user=plain_user)
+
+
+class InMemorySearchBackend:
+    """A second implementation used to prove the contract is engine-neutral.
+
+    It keeps documents in a dictionary and matches substrings directly, sharing
+    no code with the database projection.
+    """
+
+    def __init__(self) -> None:
+        self._documents: dict[int, tuple[IndexDocument, int]] = {}
+        self._next_id = 1
+
+    def reset(self) -> None:
+        """Forget every indexed document."""
+        self._documents.clear()
+        self._next_id = 1
+
+    def index(self, document: IndexDocument) -> int:
+        """Store one document and return its page id."""
+        page_id = self._next_id
+        self._next_id += 1
+        self._documents[page_id] = (document, page_id * 100)
+        return page_id
+
+    def search(self, query: str, *, limit: int = DEFAULT_LIMIT, offset: int = 0) -> list[SearchHit]:
+        """Return documents whose title, text or properties contain ``query``."""
+        needle = query.casefold()
+        if not needle:
+            return []
+        hits: list[SearchHit] = []
+        for page_id, (document, revision_id) in sorted(self._documents.items()):
+            haystack = "\n".join(
+                [
+                    document.title,
+                    document.text,
+                    json.dumps(document.properties, ensure_ascii=False, sort_keys=True),
+                ]
+            )
+            if needle in haystack.casefold():
+                hits.append(
+                    SearchHit(
+                        page_id=page_id,
+                        revision_id=revision_id,
+                        title=document.title,
+                        snippet=haystack,
+                    )
+                )
+        return hits[offset : offset + limit]
+
+
+class EmptySearchBackend:
+    """An implementation that satisfies the protocol but never matches."""
+
+    def reset(self) -> None:
+        """Nothing to reset."""
+
+    def index(self, document: IndexDocument) -> int:
+        """Accept a document without storing it."""
+        return 1
+
+    def search(self, query: str, *, limit: int = DEFAULT_LIMIT, offset: int = 0) -> list[SearchHit]:
+        """Return no hits for every query."""
+        return []
+
+
+def test_contract_declares_version_corpus_and_unique_cases():
+    """The checked-in contract has the expected version and well-formed cases."""
+    contract = load_search_contract()
+    assert CONTRACT_VERSION == 1
+    assert len(contract.corpus) >= 3
+    assert len(contract.cases) >= 6
+    names = [case.name for case in contract.cases]
+    assert len(names) == len(set(names))
+    keys = [entry.key for entry in contract.corpus]
+    assert len(keys) == len(set(keys))
+
+
+def test_database_backend_passes_the_v1_search_contract(user):
+    """The database projection is the reference implementation of contract v1."""
+    backend = DatabaseSearchBackend(user)
+    try:
+        assert check_search_conformance(backend) == []
+        assert_search_conformance(backend)
+    finally:
+        backend.reset()
+
+
+def test_contract_is_engine_neutral():
+    """A different in-memory implementation passes the same conformance suite."""
+    assert check_search_conformance(InMemorySearchBackend()) == []
+
+
+def test_conformance_suite_rejects_a_nonconforming_backend():
+    """The suite is not vacuous: an always-empty backend fails."""
+    failures = check_search_conformance(EmptySearchBackend())
+    assert failures
+    with pytest.raises(AssertionError, match="search conformance failures"):
+        assert_search_conformance(EmptySearchBackend())

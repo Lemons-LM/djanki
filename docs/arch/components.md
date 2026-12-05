@@ -50,12 +50,12 @@ new ADR that names the consistency boundary and the failure model.
 | Parser | [parse-v1](../contracts/parse-v1.md), fixture `apps/parser/contracts/parse-v1.json` | `apps/parser/tests.py` — reference engine, stub replacement, and deliberately broken parsers |
 | Public API | OpenAPI 3 at `/api/schema/` | `apps/api/tests/` |
 | Core write service | Not yet written as `/internal/v1/` contract; covered by service tests | `apps/core/tests/` |
-| Search | Not yet written | Not yet |
+| Search | [search-v1](../contracts/search-v1.md), fixture `apps/search/contracts/search-v1.json` | `apps/search/tests.py` — database backend, independent in-memory backend, and a deliberately broken backend |
 | Events / outbox | Not yet written | Not yet |
 
-Phase 0 is therefore partially complete: the parser is the first component with a
-checked-in contract and a conformance suite that a different implementation can
-pass. Search and the outbox contracts are the next phase-0 work.
+Phase 0 is therefore partially complete: the parser and search have checked-in
+contracts and conformance suites that a different implementation can pass. The
+outbox and internal endpoint contracts are the remaining phase-0 work.
 
 ## Contracts
 

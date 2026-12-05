@@ -8,6 +8,7 @@ conformance fixture that every implementation must pass.
 | Contract | Version | Contract file | Conformance fixture | Python adapter |
 | --- | --- | --- | --- | --- |
 | Wikitext parser | 1 | [parse-v1.md](parse-v1.md) | `apps/parser/contracts/parse-v1.json` | `apps.parser.conformance` |
+| Search | 1 | [search-v1.md](search-v1.md) | `apps/search/contracts/search-v1.json` | `apps.search.conformance` |
 
 The public REST API contract is generated from OpenAPI at `/api/schema/` and is
 described in [API docs](../apps/api/index.md); it is not duplicated here. Internal

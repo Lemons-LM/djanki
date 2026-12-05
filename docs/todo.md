@@ -83,6 +83,10 @@ tracks the remaining work. Development guides are in
 - Parser contract v1 (`docs/contracts/parse-v1.md`): engine-neutral JSON fixture
   (`apps/parser/contracts/parse-v1.json`), `apps.parser.conformance` adapter and
   tests proving a stub implementation passes while broken ones fail.
+- Search contract v1 (`docs/contracts/search-v1.md`): index/query shapes and
+  matching semantics fixed in `apps/search/contracts/search-v1.json`,
+  `apps.search.conformance` suite, `DatabaseSearchBackend` reference adapter,
+  and an independent in-memory implementation proving engine neutrality.
 
 ## Remaining backlog
 
@@ -95,7 +99,6 @@ removed. The items below are the gaps verified against the code on 2026-12-05.
 
 | Item | Location | Acceptance |
 | --- | --- | --- |
-| Search contract and conformance suite | `apps/search`, `docs/contracts/` | A versioned index/query contract plus conformance cases that a stub indexer can pass (ADR 0014 phase 0). |
 | Internal synchronous endpoints | `config/urls.py`, `apps/api` | `POST /internal/v1/parse` and `GET /internal/v1/search` expose the checked-in contracts without public ingress. |
 | Transactional outbox and event envelope | `apps/core/services/` | `revision.created` / `revision.deleted` written in the same transaction as the revision and replayable by a relay (ADR 0014 phase 2). |
 | Component catalog conformance in CI | `.github/workflows/ci.yml` | The replaceability checklist is exercised by tests, not only documented. |

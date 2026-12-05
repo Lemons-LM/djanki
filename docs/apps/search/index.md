@@ -16,6 +16,16 @@ metadata and plain-text excerpts, not an external search engine or FTS ranking.
 - Search uses current revisions only; historical content and file metadata are not
   included.
 
+## Contract and conformance
+
+The versioned, engine-neutral contract is [search-v1](../../contracts/search-v1.md).
+Its canonical corpus and query cases are `apps/search/contracts/search-v1.json`;
+the Python adapter is `apps.search.conformance` and the reference backend is
+`apps.search.backends.DatabaseSearchBackend`. The tests run the suite against the
+database backend, an independent in-memory backend and a deliberately broken
+backend, so the suite cannot pass vacuously. Result ordering is not part of v1:
+switching from update-time order to relevance ranking does not change the contract.
+
 ## Component boundary and target language
 
 [ADR 0014](../../arch/decisions/0014-replaceable-components-and-language-neutrality.md)

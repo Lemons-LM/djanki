@@ -1,0 +1,76 @@
+{
+  "contract": "search",
+  "version": 1,
+  "description": "Engine-neutral conformance cases for the Djanki search contract. An implementation indexes the corpus and must return exactly the expected documents for each query.",
+  "corpus": [
+    {
+      "key": "coast",
+      "title": "Coast",
+      "text": "A lighthouse stands by the coast.",
+      "properties": {"infobox": {"climate": "Temperate"}}
+    },
+    {
+      "key": "mountain",
+      "title": "Mountain",
+      "text": "A granite peak rises inland.",
+      "properties": {"infobox": {"climate": "Alpine"}}
+    },
+    {
+      "key": "harbor",
+      "title": "Harbor",
+      "text": "Boats anchor in the bay.",
+      "properties": {"infobox": {"climate": "Tropical"}}
+    }
+  ],
+  "cases": [
+    {
+      "name": "title-substring-is-case-insensitive",
+      "query": "Moun",
+      "expected_keys": ["mountain"],
+      "snippet_contains_query": true
+    },
+    {
+      "name": "text-substring",
+      "query": "granite",
+      "expected_keys": ["mountain"],
+      "snippet_contains_query": true
+    },
+    {
+      "name": "case-insensitive-match",
+      "query": "LIGHTHOUSE",
+      "expected_keys": ["coast"],
+      "snippet_contains_query": true
+    },
+    {
+      "name": "properties-are-searchable",
+      "query": "Temperate",
+      "expected_keys": ["coast"],
+      "snippet_contains_query": true
+    },
+    {
+      "name": "multiple-documents",
+      "query": "the",
+      "expected_keys": ["coast", "harbor"],
+      "snippet_contains_query": true
+    },
+    {
+      "name": "no-match",
+      "query": "zebra",
+      "expected_keys": [],
+      "snippet_contains_query": false
+    },
+    {
+      "name": "empty-query-returns-nothing",
+      "query": "",
+      "expected_keys": [],
+      "snippet_contains_query": false
+    },
+    {
+      "name": "limit-is-respected",
+      "query": "a",
+      "limit": 2,
+      "max_results": 2,
+      "snippet_contains_query": true
+    }
+  ]
+}
