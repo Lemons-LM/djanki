@@ -11,3 +11,4 @@ WARNING: If you write a code, you MUST write arch in the specific doc file in th
 * For the prioritized design-flaw and task list, go to [TODO](todo.md)
 * For architecture decision records, go to [ADR Index](arch/decisions/index.md)
 * For setup, testing, CI and type safety, go to [Development Docs](development/index.md)
+* 简体中文：[中文文档索引](zh-Hans/index.md)

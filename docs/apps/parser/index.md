@@ -7,7 +7,7 @@ MediaWiki-compatibility content model. Rendering dispatches on the slot's
 `apps.parser` owns wikitext parsing. Core does not import this app; it depends only on
 the boundary in `apps.core.services.parser` (`WikitextParser` protocol,
 `ParsedWikitext`, `parse_wikitext`). This app registers its engine at startup. See
-[ADR 0011](../arch/decisions/0011-projection-registry-and-parser-boundary.md).
+[ADR 0011](../../arch/decisions/0011-projection-registry-and-parser-boundary.md).
 
 ## Engine
 

@@ -50,7 +50,7 @@
 
 每个公共服务都是原子的并会做权限检查。编辑、移动、删除、恢复和保护变更都必须提供 `base_revid`；过期的值在所有地方都会抛出相同的 `edit_conflict` 载荷结构（由 `edit_conflict()` 构建）。成功的核心写入命令返回 `WriteResult[T]`；预期内的失败仍会抛出类型化的领域异常，调用方会显式解包命令值。修订始终包含 `main` 和 `properties` 槽位，也可以包含具有任意非空内容模型标识符的命名附加槽位。未变更的附加槽位会自动携带；写入可通过 REST 的 `additional_slots` 映射创建或替换它们。
 
-`create_revision()` 会调用投影注册表（`projections.py`），因此标题以及所有已注册投影（分类、文件使用、模板、链接和搜索）都在同一个事务中从同一个 properties 对象派生。参见 [ADR 0011](../arch/decisions/0011-projection-registry-and-parser-boundary.md)。删除页面会释放标题绑定和分类绑定；恢复会重新同步它们，如果标题已被占用则会以 `TitleConflict` 失败。生命周期钩子在领域事务内同步运行；钩子失败会回滚写入。`apps.special` 订阅规范化的 `operation` 事件以持久化统一操作日志。
+`create_revision()` 会调用投影注册表（`projections.py`），因此标题以及所有已注册投影（分类、文件使用、模板、链接和搜索）都在同一个事务中从同一个 properties 对象派生。参见 [ADR 0011](../../arch/decisions/0011-projection-registry-and-parser-boundary.md)。删除页面会释放标题绑定和分类绑定；恢复会重新同步它们，如果标题已被占用则会以 `TitleConflict` 失败。生命周期钩子在领域事务内同步运行；钩子失败会回滚写入。`apps.special` 订阅规范化的 `operation` 事件以持久化统一操作日志。
 
 ## 结构化保护
 
@@ -91,7 +91,7 @@ DJANKI_NAMESPACES = {
 
 ## 段落编辑、锁与合并提议
 
-段落级编辑是对整页通道的补充（参见 [ADR 0013](../arch/decisions/0013-paragraph-locks-and-merge-proposals.md)）：
+段落级编辑是对整页通道的补充（参见 [ADR 0013](../../arch/decisions/0013-paragraph-locks-and-merge-proposals.md)）：
 
 - `services/paragraphs.py` 是纯文本机制：无损段落切分（连续空行和标题行会切分块）、从操作重建，以及段落级 diff3（`three_way_merge`），它直接接受提交者声明的 hunk（`hunks_from_ops`），因此独立的相邻变更永远不会被合并。
 - `services/locks.py` 管理 `ParagraphLock` 行：内容锚定（base revid + 段落 SHA-1）、TTL 上限、在过期或段落文本变化时惰性失效。`submit_paragraph_edit` 和 `apply_merge_proposal` 会拒绝修改/删除被他人活跃锁覆盖的目标；插入永远不会被阻止。

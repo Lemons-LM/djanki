@@ -1,0 +1,83 @@
+# Web UI 应用
+
+浏览器路由包括：首页 `/`；用于阅读的 `/wiki/{title}`；以及位于独立顶层前缀下的
+编辑/历史/监视操作（`/edit/{title}`、`/history/{title}`、`/watch/{title}`），因此
+页面标题本身可以是 `edit/sth` 或 `sth/edit` 而不会冲突。为了兼容 MediaWiki，
+`/wiki/{title}` 还接受 `?action=edit`、`?action=history` 和 `?action=watch`；两种
+风格解析同一标题，并且永远不会与包含 `/edit` 的标题冲突，`/r/{revid-or-slug}`
+用于修订永久链接，还有 `/recent-changes/` 和 `/search/`。读取路由通过
+`apps.core.services.titles.resolve_title` 解析标题，将别名和重定向页面永久重定向到
+规范标题，并通过 `render_markdown_text()`（Markdown 页面）或 `render_wikitext()`
+（wikitext 页面）渲染主槽位：标题、内部链接、列表和强调会转为 HTML，所有其他源文本
+则进行转义。编辑表单使用所显示的修订 ID 调用 `edit_page()`，或对缺失的标题以
+`base_revid=0` 调用 `create_page()`，并在编辑冲突时保留草稿。渲染前会应用模板嵌入。
+已链接的上传文件通过图像映射渲染，包括 `thumb` 图、`NNpx` 宽度和图注；更广泛的导航和
+非数字图像尺寸仍待完成。
+
+## 路由
+
+| 路由 | 视图 | 用途 |
+| --- | --- | --- |
+| `/` | `navigation.home_view` | 站点首页：报头、搜索、主页链接、最近保存、浏览链接 |
+| `/login/` | `accounts.login_view` | 登录表单；启动会话并遵循安全的 `next` |
+| `/logout/` | `accounts.logout_view` | 仅 POST 的退出登录 |
+| `/register/` | `accounts.register_view` | 自助创建账户，由 `SiteConfig.open_registration` 控制 |
+| `/wiki/{title}` | `pages.page_view` | 阅读页面、规范化标题、`?oldid=` 永久链接、`?diff=` 统一差异 |
+| `/wiki/File:{name}` | `pages.page_view` (`_file_view`) | 带元数据和下载链接的文件描述页 |
+| `/history/{title}` | `navigation.history_view` | 带永久链接的分页修订历史 |
+| `/edit/{title}` | `pages.edit_view` | 编辑主槽位；标题缺失时创建新的 Markdown 页面 |
+| `/paragraphs/{title}` | `paragraphs.paragraphs_view` | 段落列表、锁状态和待处理的合并提议 |
+| `/paragraphs/{title}/lock` | `paragraphs.paragraph_lock_view` | 获取或释放段落锁 |
+| `/paragraphs/{title}/edit` | `paragraphs.paragraph_edit_view` | 提交段落修改或删除 |
+| `/paragraphs/{title}/proposals/{id}/…` | `paragraphs.proposal_*` | 决定、应用或撤回合并提议 |
+| `/r/{revid-or-slug}` | `navigation.revision_view` | 渲染单个修订及其元数据 |
+| `/recent-changes/` | `navigation.recent_changes_view` | 整个 wiki 中最新可见的修订 |
+| `/search/` | `navigation.search_view` | 搜索表单和分页的当前修订结果 |
+| `/watchlist/` | `navigation.watchlist_view` | 已登录用户监视的页面 |
+| `/upload/` | `pages.upload_view` | 上传文件并打开其描述页 |
+| `/wiki/Category:{name}` | `navigation.category_view` | 分类描述和可见成员页面 |
+| `/watch/{title}` | `pages.watch_view` | POST：在监视列表中添加/移除页面 |
+
+已隐藏的修订会对没有 `core.suppress_page` 的读者隐藏；已删除和已隐藏页面遵循与
+REST API 相同的读取权限规则。
+
+## 范围
+
+- 读取路径使用 `apps.core.selectors` 和权限服务；该应用仅负责呈现。
+- 历史和最近更改列表每页 50 行；搜索最多返回 50 条纯文本片段结果。
+
+## 呈现
+
+所有模板通过 `{% extends base_template|default:"webui/base.html" %}` 继承
+`webui/base.html`；当请求携带 `X-Djanki-Fragment: 1` 时，`fragment_base` 上下文
+处理器会替换为 `webui/_fragment.html`，History API 导航正是通过这种方式只获取内容
+区域（ADR 0017）。
+
+- `static/webui/djanki.css` 承载设计系统：令牌、布局和组件，按级联层（`reset`、
+  `tokens`、`base`、`layout`、`components`、`utilities`）组织，因此没有选择器会与
+  其他选择器冲突。
+- `static/webui/djanki.js` 添加标题锚点和页边大纲，并将同源链接点击升级为客户端
+  转场。这两项功能都是可选的。
+- `static/webui/fonts/` 自托管 Literata 和 Schibsted Grotesk（OFL，latin 与
+  latin-ext woff2）。CJK 回退到平台的衬线/无衬线字体栈。
+- `seo.py` 从渲染后的页面推导元描述、规范 URL 和 `Article` JSON-LD；
+  `context_processors.page_meta` 提供规范 URL 和语言。
+- `templatetags/webui_tags.py` 提供 `diff_rows`，为差异视图对统一差异行进行分类。
+- `base.html` 暴露 `{% block site_styles %}`、`{% block site_scripts %}` 和
+  `{% block head_extra %}`，作为站点级 CSS/JS（`MediaWiki:Common.css`/`Common.js`、
+  `MediaWiki:Gadget-*`）的插入点；导航位于 `webui/_site_nav.html`，因此等价的
+  `MediaWiki:Sidebar` 可以在不改动布局的情况下替换其内容。
+
+完整的设计理由——令牌、断点以及每个组件为何存在——见 [design.md](design.md)。
+
+## 接口
+
+- 使用：`resolve_title`、`resolve_revision`、`get_revision_state`、`page_history`、
+  `visible_pages`、`search_documents`、`search_snippet`、`render_wikitext`、
+  `permissions.can`、`register_user` 和 `SiteConfig.get_solo`。
+- 通过 `apps/webui/templates/webui/` 下的 Django 模板渲染。
+
+## 非目标
+
+- 该应用不拥有任何领域写入逻辑；编辑提交调用核心服务。
+- 不使用客户端框架；服务端渲染 HTML 优先。

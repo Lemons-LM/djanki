@@ -2,7 +2,7 @@
 
 Djanki 的原生内容语言是 Markdown（ADR 0015）。Wikitext 仍是 MediaWiki 兼容内容模型。渲染会按槽位的 `content_model` 分派。
 
-`apps.parser` 负责 wikitext 解析。core 不导入此应用；它只依赖 `apps.core.services.parser` 中的边界（`WikitextParser` 协议、`ParsedWikitext`、`parse_wikitext`）。此应用在启动时注册其引擎。参见 [ADR 0011](../arch/decisions/0011-projection-registry-and-parser-boundary.md)。
+`apps.parser` 负责 wikitext 解析。core 不导入此应用；它只依赖 `apps.core.services.parser` 中的边界（`WikitextParser` 协议、`ParsedWikitext`、`parse_wikitext`）。此应用在启动时注册其引擎。参见 [ADR 0011](../../arch/decisions/0011-projection-registry-and-parser-boundary.md)。
 
 ## 引擎
 

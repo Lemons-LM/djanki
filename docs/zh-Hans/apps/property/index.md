@@ -27,7 +27,7 @@ property 应用负责分类投影。标题存放在 core 的 `properties` 槽位
 
 ## 服务与选择器
 
-- `sync_category_bindings(page, revision, properties)` —— 在启动时注册到 core 投影注册表（`apps.core.projections`），因此每个修订都会同步分类，而无需 `core` 导入此应用。参见 [ADR 0011](../arch/decisions/0011-projection-registry-and-parser-boundary.md)。
+- `sync_category_bindings(page, revision, properties)` —— 在启动时注册到 core 投影注册表（`apps.core.projections`），因此每个修订都会同步分类，而无需 `core` 导入此应用。参见 [ADR 0011](../../arch/decisions/0011-projection-registry-and-parser-boundary.md)。
 - 移动或交换分类页面标题会通过分类重命名处理器修订成员属性；分类绑定释放历史会与这些修订保持一致。整个操作与分类页面移动一起原子完成。
 - `rebuild_category_bindings(check_only=False)` —— 从每个活跃页面的当前修订进行核对。
 - `selectors.category_members(normalized_title, namespace=14, include_deleted_pages=False)` —— 分类的活跃成员；成员页面标题通过预取解析（每次列表查询 O(1) 次查询）。

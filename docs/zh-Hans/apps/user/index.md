@@ -1,0 +1,148 @@
+# User 应用
+
+`apps/user` 负责自定义用户模型、用户组和权限初始化。参见
+[ADR 0005](../../arch/decisions/0005-permission-ownership-and-object-checks.md)。
+
+## WikiUser
+
+`WikiUser(AbstractUser)` 增加了：
+
+- `phone`、`real_name`
+- `is_deleted`、`last_used_ip`
+- `is_currently_blocked` 属性
+- `BotCredential` 记录、哈希密码、过期/吊销状态及最后使用时间
+
+封禁状态不存储在用户上。它位于仅追加的 `Block` 模型中，并通过
+`Block.active_for(user)` 推导。
+
+## 封禁
+
+`Block` 存储：
+
+- `target`、`blocked_by` / `blocked_by_name`、`reason`
+- 用于 IP/段封禁的可选 `target_ip` 或 `target_range`
+- `start_at`、`expires_at`（`None` = 无限期）
+- 解除字段：`unblocked_at`、`unblocked_by` / 名称、`unblock_reason`
+- `autoblock`、`autoblock_source`、`soft`、`no_create`、`is_deleted`、`created_at`
+
+当封禁未解除/未删除、已开始且未过期时，即为生效。`block_user()` 创建新的历史行；
+`unblock_user()` 解除所有生效中的封禁并返回数量。两者分别需要对应的
+`user.block_user` / `user.unblock_user` 权限。封禁自己、封禁已删除用户或设置过去的
+过期时间会抛出 `InvalidBlock`。
+
+已认证的会话和令牌请求会根据 `REMOTE_ADDR` 更新 `WikiUser.last_used_ip`。
+`autoblock=True` 的用户封禁会为该地址创建一个关联的软 IP 封禁；它允许安全的读取并
+拒绝写入方法。解除用户封禁也会解除其派生封禁。硬 IP/段封禁仍会在所有方法上拒绝匿名
+流量。
+
+API：
+
+- `POST /api/v1/users/{id}/block`
+- `POST /api/v1/users/{id}/unblock`
+- `GET /api/v1/users/{id}/blocks/`
+- `POST /api/v1/bot-credentials/` 向启用机器人的用户签发一个生成的密钥
+- `DELETE /api/v1/bot-credentials/{credential_uuid}/` 吊销一个密钥
+
+机器人密码以 `Authorization: Bot <credential-uuid>:<secret>` 形式发送。密钥在服务端
+生成，仅在创建响应中显示，并且仅以 Django 密码哈希形式存储。凭据管理需要
+`user.change_user_rights`；目标用户必须持有 `user.bot`。
+
+OAuth2 访问令牌使用 RFC 7662 风格的 introspection。需同时配置
+`DJANKI_OAUTH2_INTROSPECTION_URL`、`DJANKI_OAUTH2_CLIENT_ID` 和
+`DJANKI_OAUTH2_CLIENT_SECRET`。生产设置要求 HTTPS 的 introspection URL；只有通过
+`username` 或 `preferred_username` 映射到现有且活跃的 Djanki 账户的生效令牌才能通过
+认证。认证之后，本地 Djanki 权限仍是权威。
+
+旧的内联字段（`is_blocked`、`block_page`、`block_date_start`、`block_date_end`）
+已被移除。
+
+## 权限归属
+
+| 模型 | 权限 |
+| --- | --- |
+| `core.SiteConfig` | `read`, `edit_interface`, `edit_content_model`, `import_data`, `export_data` |
+| `core.Page` | `edit_page`, `move_page`, `protect_page`, `suppress_page` |
+| `file.File` | `upload_file`, `move_file`，外加 Django 内置的 `delete_file` |
+| `user.WikiUser` | `block_user`, `unblock_user`, `change_user_rights`, `send_email`, `bot` |
+
+Django 还会创建标准的 `add_*`、`change_*`、`delete_*`、`view_*` 权限。页面删除使用
+内置的 `core.delete_page`。
+
+## 用户组
+
+`apps/user/groups.py` 定义了：
+
+| 用户组 | 权限 |
+| --- | --- |
+| `user` | 读取、编辑、移动 |
+| `autoconfirmed` | user + send_email、upload_file |
+| `sysop` | 读取、编辑、移动、删除、保护、导入、导出、封禁、解除封禁 |
+| `interface-admin` | 读取、edit_interface、edit_content_model |
+| `bot` | 读取、编辑、bot |
+| `suppress` | 读取、suppress_page |
+| `bureaucrat` | 读取、change_user_rights |
+
+用户组由 `post_migrate` 接收器初始化，并可通过以下命令重新运行：
+
+```bash
+uv run python manage.py seed_groups
+```
+
+初始化是幂等的，并会替换每个用户组的权限集，因此过时的分配会被移除。
+
+自助注册（`register_user`）会在同一事务中将每个新账户加入 `user` 组，因此它可以立即
+读取和编辑。通过 admin、shell 或其他服务创建的账户默认不属于任何用户组，除非显式
+分配。
+
+## 对象级检查
+
+`apps/core/permissions.py` 提供 `can(user, action, page=None)` 和 `require(...)`。
+它们组合了：
+
+- 全局 Django 权限；
+- 账户状态（匿名、未激活、已删除、当前被封禁）；
+- 页面保护级别（`open`、`autoconfirmed`、`sysop`）；
+- 已删除/已隐藏页面的可见性；
+- 匿名读取时的 `SiteConfig.anonymous_read`。
+
+写入服务调用 `require()`。API 权限类调用 `can()` 以便尽早拒绝；服务层检查仍是权威。
+
+## 测试
+
+```bash
+uv run pytest apps/user/tests -q
+```
+
+测试覆盖用户组初始化/幂等性、封禁/解封、过期、自我封禁拒绝以及权限检查。
+
+
+## 监视列表
+
+`user.Watch` 为每个 `(user, page)` 存储一行。`apps.user.services.watchlist` 提供
+`watch_page`、`unwatch_page`、`is_watching` 和 `watchlist_pages`；后者会按核心可见性
+规则过滤，因此已删除/已隐藏页面永远不会出现。
+
+- REST：`POST/DELETE /api/v1/pages/{id}/watch`、`GET /api/v1/watchlist/`。
+- MediaWiki：`action=watch`（配合 `unwatch=true`）和 `list=watchlist`。
+- Web UI：页面上的监视/取消监视按钮以及 `/watchlist/`。
+
+
+## 注册与登录
+
+`apps.user.services.accounts.register_user` 在 `transaction.atomic()` 内创建账户，并在
+以下情况拒绝：
+
+- `SiteConfig.open_registration` 为 false（站点已关闭注册）；
+- 用户名为空、超过 150 个字符或已被占用（不区分大小写）；
+- 密码短于 `MIN_PASSWORD_LENGTH`（8）。
+
+该服务从不启动会话。`apps.webui.views.accounts` 中的浏览器视图随后进行认证：
+
+| 路由 | 行为 |
+| --- | --- |
+| `GET/POST /login/` | 渲染 `LoginForm`，进行认证，并重定向到安全的 `next`（忽略站外目标）或 `/`。 |
+| `POST /logout/` | 结束会话；GET 返回 405，因此链接无法让读者退出登录。 |
+| `GET/POST /register/` | 渲染 `RegisterForm`，调用 `register_user`，然后让新账户登录。已关闭的站点会渲染带有说明的页面，并且不创建任何内容。 |
+
+不进行任何邮件往返：wiki 没有验证邮件发送器，因此密码长度是唯一强制执行的策略，而该
+表单是唯一的自助路径。管理员仍可通过 Django admin 创建账户。

@@ -67,7 +67,7 @@ the REST `additional_slots` map.
 `create_revision()` calls the projection registry (`projections.py`) so titles and all
 registered projections (categories, file usage, templates, links and search) are derived from the same
 properties object in one transaction. See
-[ADR 0011](../arch/decisions/0011-projection-registry-and-parser-boundary.md).
+[ADR 0011](../../arch/decisions/0011-projection-registry-and-parser-boundary.md).
 Deleting a page releases both title and category bindings; restoring re-synchronizes
 them and fails with `TitleConflict` if a title was taken.
 Lifecycle hooks run synchronously inside the domain transaction; a hook failure
@@ -133,7 +133,7 @@ The registry feeds title-prefix parsing, case normalization, namespace validatio
 ## Paragraph editing, locks and merge proposals
 
 Paragraph-level editing complements the full-page channel (see
-[ADR 0013](../arch/decisions/0013-paragraph-locks-and-merge-proposals.md)):
+[ADR 0013](../../arch/decisions/0013-paragraph-locks-and-merge-proposals.md)):
 
 - `services/paragraphs.py` is pure text machinery: lossless paragraph segmentation
   (blank-line runs and heading lines split blocks), rebuild-from-ops, and a
