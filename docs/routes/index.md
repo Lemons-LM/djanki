@@ -48,6 +48,7 @@ See [API app](../apps/api/index.md) for request/response details.
 | POST | `/internal/v1/parse` (shared internal token) |
 | GET | `/internal/v1/search` (shared internal token) |
 | GET/POST | `/api.php` |
+| GET | `/` |
 | GET | `/wiki/{title}` |
 | GET | `/wiki/{title}/history` |
 | GET/POST | `/wiki/{title}/edit` |
@@ -61,6 +62,6 @@ See [API app](../apps/api/index.md) for request/response details.
 ## Planned (web UI enhancements)
 
 Page rendering, canonical redirects, main-slot editing, revision history, revision
-permalinks, recent changes, browser search and basic wikitext HTML rendering
-(headings, links, lists, emphasis) are implemented. Tables, external links, nested
-lists, `oldid` URLs, a home page and broader navigation remain future work.
+permalinks, recent changes, browser search, a home page and basic wikitext HTML
+rendering (headings, links, lists, emphasis) are implemented. Tables, external links,
+nested lists, `oldid` URLs and broader navigation remain future work.

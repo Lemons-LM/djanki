@@ -3,7 +3,13 @@
 from __future__ import annotations
 
 from django.core.paginator import Paginator
-from django.http import Http404, HttpResponse, HttpResponseForbidden, HttpResponsePermanentRedirect
+from django.http import (
+    Http404,
+    HttpResponse,
+    HttpResponseForbidden,
+    HttpResponsePermanentRedirect,
+    HttpResponseRedirect,
+)
 from django.shortcuts import render
 from django.urls import reverse
 
@@ -24,6 +30,29 @@ from apps.core.services.revisions import get_revision_state, resolve_revision
 from apps.core.services.titles import resolve_title
 from apps.search.services.index import search_documents, search_snippet
 from apps.template.services.transclusion import expand_templates
+
+
+def home_view(request) -> HttpResponse:
+    """Redirect to Main Page when readable, otherwise list visible pages."""
+    if not can(request.user, "read"):
+        raise Http404
+    try:
+        resolution = resolve_title("Main Page")
+    except (InvalidTitle, PageNotFound, RedirectLoop):
+        resolution = None
+    if resolution is not None and can(request.user, "read", resolution.page):
+        return HttpResponseRedirect(_page_url(resolution.page))
+
+    page_obj = Paginator(visible_pages(request.user), 50).get_page(request.GET.get("page"))
+    rows = [
+        {"page_url": _page_url(page), "title": page.primary_title or f"Page {page.pk}"}
+        for page in page_obj
+    ]
+    return render(
+        request,
+        "webui/home.html",
+        {"rows": rows, "page_obj": page_obj},
+    )
 
 
 def history_view(request, title: str) -> HttpResponse:

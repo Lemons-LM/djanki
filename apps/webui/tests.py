@@ -142,6 +142,46 @@ def test_edit_view_forbids_user_without_edit_permission(plain_user, user):
     assert response.status_code == 403
 
 
+def test_home_redirects_to_a_readable_main_page(user):
+    """``/`` sends readers to Main Page when it exists and is readable."""
+    create_page(title="Main Page", main_content="Welcome", author=user)
+    client = Client()
+    client.force_login(user)
+
+    response = client.get("/")
+
+    assert response.status_code == 302
+    assert response["Location"] == "/wiki/Main%20Page"
+
+
+def test_home_lists_visible_pages_without_main_page(user):
+    """Without Main Page, ``/`` renders an index of visible pages."""
+    create_page(title="Beta Page", main_content="B", author=user)
+    create_page(title="Alpha Page", main_content="A", author=user)
+    client = Client()
+    client.force_login(user)
+
+    response = client.get("/")
+
+    assert response.status_code == 200
+    assert b"Alpha Page" in response.content
+    assert b"Beta Page" in response.content
+
+
+def test_home_respects_the_read_policy(user):
+    """The page index is unavailable when anonymous read is disabled."""
+    from apps.core.models.site import SiteConfig
+
+    create_page(title="Hidden Index", main_content="Text", author=user)
+    config = SiteConfig.get_solo()
+    config.anonymous_read = False
+    config.save(update_fields=["anonymous_read"])
+
+    response = Client().get("/")
+
+    assert response.status_code == 404
+
+
 def test_history_view_lists_revisions_and_links_permalinks(user):
     """The history route lists every revision with a permalink."""
     page = create_page(title="History Page", main_content="One", author=user).value

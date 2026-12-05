@@ -1,6 +1,6 @@
 # Web UI App
 
-The browser routes include `/wiki/{title}` for reading, `/wiki/{title}/history` for
+The browser routes include `/` for the home page, `/wiki/{title}` for reading, `/wiki/{title}/history` for
 revision history, `/wiki/{title}/edit` for editing the main slot, `/r/{revid-or-slug}`
 for revision permalinks, `/recent-changes/` and `/search/`. Read routes resolve titles
 through `apps.core.services.titles.resolve_title`, permanently redirect aliases and
@@ -8,13 +8,14 @@ redirect pages to the canonical title, and render the main slot through
 `render_wikitext()`: headings, internal links, lists and emphasis are HTML, and all
 other source text is escaped. The edit form calls `edit_page()` with the displayed
 revision ID and preserves drafts on edit conflicts. Template transclusion is applied
-before rendering. Tables, external links, nested lists, a home page and broader
-navigation are not implemented yet.
+before rendering. Tables, external links, nested lists and broader navigation are
+not implemented yet.
 
 ## Routes
 
 | Route | View | Purpose |
 | --- | --- | --- |
+| `/` | `navigation.home_view` | Redirect to Main Page, or list visible pages |
 | `/wiki/{title}` | `pages.page_view` | Read a page, canonicalize alias/redirect titles |
 | `/wiki/{title}/history` | `navigation.history_view` | Paginated revision history with permalinks |
 | `/wiki/{title}/edit` | `pages.edit_view` | Edit the main slot through `edit_page()` |
