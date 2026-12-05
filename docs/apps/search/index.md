@@ -71,4 +71,5 @@ The Rust index persists through `DJANKI_SEARCH_INDEX_PATH` (append-only JSONL,
 replayed at startup); if that variable is unset, a restart requires
 `push_search_index`. Relevance ranking (tantivy/OpenSearch) remains. The database projection stays the
 public read path until the gateway tier is built; both satisfy the same contract.
-Ranking prefers title matches, then update time, and is not fixed by search-v1.
+The database path ranks title matches first, then update time; the Rust index ranks
+title matches first, then page id. Order is not fixed by search-v1.

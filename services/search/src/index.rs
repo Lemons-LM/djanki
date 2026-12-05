@@ -88,15 +88,30 @@ impl Index {
         if needle.is_empty() {
             return Vec::new();
         }
-        self.documents
+        let mut hits: Vec<(u8, Hit)> = self
+            .documents
             .values()
             .filter(|document| haystack(document).to_lowercase().contains(&needle))
-            .map(|document| Hit {
-                page_id: document.page_id,
-                revision_id: document.revision_id,
-                title: document.title.clone(),
-                snippet: snippet(document, query),
+            .map(|document| {
+                let score = if document.title.to_lowercase().contains(&needle) {
+                    0
+                } else {
+                    1
+                };
+                (
+                    score,
+                    Hit {
+                        page_id: document.page_id,
+                        revision_id: document.revision_id,
+                        title: document.title.clone(),
+                        snippet: snippet(document, query),
+                    },
+                )
             })
+            .collect();
+        hits.sort_by_key(|(score, hit)| (*score, hit.page_id));
+        hits.into_iter()
+            .map(|(_, hit)| hit)
             .skip(offset)
             .take(limit)
             .collect()
@@ -205,6 +220,16 @@ mod tests {
         assert_eq!(hits[0].page_id, 1);
         assert!(hits[0].snippet.to_lowercase().contains("lighthouse"));
         assert_eq!(index.search("a", 1, 1).len(), 1);
+    }
+
+    #[test]
+    fn title_matches_rank_before_body_matches() {
+        let mut index = Index::new();
+        index.upsert(document(1, "Coast", "A lighthouse by the sea"));
+        index.upsert(document(2, "Lighthouse keeper", "A title page"));
+        let hits = index.search("lighthouse", 10, 0);
+        assert_eq!(hits[0].page_id, 2);
+        assert_eq!(hits[1].page_id, 1);
     }
 
     #[test]
