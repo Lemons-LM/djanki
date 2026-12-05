@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Recent changes</title>
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a href="{% url 'wiki-search' %}">Search</a>
+      </nav>
+      <h1>Recent changes</h1>
+      <ul>
+        {% for row in rows %}
+          <li>
+            <a href="{{ row.page_url }}">{{ row.revision.page.primary_title|default:"Untitled" }}</a>
+            <a href="{{ row.revision_url }}">rev {{ row.revision.pk }}</a>
+            by {{ row.revision.author_name|default:"unknown" }}
+            {% if row.revision.minor %}(minor){% endif %}
+            {% if row.revision.comment %}— {{ row.revision.comment }}{% endif %}
+            <small>{{ row.revision.created_at }}</small>
+          </li>
+        {% empty %}
+          <li>No changes yet.</li>
+        {% endfor %}
+      </ul>
+      {% if page_obj.has_other_pages %}
+        <p>
+          {% if page_obj.has_previous %}
+            <a href="?page={{ page_obj.previous_page_number }}">Newer</a>
+          {% endif %}
+          Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+          {% if page_obj.has_next %}
+            <a href="?page={{ page_obj.next_page_number }}">Older</a>
+          {% endif %}
+        </p>
+      {% endif %}
+    </main>
+  </body>
+</html>

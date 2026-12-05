@@ -1,25 +1,43 @@
 # Web UI App
 
-The browser routes include `/wiki/{title}` for reading and
-`/wiki/{title}/edit` for editing the main slot. Read routes resolve titles through
-`apps.core.services.titles.resolve_title`, permanently redirects aliases and redirect
-pages to the canonical title, and render the main slot through
+The browser routes include `/wiki/{title}` for reading, `/wiki/{title}/history` for
+revision history, `/wiki/{title}/edit` for editing the main slot, `/r/{revid-or-slug}`
+for revision permalinks, `/recent-changes/` and `/search/`. Read routes resolve titles
+through `apps.core.services.titles.resolve_title`, permanently redirect aliases and
+redirect pages to the canonical title, and render the main slot through
 `render_wikitext()`: headings, internal links, lists and emphasis are HTML, and all
 other source text is escaped. The edit form calls `edit_page()` with the displayed
 revision ID and preserves drafts on edit conflicts. Template transclusion is applied
-before rendering. Tables, external links, revision-history links and broader
+before rendering. Tables, external links, nested lists, a home page and broader
 navigation are not implemented yet.
+
+## Routes
+
+| Route | View | Purpose |
+| --- | --- | --- |
+| `/wiki/{title}` | `pages.page_view` | Read a page, canonicalize alias/redirect titles |
+| `/wiki/{title}/history` | `navigation.history_view` | Paginated revision history with permalinks |
+| `/wiki/{title}/edit` | `pages.edit_view` | Edit the main slot through `edit_page()` |
+| `/r/{revid-or-slug}` | `navigation.revision_view` | Render one revision with metadata |
+| `/recent-changes/` | `navigation.recent_changes_view` | Newest visible revisions across the wiki |
+| `/search/` | `navigation.search_view` | Search form and current-revision results |
+
+Suppressed revisions are hidden from readers without `core.suppress_page`; deleted and
+suppressed pages follow the same read-permission rules as the REST API.
 
 ## Scope
 
-- Revision permalinks: `/r/{revid}` and `/r/p{page_id}-r{page_rev_number}`.
 - Read paths use `apps.core.selectors` and the permission service; the app owns only
   presentation.
+- History and recent-changes lists paginate at 50 rows; search returns at most 50
+  hits with plain-text snippets.
 
 ## Interfaces
 
-- Consumes: `resolve_title`, `get_revision_state`, and `permissions.can`.
-- Renders through Django templates in `templates/`.
+- Consumes: `resolve_title`, `resolve_revision`, `get_revision_state`, `page_history`,
+  `visible_pages`, `search_documents`, `search_snippet`, `render_wikitext` and
+  `permissions.can`.
+- Renders through Django templates under `apps/webui/templates/webui/`.
 
 ## Non-goals
 

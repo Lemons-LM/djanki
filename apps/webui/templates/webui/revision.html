@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Revision {{ revision.pk }} of {{ title }}</title>
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a href="{{ page_url }}">Back to page</a> ·
+        <a href="{{ history_url }}">History</a> ·
+        <a href="{% url 'wiki-recent-changes' %}">Recent changes</a>
+      </nav>
+      <h1>{{ title }}</h1>
+      <p>
+        Revision {{ revision.pk }} (#{{ revision.page_rev_number }})
+        by {{ revision.author_name|default:"unknown" }}
+        at {{ revision.created_at }}
+        {% if revision.minor %}(minor){% endif %}
+        {% if revision.bot %}(bot){% endif %}
+        {% if revision.suppressed %}(suppressed){% endif %}
+        {% if revision.comment %}— {{ revision.comment }}{% endif %}
+      </p>
+      <div class="wikitext">{{ content|safe }}</div>
+    </main>
+  </body>
+</html>

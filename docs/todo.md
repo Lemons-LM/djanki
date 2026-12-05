@@ -100,6 +100,8 @@ tracks the remaining work. Development guides are in
   `revision.deleted` and `revision.restored` are written in the write transaction;
   `relay_outbox` delivers them at least once, records failures for retry and marks
   delivered events.
+- Browser navigation: revision history, revision permalinks, recent changes and
+  search routes, with links from rendered pages and suppressed-revision filtering.
 
 ## Remaining backlog
 
@@ -122,7 +124,6 @@ removed. The items below are the gaps verified against the code on 2026-12-05.
 | Parser section/category structure | `apps/parser` | Section boundaries and `[[Category:...]]` links are returned as additive contract fields with conformance cases. |
 | Search relevance | `apps/search` | Ranking by relevance rather than page update time, with snippet quality tests; keeps the query contract stable. |
 | Broader MediaWiki action coverage | `apps/api/mediawiki/` | `action=query` supports more than the current thin translations, still with no domain logic in the adapter. |
-| Web UI navigation | `apps/webui` | Recent changes, search and revision history are reachable from rendered pages. |
 
 ### P3 — engineering and operations
 

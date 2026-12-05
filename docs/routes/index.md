@@ -49,14 +49,18 @@ See [API app](../apps/api/index.md) for request/response details.
 | GET | `/internal/v1/search` (shared internal token) |
 | GET/POST | `/api.php` |
 | GET | `/wiki/{title}` |
+| GET | `/wiki/{title}/history` |
 | GET/POST | `/wiki/{title}/edit` |
+| GET | `/r/{revid-or-slug}` |
+| GET | `/recent-changes/?page=...` |
+| GET | `/search/?q=...` |
 | GET | `/api/schema/`, `/api/docs/` |
 
 `{revid-or-slug}` accepts a decimal global revid or `p{page_id}-r{page_rev_number}`.
 
 ## Planned (web UI enhancements)
 
-Page rendering, canonical redirects, main-slot editing and basic wikitext HTML
-rendering (headings, links, lists, emphasis) are implemented. Tables, external links,
-nested lists, revision permalinks, `oldid` URLs and broader navigation remain future
-work.
+Page rendering, canonical redirects, main-slot editing, revision history, revision
+permalinks, recent changes, browser search and basic wikitext HTML rendering
+(headings, links, lists, emphasis) are implemented. Tables, external links, nested
+lists, `oldid` URLs, a home page and broader navigation remain future work.

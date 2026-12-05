@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Search</title>
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a href="{% url 'wiki-recent-changes' %}">Recent changes</a>
+      </nav>
+      <h1>Search</h1>
+      <form method="get">
+        <input type="search" name="q" value="{{ query }}" maxlength="255" required>
+        <button type="submit">Search</button>
+      </form>
+      {% if query %}
+        <h2>Results for “{{ query }}”</h2>
+        <ul>
+          {% for result in results %}
+            <li>
+              <a href="{{ result.page_url }}">{{ result.document.title }}</a>
+              <p>{{ result.snippet }}</p>
+            </li>
+          {% empty %}
+            <li>No matches.</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    </main>
+  </body>
+</html>

@@ -7,6 +7,11 @@
   </head>
   <body>
     <main>
+      <nav>
+        <a href="{% url 'wiki-search' %}">Search</a> ·
+        <a href="{% url 'wiki-recent-changes' %}">Recent changes</a> ·
+        <a href="{% url 'wiki-history' title=title %}">History</a>
+      </nav>
       <h1>Editing {{ title }}</h1>
       <form method="post">
         {% csrf_token %}

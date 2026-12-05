@@ -140,3 +140,85 @@ def test_edit_view_forbids_user_without_edit_permission(plain_user, user):
     response = client.get("/wiki/Restricted_Edit/edit")
 
     assert response.status_code == 403
+
+
+def test_history_view_lists_revisions_and_links_permalinks(user):
+    """The history route lists every revision with a permalink."""
+    page = create_page(title="History Page", main_content="One", author=user).value
+    first_revid = page.current_revision_id
+    assert first_revid is not None
+    edit_page(page_id=page.pk, author=user, base_revid=first_revid, main="Two")
+    client = Client()
+    client.force_login(user)
+
+    response = client.get("/wiki/History_Page/history")
+
+    assert response.status_code == 200
+    assert f"/r/{first_revid}".encode() in response.content
+    assert b"#2" in response.content
+    assert b"#1" in response.content
+
+
+def test_revision_permalink_renders_main_slot(user):
+    """A revision permalink renders its rendered main slot and metadata."""
+    page = create_page(title="Permalink Page", main_content="== H ==\nBody", author=user).value
+    client = Client()
+    client.force_login(user)
+
+    response = client.get(f"/r/{page.current_revision_id}")
+
+    assert response.status_code == 200
+    assert b"<h2>H</h2>" in response.content
+    assert b"Revision" in response.content
+
+
+def test_recent_changes_lists_visible_revisions(user):
+    """The recent-changes route lists the newest visible revisions."""
+    create_page(title="Changes Page", main_content="Text", author=user)
+    client = Client()
+    client.force_login(user)
+
+    response = client.get("/recent-changes/")
+
+    assert response.status_code == 200
+    assert b"Changes Page" in response.content
+    assert b"rev " in response.content
+
+
+def test_search_view_renders_results_and_empty_form(user):
+    """The search route renders a form and, for a query, matching pages."""
+    create_page(title="Searchable Page", main_content="A lighthouse stands here", author=user)
+    client = Client()
+    client.force_login(user)
+
+    form = client.get("/search/")
+    results = client.get("/search/", {"q": "lighthouse"})
+
+    assert form.status_code == 200
+    assert b'name="q"' in form.content
+    assert results.status_code == 200
+    assert b"Searchable Page" in results.content
+    assert b"lighthouse" in results.content
+
+
+def test_page_view_links_to_history_and_navigation(user):
+    """Rendered pages expose history, search and recent-changes links."""
+    create_page(title="Navigation Page", main_content="Text", author=user)
+    client = Client()
+    client.force_login(user)
+
+    response = client.get("/wiki/Navigation_Page")
+
+    assert b"/wiki/Navigation%20Page/history" in response.content
+    assert b"/search/" in response.content
+    assert b"/recent-changes/" in response.content
+
+
+def test_unknown_revision_permalink_is_404(user):
+    """A missing revision id returns 404."""
+    client = Client()
+    client.force_login(user)
+
+    response = client.get("/r/999999")
+
+    assert response.status_code == 404

@@ -79,7 +79,7 @@ Domain responsibilities (from `docs/arch/apps.md`):
 | `core` | Pages, revisions, slots, titles, redirects, protection, permissions, services |
 | `user` | Users, groups, permissions, block history, login/logout |
 | `api` | DRF REST API and the MediaWiki `query/edit/move` compatibility adapter |
-| `webui` | Server-rendered read/edit routes, alias/redirect canonicalization, template transclusion and wikitext HTML rendering |
+| `webui` | Server-rendered read/edit/history/revision/recent-changes/search routes, canonicalization, template transclusion and wikitext HTML rendering |
 | `parser` | Wikitext facts parser behind the v1 contract; target Rust service |
 | `search` | Revision-synchronized search index and query endpoint; target Rust indexer/query service |
 | `special` | Operation log storage and query |
@@ -200,5 +200,5 @@ The old `Category`/`CategoryLog` raw-ID tables were removed.
 - Content is stored as canonical text, not `JSONField`. Do not rely on ORM JSON key lookups; use projections (`TitleBinding`, `CategoryBinding`).
 - Autoblock triggers (deriving IP blocks from user blocks) and soft edit-only IP blocks are follow-ups (ADR 0012).
 - Protection has no cascading-transclusion or dedicated log-search UI yet.
-- The web UI applies template transclusion and renders headings, internal links, lists and emphasis through the render-v1 contract; tables, external links, nested lists and revision-history navigation are not implemented. The parser is deliberately small (redirect/link/template extraction plus render-v1 HTML) and is pinned by engine-neutral contracts in `docs/contracts/`; its production target is a Rust service on `POST /internal/v1/parse`. Search relevance ranking and broader browser navigation are outstanding (`docs/todo.md`).
+- The web UI applies template transclusion and renders headings, internal links, lists and emphasis through the render-v1 contract; tables, external links and nested lists are not implemented. History, revision permalinks, recent changes and search are available under `/wiki/{title}/history`, `/r/{lookup}`, `/recent-changes/` and `/search/`. The parser is deliberately small (redirect/link/template extraction plus render-v1 HTML) and is pinned by engine-neutral contracts in `docs/contracts/`; its production target is a Rust service on `POST /internal/v1/parse`. Search relevance ranking and broader browser navigation are outstanding (`docs/todo.md`).
 - A prioritized historical defect list and status update lives in `docs/todo.md`; development guides live in `docs/development/`.
