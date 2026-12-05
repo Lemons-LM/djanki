@@ -178,12 +178,18 @@ Domain errors: 409 `paragraph_locked`, 404 `merge_proposal_not_found`, 409
 
 ## MediaWiki compatibility
 
-`/api.php` supports a deliberately small `action=query/parse/edit/move` subset. Queries use
+`/api.php` supports a deliberately small
+`action=query/parse/edit/move/delete/undelete` subset. Queries use
 GET; edits and moves use POST and require `baserevid`. Namespace prefixes from the
 current namespace registry are recognized. Requests are translated to the same core
 services as REST; unsupported actions and properties are not emulated. Success uses
 MediaWiki-style response objects, while errors keep Djanki's standard error envelope.
 The domain model remains independent of MediaWiki response shapes.
+
+`action=delete` and `action=undelete` are POST-only, take `title` plus optional
+`baserevid`/`reason`, and call `delete_page` / `restore_page`; the service enforces
+the delete permission. Undelete finds the soft-deleted page through its released
+title-binding history.
 
 `action=parse` (GET or POST) takes `page` (or `title`) plus the namespace and
 returns `parse: {title, pageid, revid, text: {"*": html}}`, where the HTML is

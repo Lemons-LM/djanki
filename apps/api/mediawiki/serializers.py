@@ -6,9 +6,11 @@ from rest_framework import serializers
 
 
 class MediaWikiActionSerializer(serializers.Serializer):
-    """Validate query, parse, edit and move action parameters."""
+    """Validate query, parse, edit, move, delete and undelete parameters."""
 
-    action = serializers.ChoiceField(choices=["query", "parse", "edit", "move"])
+    action = serializers.ChoiceField(
+        choices=["query", "parse", "edit", "move", "delete", "undelete"]
+    )
     format = serializers.ChoiceField(choices=["json"], required=False)
     title = serializers.CharField(required=False)
     page = serializers.CharField(required=False)
@@ -21,6 +23,7 @@ class MediaWikiActionSerializer(serializers.Serializer):
     from_title = serializers.CharField(required=False)
     to_title = serializers.CharField(required=False)
     noredirect = serializers.BooleanField(required=False, default=False)
+    reason = serializers.CharField(required=False, allow_blank=True, default="")
     prop = serializers.CharField(required=False, default="info")
     rvlimit = serializers.IntegerField(required=False, default=10, min_value=1, max_value=500)
     rvprop = serializers.CharField(
@@ -110,6 +113,8 @@ class MediaWikiActionSerializer(serializers.Serializer):
             "parse": (),
             "edit": ("title", "text", "baserevid"),
             "move": ("from_title", "to_title", "baserevid"),
+            "delete": ("title",),
+            "undelete": ("title",),
         }[attrs["action"]]
         missing = [field for field in required_fields if field not in attrs]
         if missing:

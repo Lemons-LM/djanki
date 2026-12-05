@@ -10,9 +10,11 @@ from apps.core.models.revision import Revision
 from apps.core.models.title_binding import TitleBinding
 from apps.core.namespaces import NAMESPACE_NAMES, namespace_name
 from apps.core.permissions import can_review_suppressed, can_view_deleted, require
-from apps.core.selectors import visible_pages
+from apps.core.selectors import title_binding_history, visible_pages
+from apps.core.titles import normalize_title
 from apps.core.services.moves import move_page
-from apps.core.services.pages import edit_page
+from apps.core.exceptions import PageNotFound
+from apps.core.services.pages import delete_page, edit_page, restore_page
 from apps.core.services.parser import parse_wikitext, render_wikitext
 from apps.core.services.revisions import get_revision_state
 from apps.core.services.titles import resolve_title
@@ -66,7 +68,7 @@ def _full_title(display_title: str | None, namespace: int) -> str:
 
 
 class MediaWikiActionView(APIView):
-    """Expose the supported ``query``, ``parse``, ``edit`` and ``move`` actions."""
+    """Expose the supported query, parse, edit, move, delete and undelete actions."""
 
     serializer_class = MediaWikiActionSerializer
 
@@ -94,6 +96,10 @@ class MediaWikiActionView(APIView):
             return self._parse(request, values)
         if action == "edit":
             return self._edit(request, values)
+        if action == "delete":
+            return self._delete(request, values)
+        if action == "undelete":
+            return self._undelete(request, values)
         return self._move(request, values)
 
     def _query(self, request, values: dict) -> Response:
@@ -450,6 +456,47 @@ class MediaWikiActionView(APIView):
                 }
             }
         )
+
+    def _delete(self, request, values: dict) -> Response:
+        """Soft-delete a page through the core service."""
+        title, namespace = _split_title(values["title"], values["namespace"])
+        resolution = resolve_title(title, namespace)
+        page = resolution.page
+        display_title = _full_title(page.primary_title, page.namespace)
+        base_revid = values.get("baserevid") or page.current_revision_id
+        if base_revid is None:
+            raise serializers.ValidationError("The page has no current revision.")
+        delete_page(
+            page_id=page.pk,
+            author=request.user,
+            base_revid=base_revid,
+            reason=values["reason"],
+        )
+        return Response({"delete": {"title": display_title, "reason": values["reason"]}})
+
+    def _undelete(self, request, values: dict) -> Response:
+        """Restore a soft-deleted page through the core service."""
+        title, namespace = _split_title(values["title"], values["namespace"])
+        normalized = normalize_title(title, namespace)
+        binding = title_binding_history(
+            normalized.key,
+            namespace=normalized.namespace,
+            hide_suppressed_revisions=False,
+        ).first()
+        if binding is None:
+            raise PageNotFound(details={"title": values["title"]})
+        page = binding.page
+        display_title = _full_title(binding.display_title, binding.namespace)
+        base_revid = values.get("baserevid") or page.current_revision_id
+        if base_revid is None:
+            raise serializers.ValidationError("The page has no current revision.")
+        restore_page(
+            page_id=page.pk,
+            author=request.user,
+            base_revid=base_revid,
+            reason=values["reason"],
+        )
+        return Response({"undelete": {"title": display_title, "reason": values["reason"]}})
 
     def _move(self, request, values: dict) -> Response:
         """Move a page using the core move service."""

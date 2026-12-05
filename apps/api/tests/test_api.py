@@ -5,6 +5,8 @@ import hashlib
 import pytest
 from rest_framework.test import APIClient
 
+from apps.core.services.pages import create_page
+
 pytestmark = pytest.mark.django_db
 
 
@@ -285,6 +287,55 @@ def test_mediawiki_parse_enforces_read_permission(user):
     response = APIClient().get("/api.php", {"action": "parse", "page": "Private Parse"})
 
     assert response.status_code == 403
+
+
+def test_mediawiki_delete_and_undelete_actions(api_client):
+    """Delete and undelete translate to the core lifecycle services."""
+    created = api_client.post(
+        "/api/v1/pages/", {"title": "Compat Delete", "main": "Text"}, format="json"
+    )
+    page_id = created.data["id"]
+
+    deleted = api_client.post(
+        "/api.php",
+        {"action": "delete", "title": "Compat Delete", "reason": "cleanup"},
+        format="json",
+    )
+    assert deleted.status_code == 200
+    assert deleted.data["delete"]["title"] == "Compat Delete"
+    assert deleted.data["delete"]["reason"] == "cleanup"
+
+    from apps.core.models.page import Page
+
+    assert Page.objects.get(pk=page_id).is_deleted is True
+
+    undeleted = api_client.post(
+        "/api.php",
+        {"action": "undelete", "title": "Compat Delete", "reason": "restore"},
+        format="json",
+    )
+    assert undeleted.status_code == 200
+    assert undeleted.data["undelete"]["title"] == "Compat Delete"
+    assert Page.objects.get(pk=page_id).is_deleted is False
+
+
+def test_mediawiki_delete_requires_post_and_permission(plain_user, user, api_client):
+    """Destructive actions are POST-only and permission-checked by the service."""
+    create_page(title="Compat Protected Delete", main_content="Text", author=user)
+    get_response = api_client.get(
+        "/api.php", {"action": "delete", "title": "Compat Protected Delete"}
+    )
+
+    reader = APIClient()
+    reader.force_authenticate(user=plain_user)
+    post_response = reader.post(
+        "/api.php",
+        {"action": "delete", "title": "Compat Protected Delete"},
+        format="json",
+    )
+
+    assert get_response.status_code == 400
+    assert post_response.status_code == 403
 
 
 def test_mediawiki_query_categories_and_links(api_client):
