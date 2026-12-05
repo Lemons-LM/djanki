@@ -16,11 +16,35 @@ from apps.core.services.parser import parse_wikitext, render_wikitext
 from apps.core.services.revisions import get_revision_state
 from apps.core.services.titles import resolve_title
 from apps.search.services.index import search_documents, search_snippet
+from apps.special.models import OperationLog
 from apps.template.services.transclusion import expand_templates
 
 NAMESPACE_IDS_BY_NAME = {
     name.casefold(): namespace_id for namespace_id, name in NAMESPACE_NAMES.items() if name
 }
+
+LOG_TYPE_EVENTS = {
+    "delete": {"page.deleted", "page.restored"},
+    "move": {"page.moved", "file.moved"},
+    "protect": {"page.protected"},
+    "create": {"page.created"},
+    "upload": {"file.uploaded"},
+    "block": {"user.blocked", "user.unblocked"},
+}
+"""MediaWiki log types mapped to the operation-log events they contain."""
+
+LOG_EVENT_MAP = {
+    "page.deleted": ("delete", "delete"),
+    "page.restored": ("delete", "restore"),
+    "page.moved": ("move", "move"),
+    "file.moved": ("move", "move"),
+    "page.protected": ("protect", "protect"),
+    "page.created": ("create", "create"),
+    "file.uploaded": ("upload", "upload"),
+    "user.blocked": ("block", "block"),
+    "user.unblocked": ("block", "unblock"),
+}
+"""Operation-log events mapped to ``(log type, action)``."""
 
 
 def _split_title(raw_title: str, default_namespace: int) -> tuple[str, int]:
@@ -168,7 +192,37 @@ class MediaWikiActionView(APIView):
             payload["prefixsearch"] = self._prefix_search(
                 request, values["pssearch"], values["namespace"], values["pslimit"]
             )
+        if "logevents" in modules:
+            payload["logevents"] = self._log_events(request, values["letype"], values["lelimit"])
         return Response({"query": payload})
+
+    def _log_events(self, request, log_type: str, limit: int) -> list[dict]:
+        """Return operation-log entries in the MediaWiki logevents shape."""
+        queryset = OperationLog.objects.select_related("actor").exclude(event="page.edited")
+        if log_type:
+            events = LOG_TYPE_EVENTS.get(log_type)
+            if events is None:
+                raise serializers.ValidationError({"letype": "Unsupported log type."})
+            queryset = queryset.filter(event__in=events)
+        if not can_view_deleted(request.user):
+            queryset = queryset.exclude(event__in=LOG_TYPE_EVENTS["delete"])
+        rows: list[dict] = []
+        for log in queryset.order_by("-created_at", "-pk")[:limit]:
+            mapped = LOG_EVENT_MAP[log.event]
+            rows.append(
+                {
+                    "logid": log.pk,
+                    "ns": 0,
+                    "title": log.target_title or log.actor_name,
+                    "type": mapped[0],
+                    "action": mapped[1],
+                    "user": log.actor_name,
+                    "timestamp": log.created_at.isoformat(),
+                    "comment": log.reason,
+                    "params": log.details,
+                }
+            )
+        return rows
 
     def _prefix_search(self, request, search: str, namespace: int, limit: int) -> list[dict]:
         """Return active primary titles whose normalized title starts with ``search``."""

@@ -373,6 +373,41 @@ def test_mediawiki_allpages_hides_suppressed_current_revisions(user, api_client)
     assert "Suppressed Allpages" in reviewer_titles
 
 
+def test_mediawiki_query_list_logevents(user, api_client):
+    """``list=logevents`` exposes operation-log entries by MediaWiki type."""
+    from apps.core.services.pages import create_page, delete_page
+
+    page = create_page(title="Log Page", main_content="Text", author=user).value
+    revision_id = page.current_revision_id
+    assert revision_id is not None
+    delete_page(page_id=page.pk, author=user, base_revid=revision_id)
+
+    response = api_client.get(
+        "/api.php",
+        {"action": "query", "list": "logevents", "letype": "delete"},
+    )
+
+    assert response.status_code == 200
+    rows = response.data["query"]["logevents"]
+    row = next(entry for entry in rows if entry["title"] == "Log Page")
+    assert row["type"] == "delete"
+    assert row["action"] == "delete"
+    assert row["user"] == user.username
+    assert row["logid"] > 0
+    assert row["timestamp"]
+
+
+def test_mediawiki_query_list_logevents_rejects_unknown_types(api_client):
+    """Unknown log types are explicit validation errors."""
+    response = api_client.get(
+        "/api.php",
+        {"action": "query", "list": "logevents", "letype": "nonsense"},
+    )
+
+    assert response.status_code == 400
+    assert "letype" in response.data["error"]["details"]
+
+
 def test_mediawiki_query_list_prefixsearch(api_client):
     """``list=prefixsearch`` matches active titles by normalized prefix."""
     for title in ("Alpha Two", "Alpha One", "Beta Page"):
