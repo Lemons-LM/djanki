@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import ast
+import operator
 from typing import Literal
 
 from apps.core.constants import SlotRole
@@ -14,11 +16,20 @@ from apps.core.services.titles import resolve_title
 MAX_TEMPLATE_NESTING = 10
 
 
-def expand_templates(wikitext: str, *, user, max_depth: int = 10) -> str:
-    """Expand readable templates in ``wikitext`` up to ``max_depth`` levels.
+def expand_templates(
+    wikitext: str,
+    *,
+    user,
+    max_depth: int = 10,
+    context_title: str | None = None,
+) -> str:
+    """Expand readable templates and parser functions in ``wikitext``.
 
     Unknown, unreadable and cyclic template invocations are omitted. Parameters
-    support positional values, named values and a simple default value.
+    support positional values, named values and defaults. Common parser functions
+    (``#if``, ``#ifeq``, ``#switch``, ``#expr``, ``#ifexist``) and magic words
+    (page/site names, counts) are evaluated; ``context_title`` supplies the page
+    title for page-dependent magic words.
     """
     if max_depth < 1:
         return wikitext
@@ -28,6 +39,7 @@ def expand_templates(wikitext: str, *, user, max_depth: int = 10) -> str:
         stack=frozenset(),
         depth=0,
         max_depth=min(max_depth, MAX_TEMPLATE_NESTING),
+        context_title=context_title,
     )
 
 
@@ -38,6 +50,7 @@ def _expand(
     stack: frozenset[int],
     depth: int,
     max_depth: int,
+    context_title: str | None,
 ) -> str:
     """Expand one level, recursively resolving nested template invocations."""
     if depth >= max_depth:
@@ -71,6 +84,7 @@ def _expand(
                 stack=stack,
                 depth=depth,
                 max_depth=max_depth,
+                context_title=context_title,
             )
         )
         cursor = invocation_end
@@ -86,9 +100,26 @@ def _expand_invocation(
     stack: frozenset[int],
     depth: int,
     max_depth: int,
+    context_title: str | None,
 ) -> str:
     """Resolve and expand one balanced invocation."""
     name, *arguments = _split_top_level(body, "|")
+    name = name.strip()
+    lowered = name.casefold()
+    if lowered.startswith("#"):
+        function_name, separator, first_argument = name.partition(":")
+        function_arguments = ([first_argument] if separator else []) + arguments
+        return _expand_function(
+            function_name.casefold(),
+            function_arguments,
+            user=user,
+            stack=stack,
+            depth=depth,
+            max_depth=max_depth,
+            context_title=context_title,
+        )
+    if lowered in _MAGIC_WORDS:
+        return _MAGIC_WORDS[lowered](context_title)
     try:
         resolution = resolve_title(name.strip(), TEMPLATE)
     except (InvalidTitle, PageNotFound, RedirectLoop):
@@ -109,6 +140,7 @@ def _expand_invocation(
         stack=stack | {page.pk},
         depth=depth + 1,
         max_depth=max_depth,
+        context_title=context_title,
     )
 
 
@@ -214,3 +246,175 @@ def _parse_parameters(arguments: list[str]) -> dict[str, str]:
             parameters[str(positional)] = argument.strip()
             positional += 1
     return parameters
+
+
+_BINOPS = {
+    ast.Add: operator.add,
+    ast.Sub: operator.sub,
+    ast.Mult: operator.mul,
+    ast.Div: operator.truediv,
+    ast.Mod: operator.mod,
+    ast.Pow: operator.pow,
+}
+_UNARY = {ast.UAdd: operator.pos, ast.USub: operator.neg}
+
+
+def _expand_function(
+    name: str,
+    arguments: list[str],
+    *,
+    user,
+    stack: frozenset[int],
+    depth: int,
+    max_depth: int,
+    context_title: str | None,
+) -> str:
+    """Evaluate one parser function invocation."""
+    expanded = [
+        _expand(
+            argument,
+            user=user,
+            stack=stack,
+            depth=depth,
+            max_depth=max_depth,
+            context_title=context_title,
+        )
+        for argument in arguments
+    ]
+    if name == "#if":
+        condition = expanded[0].strip() if expanded else ""
+        return (
+            expanded[1]
+            if condition and len(expanded) > 1
+            else (expanded[2] if len(expanded) > 2 else "")
+        )
+    if name == "#ifeq":
+        if len(expanded) < 3:
+            return ""
+        left, right = expanded[0].strip(), expanded[1].strip()
+        try:
+            equal = float(left) == float(right)
+        except ValueError:
+            equal = left == right
+        return expanded[2] if equal else (expanded[3] if len(expanded) > 3 else "")
+    if name == "#switch":
+        if not expanded:
+            return ""
+        target = expanded[0].strip()
+        default = ""
+        for argument in expanded[1:]:
+            parts = _split_top_level(argument, "=")
+            if len(parts) > 1:
+                case = parts[0].strip()
+                value = "=".join(parts[1:])
+                if case.casefold() == "#default":
+                    default = value
+                elif case == target:
+                    return value
+            else:
+                default = argument
+        return default
+    if name == "#expr":
+        return _evaluate_expression(expanded[0] if expanded else "")
+    if name == "#ifexist":
+        if len(expanded) < 2:
+            return ""
+        title = expanded[0].strip()
+        try:
+            resolution = resolve_title(title, 0)
+        except (InvalidTitle, PageNotFound, RedirectLoop):
+            exists = False
+        else:
+            exists = can(user, "read", resolution.page)
+        return expanded[1] if exists else (expanded[2] if len(expanded) > 2 else "")
+    return ""
+
+
+def _evaluate_expression(text: str) -> str:
+    """Evaluate a small arithmetic expression safely, or return an empty string."""
+    try:
+        tree = ast.parse(text.strip(), mode="eval")
+    except SyntaxError:
+        return ""
+
+    def walk(node) -> float:
+        if isinstance(node, ast.Expression):
+            return walk(node.body)
+        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+            return float(node.value)
+        if isinstance(node, ast.BinOp) and type(node.op) in _BINOPS:
+            # The allowed operator nodes all follow the same binary numeric signature.
+            return _BINOPS[type(node.op)](walk(node.left), walk(node.right))
+        if isinstance(node, ast.UnaryOp) and type(node.op) in _UNARY:
+            return _UNARY[type(node.op)](walk(node.operand))  # type: ignore[operator]
+        raise ValueError("unsupported expression")
+
+    try:
+        value = walk(tree)
+    except (ValueError, ZeroDivisionError, TypeError, OverflowError):
+        return ""
+    if value.is_integer():
+        return str(int(value))
+    return f"{value:.10g}"
+
+
+def _sitename() -> str:
+    """Return the configured site name."""
+    from apps.core.models.site import SiteConfig
+
+    return SiteConfig.get_solo().site_name
+
+
+def _page_count() -> str:
+    """Return the live page count."""
+    from apps.core.models.page import Page
+
+    return str(Page.objects.filter(is_deleted=False).count())
+
+
+def _file_count() -> str:
+    """Return the live file count."""
+    from apps.file.models import File
+
+    return str(File.objects.filter(is_deleted=False).count())
+
+
+def _split_magic_title(title: str | None) -> tuple[str, str]:
+    """Return ``(namespace, page)`` for a full title."""
+    if not title:
+        return "", ""
+    namespace, separator, page = title.partition(":")
+    return (namespace, page) if separator else ("", title)
+
+
+def _pagename(title: str | None) -> str:
+    """Return the page part of a title."""
+    return _split_magic_title(title)[1]
+
+
+def _namespace(title: str | None) -> str:
+    """Return the namespace prefix of a title."""
+    return _split_magic_title(title)[0]
+
+
+def _basepagename(title: str | None) -> str:
+    """Return the page name without its last subpage component."""
+    return _pagename(title).rsplit("/", 1)[0]
+
+
+def _subpagename(title: str | None) -> str:
+    """Return the last subpage component."""
+    return _pagename(title).rsplit("/", 1)[-1]
+
+
+_MAGIC_WORDS = {
+    "!": lambda title: "|",
+    "pagename": _pagename,
+    "fullpagename": lambda title: title or "",
+    "namespace": _namespace,
+    "basepagename": _basepagename,
+    "subpagename": _subpagename,
+    "sitename": lambda title: _sitename(),
+    "numberofpages": lambda title: _page_count(),
+    "numberoffiles": lambda title: _file_count(),
+}

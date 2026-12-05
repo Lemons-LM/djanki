@@ -109,7 +109,12 @@ def revision_view(request, lookup: str) -> HttpResponse:
         raise Http404
 
     state = get_revision_state(revision)
-    main_text = expand_templates(state[SlotRole.MAIN].text, user=request.user)
+    page_title = page.primary_title or f"Page {page.pk}"
+    main_text = expand_templates(
+        state[SlotRole.MAIN].text,
+        user=request.user,
+        context_title=_full_title(page.namespace, page_title),
+    )
     page_title = page.primary_title or f"Page {page.pk}"
     return render(
         request,

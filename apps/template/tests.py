@@ -156,3 +156,34 @@ def test_expired_cascading_protection_does_not_apply(user, plain_user):
         expires_at=timezone.now() - timedelta(seconds=1)
     )
     assert can(plain_user, "edit", template)
+
+
+def test_parser_functions_and_magic_words(user):
+    """Common parser functions and magic words expand without page lookups."""
+    assert expand_templates("{{#if:yes|A|B}}", user=user) == "A"
+    assert expand_templates("{{#if:|A|B}}", user=user) == "B"
+    assert expand_templates("{{#ifeq:1|1.0|same|different}}", user=user) == "same"
+    assert expand_templates("{{#ifeq:a|b|same|different}}", user=user) == "different"
+    assert expand_templates("{{#switch:b|a=A|b=B|#default=D}}", user=user) == "B"
+    assert expand_templates("{{#switch:z|a=A|#default=D}}", user=user) == "D"
+    assert expand_templates("{{#expr:1+2*3}}", user=user) == "7"
+    assert expand_templates("{{#expr:(8-2)/4}}", user=user) == "1.5"
+    assert expand_templates("{{#expr:1/0}}", user=user) == ""
+    assert expand_templates("{{!}}", user=user) == "|"
+    assert (
+        expand_templates(
+            "{{PAGENAME}}/{{FULLPAGENAME}}/{{NAMESPACE}}/{{BASEPAGENAME}}",
+            user=user,
+            context_title="User:Alice/Notes",
+        )
+        == "Alice/Notes/User:Alice/Notes/User/Alice"
+    )
+    assert expand_templates("{{SITENAME}}", user=user) == "Djanki"
+
+
+def test_ifexist_uses_page_visibility(user):
+    """#ifexist branches on a readable page."""
+    create_page(title="Existing target", main_content="Text", author=user)
+
+    assert expand_templates("{{#ifexist:Existing target|yes|no}}", user=user) == "yes"
+    assert expand_templates("{{#ifexist:Missing target|yes|no}}", user=user) == "no"

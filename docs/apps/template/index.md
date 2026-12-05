@@ -6,7 +6,7 @@ positional/named arguments and `{{{name|default}}}` parameters are supported.
 
 Expansion is depth-limited, avoids cycles, and omits unresolved or unreadable
 templates. This is intentionally a small subset: parser functions, full nested
-parameter parsing and MediaWiki's complete template semantics are not implemented.
+parameter parsing and MediaWiki's complete template semantics (notably Scribunto/Lua) are not implemented; the common parser-function and magic-word subset is supported.
 
 `TemplateBinding` is a rebuildable projection of each source page's transcluded
 template pages. New revisions synchronize the bindings in the revision transaction;
@@ -25,3 +25,18 @@ both from `AppConfig.ready()` to avoid a core-to-template import dependency.
 ```bash
 uv run pytest apps/template/tests.py apps/parser/tests.py -q
 ```
+
+
+## Parser functions and magic words
+
+`expand_templates` evaluates common parser functions before falling back to page
+transclusion:
+
+- `#if`, `#ifeq`, `#switch`, `#expr` (numeric arithmetic), `#ifexist`
+- magic words `PAGENAME`, `FULLPAGENAME`, `NAMESPACE`, `BASEPAGENAME`,
+  `SUBPAGENAME`, `SITENAME`, `NUMBEROFPAGES`, `NUMBEROFFILES`, and `{{!}}` for a
+  literal pipe.
+
+Page-dependent magic words use the optional `context_title` argument; the web UI and
+MediaWiki `action=parse` pass the page title. Unsupported functions expand to an
+empty string.

@@ -85,7 +85,15 @@ def page_view(request, title: str) -> HttpResponse:
     if revision is None:
         raise Http404
     state = get_revision_state(revision)
-    main_text = expand_templates(state[SlotRole.MAIN].text, user=request.user)
+    canonical_title = _full_title(
+        resolution.canonical_binding.namespace,
+        resolution.canonical_binding.display_title,
+    )
+    main_text = expand_templates(
+        state[SlotRole.MAIN].text,
+        user=request.user,
+        context_title=canonical_title,
+    )
     content = render_wikitext(main_text, image_map=image_url_map(main_text))
     watching = is_watching(user=request.user, page=page)
     return render(

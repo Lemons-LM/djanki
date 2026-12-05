@@ -93,7 +93,7 @@ Domain responsibilities (from `docs/arch/apps.md`):
 | `file` | File metadata, uploads/downloads, permissions, move events and the file-usage projection |
 | `property` | `CategoryBinding` projection and rebuild services |
 | `extension` | Synchronous named extension hooks |
-| `template` | Bounded template transclusion and template bindings |
+| `template` | Bounded transclusion, parser functions/magic words and template bindings |
 
 `common/` holds cross-package helpers with no `apps.*` imports (`utils.actor_name`,
 read-only `admin` base classes); `infrastructure/` is still an empty placeholder.

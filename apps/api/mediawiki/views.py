@@ -279,33 +279,38 @@ class MediaWikiActionView(APIView):
         next_token = users[limit - 1].username if has_more and limit else None
         return rows, next_token
 
-    def _all_categories(self, limit: int, start: str, token: str) -> tuple[list[dict], str | None]:
-        """Return active category titles, ordered by normalized title."""
+    def _all_categories(
+        self, request, limit: int, start: str, token: str
+    ) -> tuple[list[dict[str, object]], str | None]:
+        """Return visible active category titles, ordered by normalized title."""
+        from apps.core.namespaces import CATEGORY
         from apps.property.models import CategoryBinding
 
-        queryset = CategoryBinding.objects.filter(released_at__isnull=True)
+        queryset = CategoryBinding.objects.filter(
+            released_at__isnull=True,
+            namespace=CATEGORY,
+            page__is_deleted=False,
+        )
+        if not can_view_deleted(request.user):
+            queryset = queryset.filter(page__is_suppressed=False)
+        if not can_review_suppressed(request.user):
+            queryset = queryset.filter(
+                Q(page__current_revision__isnull=True) | Q(page__current_revision__suppressed=False)
+            )
         if start:
             queryset = queryset.filter(normalized_title__gte=start)
         if token:
             queryset = queryset.filter(normalized_title__gt=token)
         bindings = list(
-            queryset.values("normalized_title", "display_title").order_by("normalized_title")
+            queryset.values("normalized_title", "display_title")
+            .distinct()
+            .order_by("normalized_title")[: limit + 1]
         )
-        unique: list[dict[str, object]] = []
-        seen: set[str] = set()
-        for binding in bindings:
-            key = binding["normalized_title"]
-            if key in seen:
-                continue
-            seen.add(key)
-            unique.append(dict(binding))
-            if len(unique) > limit:
-                break
-        has_more = len(unique) > limit
+        has_more = len(bindings) > limit
         rows: list[dict[str, object]] = [
-            {"*": binding["display_title"]} for binding in unique[:limit]
+            {"*": binding["display_title"]} for binding in bindings[:limit]
         ]
-        next_value = unique[limit - 1]["normalized_title"] if has_more and limit else None
+        next_value = bindings[limit - 1]["normalized_title"] if has_more and limit else None
         next_token = next_value if isinstance(next_value, str) else None
         return rows, next_token
 
@@ -385,7 +390,14 @@ class MediaWikiActionView(APIView):
         if revision is None:
             raise serializers.ValidationError("The page has no current revision.")
         main_text = get_revision_state(revision)["main"].text
-        html = render_wikitext(expand_templates(main_text, user=request.user))
+        full_title = _full_title(page.primary_title, page.namespace)
+        html = render_wikitext(
+            expand_templates(
+                main_text,
+                user=request.user,
+                context_title=full_title,
+            )
+        )
         return Response(
             {
                 "parse": {
@@ -494,7 +506,10 @@ class MediaWikiActionView(APIView):
                 continuation["aucontinue"] = token
         if "allcategories" in modules:
             rows, token = self._all_categories(
-                values["aclimit"], values["acfrom"], values["accontinue"]
+                request,
+                values["aclimit"],
+                values["acfrom"],
+                values["accontinue"],
             )
             payload["allcategories"] = rows
             if token:
