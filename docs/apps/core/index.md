@@ -21,6 +21,8 @@ remains for MediaWiki compatibility; `edit_page` preserves the current model and
 | `PageProtection` | Current structured protection per page/action with expiry |
 | `ProtectionLog` | Append-only protection level change history |
 | `TitleBinding` | Rebuildable title projection with release history |
+| `LinkBinding` | Rebuildable `[[...]]`/`{{...}}` reference projection, resolved against active titles |
+| `ExternalLinkBinding` | Rebuildable absolute-URL projection with release history |
 | `SiteConfig` | Singleton for site name, anonymous read, site-level permissions |
 | `ParagraphLock` | Exclusive paragraph editing lock anchored to paragraph content |
 | `MergeProposal` | Auto-generated paragraph merge result pending editorial review |
@@ -40,6 +42,7 @@ properties JSON.
 | `services/pages.py` | `create_page`, `edit_page`, `delete_page`, `restore_page`, `suppress_revision` |
 | `services/protection.py` | `protect_page` (re-exported from `services.pages` for compatibility) |
 | `services/titles.py` | `sync_title_bindings`, `resolve_title`, `rebuild_title_bindings` |
+| `services/links.py` | `sync_link_bindings`, `rebuild_link_bindings` |
 | `services/moves.py` | `move_page` (rename, redirect, swap) |
 | `services/paragraphs.py` | `split_paragraph_segments`, `join_segments`, `apply_paragraph_ops`, `three_way_merge`, `hunks_from_ops` |
 | `services/locks.py` | `claim_paragraph_lock`, `release_paragraph_lock`, `active_paragraph_locks`, `locked_paragraph_conflicts` |
@@ -61,7 +64,7 @@ slots are carried forward automatically; writes can create or replace them throu
 the REST `additional_slots` map.
 
 `create_revision()` calls the projection registry (`projections.py`) so titles and all
-registered projections (categories today, search later) are derived from the same
+registered projections (categories, file usage, templates, links and search) are derived from the same
 properties object in one transaction. See
 [ADR 0011](../arch/decisions/0011-projection-registry-and-parser-boundary.md).
 Deleting a page releases both title and category bindings; restoring re-synchronizes
