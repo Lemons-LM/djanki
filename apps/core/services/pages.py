@@ -278,13 +278,17 @@ def edit_page(
 
 
 def _release_active_projections(page: Page, revision) -> None:
-    """Release active title and category bindings for a page."""
+    """Release active title, category and file-usage bindings for a page."""
     now = timezone.now()
     page.title_bindings.filter(released_at__isnull=True).update(
         released_at=now,
         released_revision=revision,
     )
     page.category_bindings.filter(released_at__isnull=True).update(
+        released_at=now,
+        released_revision=revision,
+    )
+    page.file_usage_bindings.filter(released_at__isnull=True).update(
         released_at=now,
         released_revision=revision,
     )

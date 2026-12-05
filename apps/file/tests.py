@@ -94,3 +94,82 @@ def test_file_api_upload_download_and_revision_history(api_client, tmp_path):
         assert b"".join(download.streaming_content) == b"download me"
         assert history.status_code == 200
         assert history.data["results"][0]["revision_number"] == 1
+
+
+def test_file_usage_projection_tracks_revision_links(user):
+    """Parsed file links create, release and recreate usage bindings."""
+    from apps.core.services.pages import create_page, edit_page
+    from apps.file.models import FileUsageBinding
+    from apps.file.services.usage import rebuild_file_usage_bindings
+
+    page = create_page(
+        title="Usage Page",
+        main_content="A [[File:Photo.png|thumb]] and [[Image:Other.png]]",
+        author=user,
+    ).value
+    active = FileUsageBinding.objects.filter(page=page, released_at__isnull=True)
+    assert {binding.display_title for binding in active} == {"Photo.png", "Other.png"}
+
+    first_revid = page.current_revision_id
+    assert first_revid is not None
+    second_revid = edit_page(
+        page_id=page.pk,
+        author=user,
+        base_revid=first_revid,
+        main="No files here",
+    ).value.pk
+    assert not FileUsageBinding.objects.filter(page=page, released_at__isnull=True).exists()
+
+    edit_page(
+        page_id=page.pk,
+        author=user,
+        base_revid=second_revid,
+        main="[[File:Photo.png]] is back",
+    )
+    active = FileUsageBinding.objects.filter(page=page, released_at__isnull=True)
+    assert [binding.display_title for binding in active] == ["Photo.png"]
+    assert rebuild_file_usage_bindings(check_only=True).created == 0
+
+
+def test_page_delete_releases_and_restore_recreates_file_usage(user):
+    """Deleting a page releases usage; restoring the page recreates it."""
+    from apps.core.services.pages import create_page, delete_page, restore_page
+    from apps.file.models import FileUsageBinding
+
+    page = create_page(
+        title="Usage Lifecycle",
+        main_content="[[File:Lifecycle.png]]",
+        author=user,
+    ).value
+    revision_id = page.current_revision_id
+    assert revision_id is not None
+    assert FileUsageBinding.objects.filter(page=page, released_at__isnull=True).exists()
+
+    delete_page(page_id=page.pk, author=user, base_revid=revision_id)
+    assert not FileUsageBinding.objects.filter(page=page, released_at__isnull=True).exists()
+
+    restore_page(page_id=page.pk, author=user, base_revid=revision_id)
+    active = FileUsageBinding.objects.filter(page=page, released_at__isnull=True)
+    assert [binding.display_title for binding in active] == ["Lifecycle.png"]
+
+
+def test_rebuild_file_usage_reports_and_repairs_drift(user):
+    """The rebuild command reports missing bindings and can repair them."""
+    from apps.core.services.pages import create_page
+    from apps.file.models import FileUsageBinding
+    from apps.file.services.usage import rebuild_file_usage_bindings
+
+    page = create_page(
+        title="Usage Rebuild",
+        main_content="[[File:Rebuild.png]]",
+        author=user,
+    ).value
+    FileUsageBinding.objects.filter(page=page).delete()
+
+    report = rebuild_file_usage_bindings(check_only=True)
+    assert report.created == 1
+    assert FileUsageBinding.objects.filter(page=page).count() == 0
+
+    rebuild_file_usage_bindings()
+    assert FileUsageBinding.objects.filter(page=page, released_at__isnull=True).count() == 1
+    assert rebuild_file_usage_bindings(check_only=True).created == 0

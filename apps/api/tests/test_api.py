@@ -571,6 +571,44 @@ def test_mediawiki_prop_info_inprop(user, api_client):
     assert "inprop" in unknown.data["error"]["details"]
 
 
+def test_mediawiki_prop_fileusage(user, api_client, settings, tmp_path):
+    """``prop=fileusage`` lists visible pages whose current revision uses a file."""
+    settings.MEDIA_ROOT = str(tmp_path)
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from apps.core.services.pages import suppress_revision
+    from apps.file.services.files import upload_file
+
+    upload_file(uploaded_file=SimpleUploadedFile("Used.txt", b"content"), author=user)
+    created = api_client.post(
+        "/api/v1/pages/",
+        {"title": "File User", "main": "[[File:Used.txt]]"},
+        format="json",
+    )
+
+    response = api_client.get(
+        "/api.php",
+        {"action": "query", "title": "File:Used.txt", "prop": "fileusage"},
+    )
+    assert response.status_code == 200
+    payload = next(iter(response.data["query"]["pages"].values()))
+    assert payload["fileusage"] == [{"pageid": created.data["id"], "ns": 0, "title": "File User"}]
+
+    from apps.core.models.page import Page
+
+    page = Page.objects.get(pk=created.data["id"])
+    revision_id = page.current_revision_id
+    assert revision_id is not None
+    suppress_revision(revision_id=revision_id, author=user, suppressed=True)
+
+    anonymous = APIClient().get(
+        "/api.php",
+        {"action": "query", "title": "File:Used.txt", "prop": "fileusage"},
+    )
+    anonymous_payload = next(iter(anonymous.data["query"]["pages"].values()))
+    assert anonymous_payload["fileusage"] == []
+
+
 def test_mediawiki_query_prop_images(api_client):
     """``prop=images`` returns unique file links as File-namespace titles."""
     created = api_client.post(
@@ -609,7 +647,7 @@ def test_mediawiki_query_list_allpages_orders_titles(api_client):
 
 def test_category_and_title_listings_hide_suppressed_current_revisions(user, api_client):
     """Category and title-binding listings mirror the read suppression gate."""
-    from apps.core.services.pages import create_page, suppress_revision
+    from apps.core.services.pages import suppress_revision
 
     page = create_page(
         title="Suppressed Member",
@@ -640,7 +678,7 @@ def test_category_and_title_listings_hide_suppressed_current_revisions(user, api
 
 def test_page_list_hides_pages_with_suppressed_current_revisions(user, api_client):
     """Listing visibility mirrors the read check for revision suppression."""
-    from apps.core.services.pages import create_page, suppress_revision
+    from apps.core.services.pages import suppress_revision
 
     page = create_page(title="Hidden Listing", main_content="Secret", author=user).value
     revision_id = page.current_revision_id
@@ -658,7 +696,7 @@ def test_page_list_hides_pages_with_suppressed_current_revisions(user, api_clien
 
 def test_mediawiki_allpages_hides_suppressed_current_revisions(user, api_client):
     """Revision suppression is not leaked through the allpages module."""
-    from apps.core.services.pages import create_page, suppress_revision
+    from apps.core.services.pages import suppress_revision
 
     page = create_page(title="Suppressed Allpages", main_content="Secret", author=user).value
     revision_id = page.current_revision_id
@@ -862,7 +900,7 @@ def test_mediawiki_adapter_rejects_unimplemented_query_properties(api_client):
     """Unsupported MediaWiki properties fail explicitly instead of being ignored."""
     bad_prop = api_client.get(
         "/api.php",
-        {"action": "query", "title": "Main Page", "prop": "fileusage"},
+        {"action": "query", "title": "Main Page", "prop": "coordinates"},
     )
     bad_parameter = api_client.get(
         "/api.php",

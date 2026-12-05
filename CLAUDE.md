@@ -26,6 +26,7 @@ uv run python manage.py seed_groups  # idempotent group/permission seeding
 uv run python manage.py rebuild_title_bindings --check
 uv run python manage.py rebuild_category_bindings --check
 uv run python manage.py relay_outbox        # deliver pending outbox events
+uv run python manage.py rebuild_file_usage --check
 
 cargo test --manifest-path services/parser/Cargo.toml   # Rust parse-v1 contract
 cargo run --release --manifest-path services/parser/Cargo.toml
@@ -86,7 +87,7 @@ Domain responsibilities (from `docs/arch/apps.md`):
 | `parser` | Rust parse-v1 service (`services/parser`) with a Python fallback; render-v1 renderer |
 | `search` | Revision-synchronized search index and query endpoint; target Rust indexer/query service |
 | `special` | Operation log storage and query |
-| `file` | File metadata, uploads/downloads, permissions and move events |
+| `file` | File metadata, uploads/downloads, permissions, move events and the file-usage projection |
 | `property` | `CategoryBinding` projection and rebuild services |
 | `extension` | Synchronous named extension hooks |
 | `template` | Bounded template transclusion and template bindings |

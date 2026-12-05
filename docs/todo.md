@@ -155,6 +155,9 @@ tracks the remaining work. Development guides are in
 - Rust parse-v1 service (`services/parser`, zero dependencies): passes the checked-in
   conformance fixture under `cargo test`, serves `/internal/v1/parse`, and Django
   switches to it via `DJANKI_PARSER_SERVICE_URL` with contract-version checks.
+- File-usage projection: `FileUsageBinding` tracks parsed file links per current
+  revision with release history, delete/restore handling, `rebuild_file_usage`, and
+  MediaWiki `prop=fileusage`.
 - Contract conformance is an explicit CI step (`parser`, `search`, `outbox` suites),
   and `docs/common/index.md` now documents the real `common/` helpers and the
   intentional `infrastructure/` placeholder.
@@ -176,7 +179,7 @@ removed. The items below are the gaps verified against the code on 2026-12-05.
 | Item | Location | Acceptance |
 | --- | --- | --- |
 | Remaining renderer features | `apps/parser` | Table attributes/nesting, embedded images and full template grammar render without violating render-v1 escaping; each addition extends the checked-in cases. |
-| Broader MediaWiki action coverage | `apps/api/mediawiki/` | `prop=fileusage` and watchlist-style actions translate to core services with no domain logic in the adapter. |
+| Broader MediaWiki action coverage | `apps/api/mediawiki/` | Watchlist-style actions and remaining metadata modules translate to core services with no domain logic in the adapter. |
 
 ### P3 — engineering and operations
 

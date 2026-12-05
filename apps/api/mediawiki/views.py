@@ -114,8 +114,8 @@ class MediaWikiActionView(APIView):
         title, namespace = _split_title(values["title"], values["namespace"])
         props = values.get("prop_set", set())
         file_namespace = NAMESPACE_IDS_BY_NAME.get("file", 6)
-        if "imageinfo" in props and namespace == file_namespace:
-            return self._image_info(request, title, file_namespace)
+        if namespace == file_namespace and ("imageinfo" in props or "fileusage" in props):
+            return self._file_query(request, title, file_namespace, props)
         resolution = resolve_title(title, namespace)
         page = resolution.page
         require(request.user, "read", page)
@@ -166,8 +166,8 @@ class MediaWikiActionView(APIView):
             if protection.is_active
         ]
 
-    def _image_info(self, request, title: str, file_namespace: int) -> Response:
-        """Return metadata for a File-namespace title."""
+    def _file_query(self, request, title: str, file_namespace: int, props: set[str]) -> Response:
+        """Return imageinfo and/or fileusage for a File-namespace title."""
         from apps.file.models import File
 
         require(request.user, "read")
@@ -178,44 +178,63 @@ class MediaWikiActionView(APIView):
             title=normalized.display,
             is_deleted=False,
         ).first()
-        if file_record is None:
-            return Response(
-                {
-                    "query": {
-                        "pages": {"-1": {"ns": file_namespace, "title": full_title, "missing": ""}}
+        payload: dict = {"ns": file_namespace, "title": full_title}
+        if "imageinfo" in props:
+            if file_record is None:
+                payload["missing"] = ""
+            else:
+                payload["imagerepository"] = "local"
+                payload["imageinfo"] = [
+                    {
+                        "url": reverse(
+                            "api-file-download",
+                            kwargs={"file_id": file_record.pk},
+                        ),
+                        "size": file_record.size,
+                        "sha1": file_record.sha1,
+                        "mime": file_record.mime_type,
+                        "timestamp": file_record.created_at.isoformat(),
+                        "user": (
+                            file_record.uploaded_by.username if file_record.uploaded_by else ""
+                        ),
                     }
+                ]
+        if "fileusage" in props:
+            payload["fileusage"] = self._file_usage_rows(request, normalized.key)
+        key = str(file_record.pk) if file_record is not None else "-1"
+        return Response({"query": {"pages": {key: payload}}})
+
+    def _file_usage_rows(self, request, normalized_title: str) -> list[dict]:
+        """Return visible pages whose current revision uses the file."""
+        from apps.file.models import FileUsageBinding
+
+        file_namespace = NAMESPACE_IDS_BY_NAME.get("file", 6)
+        queryset = FileUsageBinding.objects.filter(
+            namespace=file_namespace,
+            normalized_title=normalized_title,
+            released_at__isnull=True,
+        ).select_related("page")
+        if not can_view_deleted(request.user):
+            queryset = queryset.filter(page__is_deleted=False, page__is_suppressed=False)
+        if not can_review_suppressed(request.user):
+            queryset = queryset.filter(
+                Q(page__current_revision__isnull=True) | Q(page__current_revision__suppressed=False)
+            )
+        rows: list[dict] = []
+        for binding in queryset.order_by("page_id"):
+            page = binding.page
+            rows.append(
+                {
+                    "pageid": page.pk,
+                    "ns": page.namespace,
+                    "title": (
+                        _full_title(page.primary_title, page.namespace)
+                        if page.primary_title
+                        else f"Page {page.pk}"
+                    ),
                 }
             )
-        return Response(
-            {
-                "query": {
-                    "pages": {
-                        str(file_record.pk): {
-                            "ns": file_namespace,
-                            "title": full_title,
-                            "imagerepository": "local",
-                            "imageinfo": [
-                                {
-                                    "url": reverse(
-                                        "api-file-download",
-                                        kwargs={"file_id": file_record.pk},
-                                    ),
-                                    "size": file_record.size,
-                                    "sha1": file_record.sha1,
-                                    "mime": file_record.mime_type,
-                                    "timestamp": file_record.created_at.isoformat(),
-                                    "user": (
-                                        file_record.uploaded_by.username
-                                        if file_record.uploaded_by
-                                        else ""
-                                    ),
-                                }
-                            ],
-                        }
-                    }
-                }
-            }
-        )
+        return rows
 
     def _image_rows(self, text: str) -> list[dict]:
         """Return unique file links as File-namespace titles."""
