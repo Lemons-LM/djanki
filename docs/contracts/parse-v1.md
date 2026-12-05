@@ -49,7 +49,8 @@ regex engine.
   "link_targets": ["Foo", "Bar"],
   "template_targets": ["Greeting"],
   "sections": ["History"],
-  "categories": ["Science"]
+  "categories": ["Science"],
+  "images": ["Photo.jpg"]
 }
 ```
 
@@ -60,6 +61,7 @@ regex engine.
 | `template_targets` | `string[]` | Raw `{{...}}` transclusion names in document order, without parameters. Template parameters (`{{{...}}}`) and incomplete invocations are not reported. |
 | `sections` | `string[]` | Heading texts in document order, without the surrounding `=` marks. |
 | `categories` | `string[]` | Category-link targets in document order, without the registered namespace prefix or caption. |
+| `images` | `string[]` | File/Image link targets in document order, without the registered namespace prefix or caption. |
 
 The current version returns structured facts only. Rendered HTML and section
 structure are additive fields for a later contract version; adding fields is

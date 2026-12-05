@@ -83,6 +83,7 @@ def load_conformance_cases(path: Path = CASES_PATH) -> list[ConformanceCase]:
                     template_targets=list(raw["expected"]["template_targets"]),
                     sections=list(raw["expected"]["sections"]),
                     categories=list(raw["expected"]["categories"]),
+                    images=list(raw["expected"]["images"]),
                 ),
             )
         )
@@ -128,6 +129,8 @@ def check_parser_conformance(
             failures.append(
                 f"{case.name}: categories {actual.categories!r} != " f"{case.expected.categories!r}"
             )
+        if actual.images != case.expected.images:
+            failures.append(f"{case.name}: images {actual.images!r} != {case.expected.images!r}")
     return failures
 
 

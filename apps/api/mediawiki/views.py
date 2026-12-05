@@ -133,7 +133,22 @@ class MediaWikiActionView(APIView):
             page_payload["categories"] = self._category_rows(slots["properties"].as_json())
         if "links" in props:
             page_payload["links"] = self._link_rows(main_content.text)
+        if "images" in props:
+            page_payload["images"] = self._image_rows(main_content.text)
         return Response({"query": {"pages": {str(page.pk): page_payload}}})
+
+    def _image_rows(self, text: str) -> list[dict]:
+        """Return unique file links as File-namespace titles."""
+        file_namespace = NAMESPACE_IDS_BY_NAME.get("file", 6)
+        rows: list[dict] = []
+        seen: set[str] = set()
+        for target in parse_wikitext(text).images:
+            title = _full_title(target, file_namespace)
+            if title in seen:
+                continue
+            seen.add(title)
+            rows.append({"ns": file_namespace, "title": title})
+        return rows
 
     def _category_rows(self, properties: object) -> list[dict]:
         """Return the page's property categories as MediaWiki category links."""

@@ -463,6 +463,30 @@ def test_mediawiki_query_categories_and_links(api_client):
     ]
 
 
+def test_mediawiki_query_prop_images(api_client):
+    """``prop=images`` returns unique file links as File-namespace titles."""
+    created = api_client.post(
+        "/api/v1/pages/",
+        {
+            "title": "Compat Images",
+            "main": "[[File:Photo.jpg|thumb]] [[Image:Other.png]] [[File:Photo.jpg]]",
+        },
+        format="json",
+    )
+
+    response = api_client.get(
+        "/api.php",
+        {"action": "query", "title": "Compat Images", "prop": "images"},
+    )
+
+    assert response.status_code == 200
+    page = response.data["query"]["pages"][str(created.data["id"])]
+    assert page["images"] == [
+        {"ns": 6, "title": "File:Photo.jpg"},
+        {"ns": 6, "title": "File:Other.png"},
+    ]
+
+
 def test_mediawiki_query_list_allpages_orders_titles(api_client):
     """``list=allpages`` returns active primary titles in title order."""
     api_client.post("/api/v1/pages/", {"title": "Zeta Page", "main": "Z"}, format="json")
@@ -730,7 +754,7 @@ def test_mediawiki_adapter_rejects_unimplemented_query_properties(api_client):
     """Unsupported MediaWiki properties fail explicitly instead of being ignored."""
     bad_prop = api_client.get(
         "/api.php",
-        {"action": "query", "title": "Main Page", "prop": "images"},
+        {"action": "query", "title": "Main Page", "prop": "fileusage"},
     )
     bad_parameter = api_client.get(
         "/api.php",

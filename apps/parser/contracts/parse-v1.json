@@ -11,7 +11,8 @@
         "link_targets": [],
         "template_targets": [],
         "sections": [],
-        "categories": []
+        "categories": [],
+        "images": []
       }
     },
     {
@@ -22,7 +23,8 @@
         "link_targets": [],
         "template_targets": [],
         "sections": [],
-        "categories": []
+        "categories": [],
+        "images": []
       }
     },
     {
@@ -35,7 +37,8 @@
         ],
         "template_targets": [],
         "sections": [],
-        "categories": []
+        "categories": [],
+        "images": []
       }
     },
     {
@@ -48,7 +51,8 @@
         ],
         "template_targets": [],
         "sections": [],
-        "categories": []
+        "categories": [],
+        "images": []
       }
     },
     {
@@ -61,7 +65,8 @@
         ],
         "template_targets": [],
         "sections": [],
-        "categories": []
+        "categories": [],
+        "images": []
       }
     },
     {
@@ -74,7 +79,8 @@
         ],
         "template_targets": [],
         "sections": [],
-        "categories": []
+        "categories": [],
+        "images": []
       }
     },
     {
@@ -89,7 +95,8 @@
         ],
         "template_targets": [],
         "sections": [],
-        "categories": []
+        "categories": [],
+        "images": []
       }
     },
     {
@@ -103,7 +110,8 @@
         ],
         "template_targets": [],
         "sections": [],
-        "categories": []
+        "categories": [],
+        "images": []
       }
     },
     {
@@ -117,7 +125,8 @@
           ":Shared"
         ],
         "sections": [],
-        "categories": []
+        "categories": [],
+        "images": []
       }
     },
     {
@@ -128,7 +137,8 @@
         "link_targets": [],
         "template_targets": [],
         "sections": [],
-        "categories": []
+        "categories": [],
+        "images": []
       }
     },
     {
@@ -143,7 +153,8 @@
           "Default"
         ],
         "sections": [],
-        "categories": []
+        "categories": [],
+        "images": []
       }
     },
     {
@@ -154,7 +165,8 @@
         "link_targets": [],
         "template_targets": [],
         "sections": [],
-        "categories": []
+        "categories": [],
+        "images": []
       }
     },
     {
@@ -168,7 +180,8 @@
           "History",
           "Deep"
         ],
-        "categories": []
+        "categories": [],
+        "images": []
       }
     },
     {
@@ -187,6 +200,25 @@
           "Science",
           "History",
           "Science"
+        ],
+        "images": []
+      }
+    },
+    {
+      "name": "file-links",
+      "wikitext": "[[File:Photo.jpg|thumb|Caption]] and [[Image:Other.png]]",
+      "expected": {
+        "redirect_target": null,
+        "link_targets": [
+          "File:Photo.jpg",
+          "Image:Other.png"
+        ],
+        "template_targets": [],
+        "sections": [],
+        "categories": [],
+        "images": [
+          "Photo.jpg",
+          "Other.png"
         ]
       }
     }

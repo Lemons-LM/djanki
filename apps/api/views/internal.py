@@ -78,6 +78,7 @@ class InternalParseView(APIView):
                 "template_targets": parsed.template_targets,
                 "sections": parsed.sections,
                 "categories": parsed.categories,
+                "images": parsed.images,
             }
         )
         response["X-Djanki-Contract"] = f"{PARSER_CONTRACT_NAME}/{PARSER_CONTRACT_VERSION}"

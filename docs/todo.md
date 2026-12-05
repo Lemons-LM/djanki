@@ -134,6 +134,8 @@ tracks the remaining work. Development guides are in
   structured protection service, with explicit validation errors.
 - MediaWiki `action=upload`: POST-only multipart uploads through the file service,
   with `filename`/`comment` and explicit missing-file rejection.
+- Parser `images` facts and MediaWiki `prop=images`: unique file links normalized to
+  File-namespace titles, with additive parse-v1 conformance coverage.
 - Contract conformance is an explicit CI step (`parser`, `search`, `outbox` suites),
   and `docs/common/index.md` now documents the real `common/` helpers and the
   intentional `infrastructure/` placeholder.
@@ -155,7 +157,7 @@ removed. The items below are the gaps verified against the code on 2026-12-05.
 | Item | Location | Acceptance |
 | --- | --- | --- |
 | Remaining renderer features | `apps/parser` | Tables, image/file links, definitions and full template grammar render without violating render-v1 escaping; each addition extends the checked-in cases. |
-| Broader MediaWiki action coverage | `apps/api/mediawiki/` | Remaining prop/list modules (`images`, `fileusage`) and watchlist-style actions translate to core services with no domain logic in the adapter. |
+| Broader MediaWiki action coverage | `apps/api/mediawiki/` | `prop=fileusage`, list modules such as `allimages`, and watchlist-style actions translate to core services with no domain logic in the adapter. |
 
 ### P3 — engineering and operations
 

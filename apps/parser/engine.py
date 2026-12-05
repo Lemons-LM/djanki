@@ -48,6 +48,7 @@ class RegexWikitextParser:
             template_targets=template_targets,
             sections=_section_headings(wikitext or ""),
             categories=_category_targets(wikitext or ""),
+            images=_image_targets(wikitext or ""),
         )
 
     def render_html(self, wikitext: str, *, link_prefix: str = "/wiki/") -> str:
@@ -66,12 +67,23 @@ def _section_headings(wikitext: str) -> list[str]:
 
 
 def _category_targets(wikitext: str) -> list[str]:
-    """Extract category link targets, without the registered namespace prefix.
+    """Extract category link targets, without the registered namespace prefix."""
+    name = (namespace_name(14) or "Category").replace("_", " ").casefold()
+    return _namespace_link_targets(wikitext, {name})
+
+
+def _image_targets(wikitext: str) -> list[str]:
+    """Extract file link targets, accepting the registered name and ``Image``."""
+    name = (namespace_name(6) or "File").replace("_", " ").casefold()
+    return _namespace_link_targets(wikitext, {name, "image"})
+
+
+def _namespace_link_targets(wikitext: str, names: set[str]) -> list[str]:
+    """Return targets of ``[[Namespace:Title|...]]`` links for the given prefixes.
 
     This is a linear scan rather than a backtracking regex, so a malformed or
     hostile document cannot force quadratic work.
     """
-    name = (namespace_name(14) or "Category").replace("_", " ").casefold()
     targets: list[str] = []
     index = 0
     while True:
@@ -84,7 +96,7 @@ def _category_targets(wikitext: str) -> list[str]:
         inner = wikitext[start + 2 : end]
         target = inner.split("|", 1)[0].strip()
         prefix, separator, remainder = target.partition(":")
-        if separator and prefix.strip().replace("_", " ").casefold() == name:
+        if separator and prefix.strip().replace("_", " ").casefold() in names:
             value = remainder.strip()
             if value:
                 targets.append(value)

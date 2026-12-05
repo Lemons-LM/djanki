@@ -46,6 +46,9 @@ class ParsedWikitext:
     categories: list[str] = field(default_factory=list)
     """Category-link targets in document order, without the namespace prefix."""
 
+    images: list[str] = field(default_factory=list)
+    """File/Image link targets in document order, without the namespace prefix."""
+
 
 @runtime_checkable
 class WikitextParser(Protocol):

@@ -69,6 +69,7 @@ def test_internal_parse_returns_contract_v1_facts():
         "template_targets": ["Bar"],
         "sections": [],
         "categories": [],
+        "images": [],
     }
 
 
@@ -85,6 +86,7 @@ def test_internal_parse_accepts_blank_and_preserves_whitespace():
         "template_targets": [],
         "sections": [],
         "categories": [],
+        "images": [],
     }
 
     padded = _post(client, {"wikitext": "  #REDIRECT [[Foo]]  "})

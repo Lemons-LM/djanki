@@ -220,10 +220,11 @@ key back (including `continue`) to fetch the next page. `allpages`/`prefixsearch
 tokens are title keys, while `search`/`recentchanges`/`logevents` tokens are offsets.
 An exhausted module omits `continue`.
 
-`action=query` supports `prop=info|revisions|categories|links`. `categories` reads
+`action=query` supports `prop=info|revisions|categories|links|images`. `categories` reads
 the properties slot and emits registered category-namespace titles; `links` uses the
 parser's link extraction, strips fragments, deduplicates and resolves namespace
-prefixes. With `prop=revisions`, `rvlimit`
+prefixes; `images` lists unique file links as File-namespace titles. With
+`prop=revisions`, `rvlimit`
 (1–500, default 10) and `rvprop=ids|timestamp|user|comment|size|flags|content`
 select the returned fields; revisions are newest first, suppressed revisions are
 hidden without the delete/suppress review rights, and `content` is returned under
