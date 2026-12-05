@@ -1,0 +1,56 @@
+{
+  "contract": "markdown-renderer",
+  "version": 1,
+  "cases": [
+    {
+      "name": "heading",
+      "markdown": "# Title",
+      "html": "<h1>Title</h1>\n"
+    },
+    {
+      "name": "cjk-strong",
+      "markdown": "这是**粗体**文字",
+      "html": "<p>这是<strong>粗体</strong>文字</p>\n"
+    },
+    {
+      "name": "cjk-strong-punctuation",
+      "markdown": "**中文**，后面",
+      "html": "<p><strong>中文</strong>，后面</p>\n"
+    },
+    {
+      "name": "cjk-emphasis",
+      "markdown": "这是*斜体*文字",
+      "html": "<p>这是<em>斜体</em>文字</p>\n"
+    },
+    {
+      "name": "markdown-link",
+      "markdown": "[Example](https://example.com)",
+      "html": "<p><a href=\"https://example.com\">Example</a></p>\n"
+    },
+    {
+      "name": "wiki-link",
+      "markdown": "[[Foo|bar]]",
+      "html": "<p><a href=\"/wiki/Foo\">bar</a></p>\n"
+    },
+    {
+      "name": "raw-html-is-escaped",
+      "markdown": "<script>alert(1)</script>",
+      "html": "<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>\n"
+    },
+    {
+      "name": "unordered-list",
+      "markdown": "- a\n- b",
+      "html": "<ul>\n<li>a</li>\n<li>b</li>\n</ul>\n"
+    },
+    {
+      "name": "code-fence",
+      "markdown": "```\nprint(1)\n```",
+      "html": "<pre><code>print(1)\n</code></pre>\n"
+    },
+    {
+      "name": "paragraphs",
+      "markdown": "One\n\nTwo",
+      "html": "<p>One</p>\n<p>Two</p>\n"
+    }
+  ]
+}

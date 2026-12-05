@@ -1,0 +1,45 @@
+# Markdown Renderer Contract v1
+
+Status: current. Contract name `markdown-renderer`, version `1`.
+
+Djanki's native content language is Markdown (ADR 0015). Wikitext remains the
+compatibility content model with its own [render-v1](render-v1.md) contract.
+
+## Request
+
+One Markdown document plus an optional link prefix and image map. Templates and
+parser functions are expanded by the caller before rendering.
+
+## Response
+
+Escaped HTML produced by CommonMark, with:
+
+- raw HTML disabled (source `<script>` is escaped),
+- `[[Target|caption]]` wiki links (category links hidden, file links/images as in
+  render-v1),
+- CJK emphasis: `**粗体**` / `*斜体*` work adjacent to Chinese text and punctuation
+  without requiring spaces.
+
+Everything else follows CommonMark (headings, lists, code fences, links, emphasis,
+paragraphs). Generated wiki-link and image HTML is escaped; the renderer never
+passes source HTML through.
+
+## Conformance suite
+
+Canonical cases are checked in at
+[`apps/parser/contracts/markdown-v1.json`](../../apps/parser/contracts/markdown-v1.json).
+Python uses `apps.parser.conformance`:
+
+```python
+from apps.parser.markdown import render_markdown
+check_markdown_conformance(render_markdown)   # [] means pass
+```
+
+Tests run the suite against the reference renderer, a fixture-replay stub and a
+deliberately broken renderer. The Python renderer is the current implementation;
+a Rust markdown-v1 renderer is expected behind the same boundary.
+
+## Versioning rules
+
+Additive fields are compatible within v1; changing escaping, link semantics or the
+CJK emphasis rules requires a new fixture version.

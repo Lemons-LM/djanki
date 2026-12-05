@@ -55,3 +55,10 @@ component catalog, contracts and checklist are in
   active state. Neither is hidden in JSON or boolean flags.
 - **Categories follow titles.** `CategoryBinding` is a release-preserving projection
   of `properties.categories`, maintained in the same revision transaction.
+
+## Content language
+
+The main slot defaults to the `markdown` content model (ADR 0015). Markdown is
+CommonMark plus wiki links, templates/parser functions and CJK-safe emphasis.
+`wikitext` remains available for MediaWiki compatibility pages and the `api.php`
+adapter; renderers dispatch on the slot's `content_model`.

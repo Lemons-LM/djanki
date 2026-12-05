@@ -29,10 +29,10 @@ def test_page_view_renders_escaped_main_content(user):
 
 
 def test_page_view_renders_wikitext_markup(user):
-    """Headings, links and emphasis are rendered instead of shown as source text."""
+    """Native pages render Markdown, including CJK-safe emphasis and wiki links."""
     create_page(
         title="Markup Page",
-        main_content="== History ==\nSee [[Other Page|the other]] and '''bold'''.",
+        main_content="# History\nSee [[Other Page|the other]] and **粗体**.",
         author=user,
     )
     client = Client()
@@ -41,9 +41,9 @@ def test_page_view_renders_wikitext_markup(user):
     response = client.get("/wiki/Markup_Page")
 
     assert response.status_code == 200
-    assert b"<h2>History</h2>" in response.content
+    assert b"<h1>History</h1>" in response.content
     assert b'<a href="/wiki/Other_Page">the other</a>' in response.content
-    assert b"<strong>bold</strong>" in response.content
+    assert "<strong>粗体</strong>" in response.content.decode()
     assert b"[[Other Page|the other]]" not in response.content
 
 
@@ -338,14 +338,14 @@ def test_history_view_lists_revisions_and_links_permalinks(user):
 
 def test_revision_permalink_renders_main_slot(user):
     """A revision permalink renders its rendered main slot and metadata."""
-    page = create_page(title="Permalink Page", main_content="== H ==\nBody", author=user).value
+    page = create_page(title="Permalink Page", main_content="# H\nBody", author=user).value
     client = Client()
     client.force_login(user)
 
     response = client.get(f"/r/{page.current_revision_id}")
 
     assert response.status_code == 200
-    assert b"<h2>H</h2>" in response.content
+    assert b"<h1>H</h1>" in response.content
     assert b"Revision" in response.content
 
 

@@ -216,7 +216,7 @@ class MediaWikiActionSerializer(serializers.Serializer):
         required_fields = {
             "query": () if list_modules or attrs.get("meta_set") else ("title",),
             "parse": (),
-            "edit": ("title", "text", "baserevid"),
+            "edit": ("title", "text"),
             "move": ("from_title", "to_title", "baserevid"),
             "delete": ("title",),
             "undelete": ("title",),

@@ -106,7 +106,7 @@ def test_mediawiki_query_and_edit_actions_use_core_services(api_client):
     """The compatibility adapter queries and edits through the domain services."""
     created = api_client.post(
         "/api/v1/pages/",
-        {"title": "Compat Page", "main": "Before"},
+        {"title": "Compat Page", "main": "Before", "content_model": "wikitext"},
         format="json",
     )
     page_id = created.data["id"]
@@ -181,7 +181,7 @@ def test_mediawiki_query_revisions_returns_history(api_client):
     """``prop=revisions`` returns the requested revision properties, newest first."""
     created = api_client.post(
         "/api/v1/pages/",
-        {"title": "Compat History", "main": "One"},
+        {"title": "Compat History", "main": "One", "content_model": "wikitext"},
         format="json",
     )
     first_revid = created.data["current_revision"]["revid"]
@@ -248,7 +248,11 @@ def test_mediawiki_parse_action_renders_html(api_client):
     """``action=parse`` returns the rendered current revision with metadata."""
     created = api_client.post(
         "/api/v1/pages/",
-        {"title": "Compat Parse", "main": "== History ==\nSee [[Other]]"},
+        {
+            "title": "Compat Parse",
+            "main": "== History ==\nSee [[Other]]",
+            "content_model": "wikitext",
+        },
         format="json",
     )
 
@@ -776,7 +780,7 @@ def test_mediawiki_query_list_recentchanges(api_client):
     """``list=recentchanges`` returns newest-first edit rows."""
     created = api_client.post(
         "/api/v1/pages/",
-        {"title": "Recent Compat", "main": "One"},
+        {"title": "Recent Compat", "main": "One", "content_model": "wikitext"},
         format="json",
     )
     first_revid = created.data["current_revision"]["revid"]
@@ -1095,3 +1099,30 @@ def test_mediawiki_list_allusers_and_allcategories(user, api_client):
     assert any(row["name"] == "alice" for row in users.data["query"]["allusers"])
     assert categories.status_code == 200
     assert {"*": "Alpha Category"} in categories.data["query"]["allcategories"]
+
+
+def test_create_page_defaults_to_markdown_and_mediawiki_creates_wikitext(api_client):
+    """REST creation is Markdown by default; action=edit creates wikitext pages."""
+    created = api_client.post(
+        "/api/v1/pages/", {"title": "Markdown Default", "main": "# Title"}, format="json"
+    )
+    assert created.status_code == 201
+    from apps.core.models.page import Page
+
+    page_record = Page.objects.get(pk=created.data["id"])
+    assert page_record.current_revision is not None
+    assert page_record.current_revision.slots.get(role="main").content.content_model == "markdown"
+
+    compat = api_client.post(
+        "/api.php",
+        {"action": "edit", "title": "Compat New Page", "text": "== H ==\nBody"},
+        format="json",
+    )
+    assert compat.status_code == 200
+    assert compat.data["edit"]["oldrevid"] is None
+    page = api_client.get(
+        "/api.php",
+        {"action": "query", "title": "Compat New Page", "prop": "revisions", "rvprop": "content"},
+    )
+    page_payload = page.data["query"]["pages"][str(compat.data["edit"]["pageid"])]
+    assert "== H ==" in page_payload["revisions"][0]["*"]

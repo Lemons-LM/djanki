@@ -27,6 +27,12 @@ RENDER_CONTRACT_NAME = "wikitext-renderer"
 RENDER_CONTRACT_VERSION = 1
 """Version of the HTML rendering contract. Bump it for breaking changes."""
 
+MARKDOWN_CONTRACT_NAME = "markdown-renderer"
+"""Name of the native Markdown rendering contract."""
+
+MARKDOWN_CONTRACT_VERSION = 1
+"""Version of the Markdown rendering contract. Bump it for breaking changes."""
+
 
 @dataclass
 class ParsedWikitext:
@@ -69,6 +75,16 @@ class WikitextParser(Protocol):
         """Render one wikitext document to escaped HTML."""
         ...
 
+    def render_markdown(
+        self,
+        text: str,
+        *,
+        link_prefix: str = "/wiki/",
+        image_map: Mapping[str, str] | None = None,
+    ) -> str:
+        """Render one native Markdown document to escaped HTML."""
+        ...
+
 
 _IMPLEMENTATION: WikitextParser | None = None
 
@@ -109,3 +125,19 @@ def render_wikitext(
     if _IMPLEMENTATION is None:
         raise ParserNotConfigured()
     return _IMPLEMENTATION.render_html(wikitext, link_prefix=link_prefix, image_map=image_map)
+
+
+def render_markdown_text(
+    text: str,
+    *,
+    link_prefix: str = "/wiki/",
+    image_map: Mapping[str, str] | None = None,
+) -> str:
+    """Render native Markdown through the registered parser implementation.
+
+    Raises:
+        ParserNotConfigured: If no parser app has registered an implementation.
+    """
+    if _IMPLEMENTATION is None:
+        raise ParserNotConfigured()
+    return _IMPLEMENTATION.render_markdown(text, link_prefix=link_prefix, image_map=image_map)

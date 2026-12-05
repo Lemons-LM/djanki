@@ -49,6 +49,7 @@ def make_page(
     namespace: int = 0,
     aliases: list[str] | None = None,
     categories: list[str] | None = None,
+    content_model: str = "wikitext",
     **extra_properties: Any,
 ) -> Page:
     """Create and return a page with one revision.
@@ -66,6 +67,7 @@ def make_page(
         author=author or _default_author(),
         properties=properties,
         namespace=namespace,
+        content_model=content_model,
     ).value
 
 

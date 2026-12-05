@@ -4,6 +4,12 @@
 configuration and the write services. See the [project architecture](../../arch/project.md)
 and [ADR index](../../arch/decisions/index.md).
 
+## Content language
+
+The main slot's `content_model` defaults to `markdown` (ADR 0015). `wikitext`
+remains for MediaWiki compatibility; `edit_page` preserves the current model and
+`create_page` accepts an explicit textual model. Rendering dispatches on this field.
+
 ## Models
 
 | Model | Purpose |

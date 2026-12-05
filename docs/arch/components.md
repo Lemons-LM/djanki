@@ -47,7 +47,7 @@ new ADR that names the consistency boundary and the failure model.
 
 | Component | Versioned contract | Conformance tests |
 | --- | --- | --- |
-| Parser | [parse-v1](../contracts/parse-v1.md) and [render-v1](../contracts/render-v1.md), fixtures under `apps/parser/contracts/` | `apps/parser/tests.py` (Python reference, stub and broken implementations) and `services/parser` `cargo test` (Rust parse-v1) |
+| Parser | [parse-v1](../contracts/parse-v1.md), [render-v1](../contracts/render-v1.md) and [markdown-v1](../contracts/markdown-v1.md), fixtures under `apps/parser/contracts/` | `apps/parser/tests.py` (Python reference, stub and broken implementations) and `services/parser` `cargo test` (Rust parse-v1) |
 | Public API | OpenAPI 3 at `/api/schema/` | `apps/api/tests/` |
 | Core write service | Not yet written as `/internal/v1/` contract; covered by service tests | `apps/core/tests/` |
 | Internal endpoints | [parse-v1](../contracts/parse-v1.md) over `POST /internal/v1/parse`; [search-v1](../contracts/search-v1.md) over `GET /internal/v1/search`; shared-token gated | `apps/api/tests/test_internal_api.py` |
@@ -133,8 +133,8 @@ A component is replaceable only when every box is checked:
 
 | Item | Status |
 | --- | --- |
-| Contracts and catalog | Delivered for parser (parse-v1, render-v1), search (search-v1) and events (events-v1), with conformance suites in CI |
-| Rust parser service | Delivered: `services/parser` passes both fixtures; Django uses it with `DJANKI_PARSER_SERVICE_URL` |
+| Contracts and catalog | Delivered for parser (parse-v1, render-v1, markdown-v1), search (search-v1) and events (events-v1), with conformance suites in CI |
+| Rust parser service | Delivered for parse-v1/render-v1; Django uses it with `DJANKI_PARSER_SERVICE_URL`. Markdown rendering is the Python reference until the Rust markdown-v1 implementation |
 | Transactional outbox | Delivered: revision and page events are written in the write transaction and relayed at least once |
 | Rust search indexer/query | Delivered: `services/search` passes search-v1, is fed by the outbox sink, supports full rebuilds and persists through an append-only log |
 | Search scale | Operational: evaluate tantivy/OpenSearch when index size or relevance requires it; the contract is stable |

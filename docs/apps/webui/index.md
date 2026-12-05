@@ -5,7 +5,8 @@ revision history, `/wiki/{title}/edit` for editing the main slot, `/r/{revid-or-
 for revision permalinks, `/recent-changes/` and `/search/`. Read routes resolve titles
 through `apps.core.services.titles.resolve_title`, permanently redirect aliases and
 redirect pages to the canonical title, and render the main slot through
-`render_wikitext()`: headings, internal links, lists and emphasis are HTML, and all
+`render_markdown_text()` for Markdown pages or `render_wikitext()` for wikitext
+pages: headings, internal links, lists and emphasis are HTML, and all
 other source text is escaped. The edit form calls `edit_page()` with the displayed
 revision ID and preserves drafts on edit conflicts. Template transclusion is applied
 before rendering. Linked uploaded files render through an image map, including `thumb` figures,

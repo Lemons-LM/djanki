@@ -12,6 +12,7 @@ import re
 
 from apps.core.namespaces import namespace_name
 from apps.core.services.parser import ParsedWikitext
+from apps.parser.markdown import render_markdown
 from apps.parser.render import parse_heading, render_wikitext_html
 
 # MediaWiki accepts #REDIRECT (any case, optional colon) and the Chinese alias
@@ -60,6 +61,16 @@ class RegexWikitextParser:
     ) -> str:
         """Render ``wikitext`` to escaped HTML through the v1 renderer."""
         return render_wikitext_html(wikitext, link_prefix=link_prefix, image_map=image_map)
+
+    def render_markdown(
+        self,
+        text: str,
+        *,
+        link_prefix: str = "/wiki/",
+        image_map=None,
+    ) -> str:
+        """Render native Markdown to escaped HTML."""
+        return render_markdown(text, link_prefix=link_prefix, image_map=image_map)
 
 
 def _section_headings(wikitext: str) -> list[str]:

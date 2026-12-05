@@ -373,35 +373,6 @@ def _render_inline(text: str, link_prefix: str, image_map: Mapping[str, str]) ->
     return "".join(parts)
 
 
-def _render_link(match: re.Match[str], link_prefix: str, image_map: Mapping[str, str]) -> str:
-    """Render one internal link, applying category and file semantics."""
-    raw_target = match.group("target").strip()
-    caption = match.group("label")
-    target = raw_target.split("#", 1)[0].strip()
-    prefix, separator, remainder = target.partition(":")
-    prefix_key = prefix.strip().replace("_", " ").casefold()
-    if separator:
-        category_name = (namespace_name(14) or "Category").replace("_", " ").casefold()
-        if prefix_key == category_name:
-            return ""
-        file_names = {
-            (namespace_name(6) or "File").replace("_", " ").casefold(),
-            "image",
-        }
-        if prefix_key in file_names:
-            filename = remainder.strip() or target
-            image_url = image_map.get(filename)
-            if image_url is not None:
-                return _render_image(image_url, filename, caption)
-            href = f"{link_prefix}{quote(target.replace(' ', '_'), safe='')}"
-            return f'<a class="file" href="{escape(href)}">{_render_emphasis(filename)}</a>'
-    label = (caption if caption is not None else target).strip() or target or raw_target
-    if not target:
-        return _render_emphasis(label)
-    href = f"{link_prefix}{quote(target.replace(' ', '_'), safe='')}"
-    return f'<a href="{escape(href)}">{_render_emphasis(label)}</a>'
-
-
 def _render_image(image_url: str, filename: str, caption: str | None) -> str:
     """Render a mapped file as an image, with optional thumbnail sizing."""
     thumbnail, width, caption_text = _file_parameters(caption)
@@ -447,6 +418,51 @@ def _file_parameters(caption: str | None) -> tuple[bool, str | None, str | None]
         else:
             caption_text = value
     return thumbnail, width, caption_text
+
+
+def render_wiki_link(
+    raw_target: str,
+    caption: str | None,
+    *,
+    link_prefix: str = "/wiki/",
+    image_map: Mapping[str, str] | None = None,
+) -> str:
+    """Render one wiki link (``[[Target|caption]]``) to HTML."""
+    images = image_map or {}
+    raw_target = (raw_target or "").strip()
+    target = raw_target.split("#", 1)[0].strip()
+    prefix, separator, remainder = target.partition(":")
+    prefix_key = prefix.strip().replace("_", " ").casefold()
+    if separator:
+        category_name = (namespace_name(14) or "Category").replace("_", " ").casefold()
+        if prefix_key == category_name:
+            return ""
+        file_names = {
+            (namespace_name(6) or "File").replace("_", " ").casefold(),
+            "image",
+        }
+        if prefix_key in file_names:
+            filename = remainder.strip() or target
+            image_url = images.get(filename)
+            if image_url is not None:
+                return _render_image(image_url, filename, caption)
+            href = f"{link_prefix}{quote(target.replace(' ', '_'), safe='')}"
+            return f'<a class="file" href="{escape(href)}">{_render_emphasis(filename)}</a>'
+    label = (caption if caption is not None else target).strip() or target or raw_target
+    if not target:
+        return _render_emphasis(label)
+    href = f"{link_prefix}{quote(target.replace(' ', '_'), safe='')}"
+    return f'<a href="{escape(href)}">{_render_emphasis(label)}</a>'
+
+
+def _render_link(match: re.Match[str], link_prefix: str, image_map: Mapping[str, str]) -> str:
+    """Render one internal link from a regex match."""
+    return render_wiki_link(
+        match.group("target"),
+        match.group("label"),
+        link_prefix=link_prefix,
+        image_map=image_map,
+    )
 
 
 def _render_external_link(match: re.Match[str]) -> str:

@@ -55,7 +55,11 @@ from apps.core.titles import normalize_title
 
 # Content models the main slot may be edited as. Anything else (JSON, CSS, JS main
 # slots) must come from a future content-model change service, not from an edit.
-TEXTUAL_MAIN_MODELS = (ContentModel.WIKITEXT, ContentModel.TEXT)
+TEXTUAL_MAIN_MODELS = (
+    ContentModel.MARKDOWN,
+    ContentModel.WIKITEXT,
+    ContentModel.TEXT,
+)
 
 
 def _additional_slot_contents(
@@ -118,6 +122,7 @@ def create_page(
     title: str,
     main_content: str,
     author,
+    content_model: str = ContentModel.MARKDOWN,
     properties: dict | None = None,
     namespace: int = 0,
     comment: str = "",
@@ -148,9 +153,12 @@ def create_page(
     _validate_title_set(properties, normalized.namespace)
     _raise_if_title_conflict(properties, normalized.namespace)
 
+    if content_model not in TEXTUAL_MAIN_MODELS:
+        raise ContentValidationError("The main slot must use a textual content model")
+
     with transaction.atomic():
         page = Page.objects.create(namespace=normalized.namespace)
-        main_object, _ = get_or_create_content(ContentModel.WIKITEXT, main_content)
+        main_object, _ = get_or_create_content(content_model, main_content)
         properties_object, _ = get_or_create_content(ContentModel.JSON, properties)
         additional_content = _additional_slot_contents(
             additional_slots if additional_slots is not None else {}

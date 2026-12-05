@@ -13,7 +13,7 @@ from django.http import (
 from django.shortcuts import render
 from django.urls import reverse
 
-from apps.core.constants import SlotRole
+from apps.core.constants import ContentModel, SlotRole
 from apps.core.exceptions import (
     InvalidRevisionSlug,
     InvalidTitle,
@@ -25,7 +25,7 @@ from apps.core.exceptions import (
 from apps.core.models.revision import Revision
 from apps.core.permissions import can, can_review_suppressed
 from apps.core.selectors import page_history, visible_pages
-from apps.core.services.parser import render_wikitext
+from apps.core.services.parser import render_markdown_text, render_wikitext
 from apps.core.services.revisions import get_revision_state, resolve_revision
 from apps.core.services.titles import resolve_title
 from apps.file.services.files import image_url_map
@@ -110,10 +110,17 @@ def revision_view(request, lookup: str) -> HttpResponse:
 
     state = get_revision_state(revision)
     page_title = page.primary_title or f"Page {page.pk}"
+    main_slot = state[SlotRole.MAIN]
     main_text = expand_templates(
-        state[SlotRole.MAIN].text,
+        main_slot.text,
         user=request.user,
         context_title=_full_title(page.namespace, page_title),
+    )
+    images = image_url_map(main_text)
+    content = (
+        render_markdown_text(main_text, image_map=images)
+        if main_slot.content_model == ContentModel.MARKDOWN
+        else render_wikitext(main_text, image_map=images)
     )
     page_title = page.primary_title or f"Page {page.pk}"
     return render(
@@ -122,7 +129,7 @@ def revision_view(request, lookup: str) -> HttpResponse:
         {
             "title": page_title,
             "revision": revision,
-            "content": render_wikitext(main_text, image_map=image_url_map(main_text)),
+            "content": content,
             "page_url": _page_url(page),
             "history_url": reverse(
                 "wiki-history",

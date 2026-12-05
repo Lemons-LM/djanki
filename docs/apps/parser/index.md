@@ -1,5 +1,9 @@
 # Parser App
 
+Djanki's native content language is Markdown (ADR 0015). Wikitext remains the
+MediaWiki-compatibility content model. Rendering dispatches on the slot's
+`content_model`.
+
 `apps.parser` owns wikitext parsing. Core does not import this app; it depends only on
 the boundary in `apps.core.services.parser` (`WikitextParser` protocol,
 `ParsedWikitext`, `parse_wikitext`). This app registers its engine at startup. See
@@ -24,7 +28,18 @@ Not implemented yet (tracked in `docs/todo.md`): full template grammar and the
 complete MediaWiki link/heading grammar. These extend `ParsedWikitext` without
 changing call sites.
 
-## Implementations and language
+## Native Markdown
+
+`apps.parser.markdown.render_markdown` renders CommonMark with raw HTML disabled,
+wiki links (`[[Target|caption]]`), template/parser-function expansion performed by
+the caller, and CJK-safe emphasis (`**粗体**` next to Chinese text/punctuation does
+not require spaces). The contract is [markdown-v1](../../contracts/markdown-v1.md);
+`apps.parser.conformance` runs its fixture. `core.render_markdown_text()` is the
+boundary used by the web UI and MediaWiki `action=parse`.
+
+## Wikitext compatibility
+
+
 
 [ADR 0014](../../arch/decisions/0014-replaceable-components-and-language-neutrality.md)
 makes the parser a replaceable component. Two implementations satisfy parse-v1:

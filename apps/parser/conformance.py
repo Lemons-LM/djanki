@@ -21,6 +21,8 @@ from typing import Any, Callable, Iterable, Protocol
 from apps.core.services.parser import (
     PARSER_CONTRACT_NAME,
     PARSER_CONTRACT_VERSION,
+    MARKDOWN_CONTRACT_NAME,
+    MARKDOWN_CONTRACT_VERSION,
     RENDER_CONTRACT_NAME,
     RENDER_CONTRACT_VERSION,
     ParsedWikitext,
@@ -37,6 +39,9 @@ CASES_PATH = Path(__file__).parent / "contracts" / "parse-v1.json"
 
 RENDER_CASES_PATH = Path(__file__).parent / "contracts" / "render-v1.json"
 """Path to the canonical v1 HTML rendering cases."""
+
+MARKDOWN_CASES_PATH = Path(__file__).parent / "contracts" / "markdown-v1.json"
+"""Path to the canonical v1 Markdown rendering cases."""
 
 
 class FactsParser(Protocol):
@@ -211,3 +216,54 @@ def assert_renderer_conformance(
     failures = check_renderer_conformance(renderer, cases)
     if failures:
         raise AssertionError("renderer conformance failures:\n" + "\n".join(failures))
+
+
+@dataclass(frozen=True)
+class MarkdownCase:
+    """One Markdown document and the exact HTML every renderer must return."""
+
+    name: str
+    markdown: str
+    html: str
+
+
+def load_markdown_cases(path: Path = MARKDOWN_CASES_PATH) -> list[MarkdownCase]:
+    """Load and validate the checked-in Markdown rendering cases."""
+    payload: Any = json.loads(path.read_text(encoding="utf-8"))
+    if payload.get("contract") != MARKDOWN_CONTRACT_NAME:
+        raise ValueError(
+            f"expected contract {MARKDOWN_CONTRACT_NAME!r}, got {payload.get('contract')!r}"
+        )
+    if payload.get("version") != MARKDOWN_CONTRACT_VERSION:
+        raise ValueError(
+            f"expected contract version {MARKDOWN_CONTRACT_VERSION}, got {payload.get('version')!r}"
+        )
+    return [
+        MarkdownCase(name=raw["name"], markdown=raw["markdown"], html=raw["html"])
+        for raw in payload["cases"]
+    ]
+
+
+def check_markdown_conformance(
+    renderer: Callable[[str], str], cases: Iterable[MarkdownCase] | None = None
+) -> list[str]:
+    """Run the Markdown cases against ``renderer``; return failure lines."""
+    failures: list[str] = []
+    for case in load_markdown_cases() if cases is None else cases:
+        try:
+            actual = renderer(case.markdown)
+        except Exception as exc:  # noqa: BLE001 - one bad case must not hide the rest
+            failures.append(f"{case.name}: raised {type(exc).__name__}: {exc}")
+            continue
+        if actual != case.html:
+            failures.append(f"{case.name}: {actual!r} != {case.html!r}")
+    return failures
+
+
+def assert_markdown_conformance(
+    renderer: Callable[[str], str], cases: Iterable[MarkdownCase] | None = None
+) -> None:
+    """Assert that ``renderer`` satisfies every Markdown case."""
+    failures = check_markdown_conformance(renderer, cases)
+    if failures:
+        raise AssertionError("markdown conformance failures:\n" + "\n".join(failures))

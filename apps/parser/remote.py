@@ -13,6 +13,7 @@ from collections.abc import Mapping
 from urllib import error, request
 
 from apps.core.exceptions import ParserServiceError
+from apps.parser.markdown import render_markdown
 from apps.core.services.parser import (
     PARSER_CONTRACT_NAME,
     PARSER_CONTRACT_VERSION,
@@ -79,6 +80,16 @@ class RemoteWikitextParser:
         if not isinstance(html, str):
             raise ParserServiceError("Parser service returned a non-string html field")
         return html
+
+    def render_markdown(
+        self,
+        text: str,
+        *,
+        link_prefix: str = "/wiki/",
+        image_map: Mapping[str, str] | None = None,
+    ) -> str:
+        """Render Markdown locally until the Rust service exposes markdown-v1."""
+        return render_markdown(text, link_prefix=link_prefix, image_map=image_map)
 
     def _post(self, path: str, payload: dict, expected_contract: str) -> dict:
         """POST one JSON payload and validate the contract header."""

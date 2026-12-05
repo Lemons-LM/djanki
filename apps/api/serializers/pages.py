@@ -96,6 +96,7 @@ class CreatePageSerializer(serializers.Serializer):
     title = serializers.CharField(max_length=255)
     namespace = serializers.IntegerField(required=False, default=0)
     main = serializers.CharField(allow_blank=True)
+    content_model = serializers.CharField(required=False, default="markdown")
     properties = serializers.JSONField(required=False)
     additional_slots = serializers.DictField(
         child=AdditionalSlotSerializer(),

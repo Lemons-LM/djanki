@@ -6,6 +6,7 @@ from django.db import models
 class ContentModel(models.TextChoices):
     """Supported content models for a revision slot."""
 
+    MARKDOWN = "markdown", "Markdown"
     WIKITEXT = "wikitext", "Wikitext"
     TEXT = "text", "Plain text"
     JSON = "json", "JSON"

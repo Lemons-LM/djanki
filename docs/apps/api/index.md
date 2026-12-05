@@ -25,7 +25,11 @@ See [ADR 0006](../../arch/decisions/0006-drf-api-and-versioning.md).
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET/POST | `/api/v1/pages/` | List or create pages |
+| GET/POST | `/api/v1/pages/` | List or create pages (`content_model` defaults to `markdown`) |
+
+Page creation accepts `content_model` (`markdown` by default, `wikitext`/`text` for
+compatibility). Editing keeps the slot's existing model; MediaWiki `action=edit`
+only edits wikitext pages and creates new pages as wikitext.
 | GET | `/api/v1/operations/` | Paginated operations filtered by event, target and time |
 | GET | `/api/v1/search/?q=...` | Search current page titles, text and properties |
 | POST | `/api/v1/bot-credentials/` | Issue a one-time bot secret (requires user-rights permission) |

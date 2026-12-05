@@ -124,6 +124,16 @@ class ContractFixtureParser:
         """Return no HTML; this stub only proves the parse contract."""
         return ""
 
+    def render_markdown(
+        self,
+        text: str,
+        *,
+        link_prefix: str = "/wiki/",
+        image_map=None,
+    ) -> str:
+        """Return no HTML; this stub only proves the parse contract."""
+        return ""
+
 
 class BrokenParser:
     """An implementation that satisfies the protocol but not the contract."""
@@ -357,3 +367,55 @@ def test_create_parser_selects_service_or_fallback():
     """The URL setting switches between the Rust client and the local engine."""
     assert isinstance(create_parser("http://parser.internal"), RemoteWikitextParser)
     assert isinstance(create_parser(""), RegexWikitextParser)
+
+
+class MarkdownFixtureRenderer:
+    """A stub Markdown renderer that replays the checked-in responses."""
+
+    def __init__(self) -> None:
+        from apps.parser.conformance import load_markdown_cases
+
+        self._responses = {case.markdown: case.html for case in load_markdown_cases()}
+
+    def __call__(self, markdown: str) -> str:
+        """Return the fixture HTML, or an empty document for unknown input."""
+        return self._responses.get(markdown, "")
+
+
+def test_markdown_reference_passes_the_v1_contract():
+    """The Markdown renderer is the reference implementation of markdown-v1."""
+    from apps.parser.conformance import assert_markdown_conformance, check_markdown_conformance
+    from apps.parser.markdown import render_markdown
+
+    assert check_markdown_conformance(render_markdown) == []
+    assert_markdown_conformance(render_markdown)
+
+
+def test_markdown_contract_is_engine_neutral():
+    """A fixture replay passes the same contract."""
+    from apps.parser.conformance import check_markdown_conformance
+
+    assert check_markdown_conformance(MarkdownFixtureRenderer()) == []
+
+
+def test_markdown_suite_rejects_a_nonconforming_renderer():
+    """The Markdown suite is not vacuous."""
+    from apps.parser.conformance import assert_markdown_conformance
+
+    with pytest.raises(AssertionError, match="markdown conformance failures"):
+        assert_markdown_conformance(lambda text: "")
+
+
+def test_markdown_emphasis_next_to_cjk_and_punctuation():
+    """CJK text can use emphasis without inserting spaces."""
+    from apps.parser.markdown import render_markdown
+
+    assert render_markdown("这是**粗体**文字") == "<p>这是<strong>粗体</strong>文字</p>\n"
+    assert render_markdown("**中文**，后面") == "<p><strong>中文</strong>，后面</p>\n"
+
+
+def test_boundary_renders_markdown_through_registered_parser():
+    """core's render_markdown_text dispatches to the parser implementation."""
+    from apps.core.services.parser import render_markdown_text
+
+    assert render_markdown_text("# Title") == "<h1>Title</h1>\n"

@@ -7,6 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.api.mediawiki.serializers import MediaWikiActionSerializer
+from apps.core.constants import ContentModel
 from apps.core.models.revision import Revision
 from apps.core.models.title_binding import TitleBinding
 from apps.core.namespaces import NAMESPACE_NAMES, namespace_name
@@ -15,8 +16,12 @@ from apps.core.selectors import title_binding_history, visible_pages
 from apps.core.titles import normalize_title
 from apps.core.services.moves import move_page
 from apps.core.exceptions import PageNotFound
-from apps.core.services.pages import delete_page, edit_page, restore_page
-from apps.core.services.parser import parse_wikitext, render_wikitext
+from apps.core.services.pages import create_page, delete_page, edit_page, restore_page
+from apps.core.services.parser import (
+    parse_wikitext,
+    render_markdown_text,
+    render_wikitext,
+)
 from apps.core.services.protection import protect_page
 from apps.file.services.files import upload_file
 from apps.core.services.revisions import get_revision_state
@@ -389,14 +394,17 @@ class MediaWikiActionView(APIView):
         revision = page.current_revision
         if revision is None:
             raise serializers.ValidationError("The page has no current revision.")
-        main_text = get_revision_state(revision)["main"].text
+        main_slot = get_revision_state(revision)["main"]
         full_title = _full_title(page.primary_title, page.namespace)
-        html = render_wikitext(
-            expand_templates(
-                main_text,
-                user=request.user,
-                context_title=full_title,
-            )
+        expanded = expand_templates(
+            main_slot.text,
+            user=request.user,
+            context_title=full_title,
+        )
+        html = (
+            render_markdown_text(expanded)
+            if main_slot.content_model == ContentModel.MARKDOWN
+            else render_wikitext(expanded)
         )
         return Response(
             {
@@ -752,10 +760,50 @@ class MediaWikiActionView(APIView):
         return rows
 
     def _edit(self, request, values: dict) -> Response:
-        """Create a revision using the core edit service."""
+        """Create or edit a wikitext page using the core services."""
         title, namespace = _split_title(values["title"], values["namespace"])
-        resolution = resolve_title(title, namespace)
+        try:
+            resolution = resolve_title(title, namespace)
+        except PageNotFound:
+            if values.get("baserevid") is not None:
+                raise serializers.ValidationError(
+                    "baserevid must be omitted when creating a page."
+                ) from None
+            page = create_page(
+                title=title,
+                namespace=namespace,
+                main_content=values["text"],
+                author=request.user,
+                content_model=ContentModel.WIKITEXT,
+                comment=values["comment"],
+            ).value
+            revision = page.current_revision
+            if revision is None:
+                raise serializers.ValidationError("The page has no current revision.")
+            return Response(
+                {
+                    "edit": {
+                        "result": "Success",
+                        "pageid": page.pk,
+                        "title": _full_title(page.primary_title, page.namespace),
+                        "oldrevid": None,
+                        "newrevid": revision.pk,
+                    }
+                }
+            )
+
         page = resolution.binding.page
+        current = page.current_revision
+        if current is not None:
+            current_main = get_revision_state(current)["main"]
+            if current_main.content_model != ContentModel.WIKITEXT:
+                raise serializers.ValidationError(
+                    "MediaWiki edit is only supported for wikitext pages."
+                )
+        if values.get("baserevid") is None:
+            raise serializers.ValidationError(
+                {"baserevid": "This field is required when editing an existing page."}
+            )
         revision = edit_page(
             page_id=page.pk,
             author=request.user,

@@ -20,3 +20,5 @@ This index lists the architecture decisions that shape Djanki's core model and A
 | [0014](0014-replaceable-components-and-language-neutrality.md) | Replaceable components and language neutrality | Accepted |
 
 Each ADR follows the same structure: status, context, decision, consequences, rejected alternatives and follow-up work.
+
+- [0015: Markdown as the native content language](0015-markdown-native-content-language.md)

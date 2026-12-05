@@ -80,6 +80,7 @@ class PageListCreateView(APIView):
             title=data["title"],
             main_content=data["main"],
             author=request.user,
+            content_model=data.get("content_model", "markdown"),
             properties=data.get("properties"),
             namespace=data.get("namespace", 0),
             comment=data.get("comment", ""),
