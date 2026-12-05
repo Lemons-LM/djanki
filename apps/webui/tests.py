@@ -519,6 +519,24 @@ def test_upload_view_requires_permission(plain_user):
     assert response.status_code == 403
 
 
+def test_mediawiki_style_query_actions_alias_the_native_routes(user):
+    """?action=edit/history works for MediaWiki compatibility without collisions."""
+    create_page(title="Query Action", main_content="Body", author=user)
+    create_page(title="sth/edit", main_content="Child body", author=user)
+    client = Client()
+    client.force_login(user)
+
+    edited = client.get("/wiki/Query_Action?action=edit")
+    history = client.get("/wiki/Query_Action?action=history")
+    collision = client.get("/wiki/sth/edit?action=edit")
+
+    assert edited.status_code == 200
+    assert b"Body" in edited.content
+    assert history.status_code == 200
+    assert collision.status_code == 200
+    assert b"Child body" in collision.content
+
+
 def test_page_titles_can_contain_action_like_suffixes(user):
     """A page named ``sth/edit`` renders instead of opening sth's editor."""
     create_page(title="sth", main_content="Parent page", author=user)

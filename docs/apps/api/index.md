@@ -238,8 +238,8 @@ the site name, namespace registry and page/file counts; `userinfo` returns the
 caller's id/name/groups or the anonymous marker. Unknown metas are a `400`.
 
 `action=query` supports `prop=info|revisions|categories|links|images|imageinfo|fileusage`.
-`inprop=url|protection` adds `fullurl`/`editurl` and active protection rows to
-`prop=info`; unknown inprops are a `400`. `categories` reads
+`inprop=url|protection` adds `fullurl` and a MediaWiki-style
+`editurl` (`/wiki/{title}?action=edit`), plus active protection rows to `prop=info`; unknown inprops are a `400`. `categories` reads
 the properties slot and emits registered category-namespace titles; `links` uses the
 parser's link extraction, strips fragments, deduplicates and resolves namespace
 prefixes; `images` lists unique file links as File-namespace titles; `imageinfo` on a

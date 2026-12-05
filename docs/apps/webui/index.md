@@ -3,7 +3,9 @@
 The browser routes include `/` for the home page, `/wiki/{title}` for reading and
 editing/history/watch actions under separate top-level prefixes (`/edit/{title}`,
 `/history/{title}`, `/watch/{title}`) so a page title may itself be `edit/sth` or
-`sth/edit` without colliding,
+`sth/edit` without colliding. For MediaWiki compatibility, `/wiki/{title}` also
+accepts `?action=edit`, `?action=history` and `?action=watch`; both styles resolve
+the same title and never conflict with a title containing `/edit`,
 `/r/{revid-or-slug}`
 for revision permalinks, `/recent-changes/` and `/search/`. Read routes resolve titles
 through `apps.core.services.titles.resolve_title`, permanently redirect aliases and
