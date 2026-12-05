@@ -235,12 +235,17 @@ fn render_definitions(
 }
 
 fn render_table(lines: &[&str], link_prefix: &str, images: &BTreeMap<String, String>) -> String {
-    let mut rows: Vec<Vec<(&str, String)>> = Vec::new();
+    let mut rows: Vec<Vec<(&'static str, Option<String>, String)>> = Vec::new();
     let mut caption: Option<String> = None;
+    let mut table_class: Option<String> = None;
     let mut current: Option<usize> = None;
     for raw in lines {
         let stripped = raw.trim();
-        if stripped.is_empty() || stripped.starts_with("{|") || stripped.starts_with("|}") {
+        if stripped.is_empty() || stripped.starts_with("|}") {
+            continue;
+        }
+        if let Some(header) = stripped.strip_prefix("{|") {
+            table_class = class_attribute(header);
             continue;
         }
         if let Some(text) = stripped.strip_prefix("|+") {
@@ -258,7 +263,7 @@ fn render_table(lines: &[&str], link_prefix: &str, images: &BTreeMap<String, Str
             ("td", rest)
         } else {
             if let Some(position) = current {
-                if let Some((_, text)) = rows[position].last_mut() {
+                if let Some((_, _, text)) = rows[position].last_mut() {
                     *text = format!("{text} {}", stripped);
                 }
             }
@@ -275,11 +280,15 @@ fn render_table(lines: &[&str], link_prefix: &str, images: &BTreeMap<String, Str
             rest.split("||")
         };
         for cell in cells {
-            rows[position].push((kind, cell.trim().to_string()));
+            rows[position].push(split_cell(cell, kind));
         }
     }
 
-    let mut html = String::from("<table>");
+    let opening = match table_class {
+        Some(class) => format!("<table class=\"{}\">", escape_html(&class)),
+        None => "<table>".to_string(),
+    };
+    let mut html = opening;
     if let Some(caption) = caption {
         html.push_str("<caption>");
         html.push_str(&render_inline(&caption, link_prefix, images));
@@ -290,9 +299,13 @@ fn render_table(lines: &[&str], link_prefix: &str, images: &BTreeMap<String, Str
             continue;
         }
         html.push_str("<tr>");
-        for (kind, text) in row {
+        for (kind, class, text) in row {
+            let attribute = match class {
+                Some(class) => format!(" class=\"{}\"", escape_html(&class)),
+                None => String::new(),
+            };
             html.push_str(&format!(
-                "<{kind}>{}</{kind}>",
+                "<{kind}{attribute}>{}</{kind}>",
                 render_inline(&text, link_prefix, images)
             ));
         }
@@ -300,6 +313,29 @@ fn render_table(lines: &[&str], link_prefix: &str, images: &BTreeMap<String, Str
     }
     html.push_str("</table>");
     html
+}
+
+fn class_attribute(fragment: &str) -> Option<String> {
+    let lower = fragment.to_lowercase();
+    let position = lower.find("class")?;
+    let rest = fragment[position + 5..].trim_start();
+    let rest = rest.strip_prefix('=')?.trim_start();
+    let quote = rest.chars().next()?;
+    if quote != '"' && quote != '\'' {
+        return None;
+    }
+    let end = rest[1..].find(quote)?;
+    Some(rest[1..1 + end].to_string())
+}
+
+fn split_cell(part: &str, kind: &'static str) -> (&'static str, Option<String>, String) {
+    if let Some(position) = part.find('|') {
+        let (left, right) = part.split_at(position);
+        if left.contains('=') && left.len() < 200 {
+            return (kind, class_attribute(left), right[1..].trim().to_string());
+        }
+    }
+    (kind, None, part.trim().to_string())
 }
 
 fn render_inline(text: &str, link_prefix: &str, images: &BTreeMap<String, String>) -> String {

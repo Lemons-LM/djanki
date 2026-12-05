@@ -141,7 +141,7 @@
     {
       "name": "table-with-headers-and-rows",
       "wikitext": "{| class=\"wikitable\"\n|-\n! Header 1 !! Header 2\n|-\n| cell 1 || cell 2\n|}",
-      "html": "<table><tr><th>Header 1</th><th>Header 2</th></tr><tr><td>cell 1</td><td>cell 2</td></tr></table>"
+      "html": "<table class=\"wikitable\"><tr><th>Header 1</th><th>Header 2</th></tr><tr><td>cell 1</td><td>cell 2</td></tr></table>"
     },
     {
       "name": "table-caption",
@@ -187,6 +187,11 @@
       "name": "indented-definition",
       "wikitext": ": Indented",
       "html": "<dl><dd>Indented</dd></dl>"
+    },
+    {
+      "name": "table-and-cell-classes",
+      "wikitext": "{| class=\"wikitable\"\n|-\n| class=\"hl\" | Value\n|}",
+      "html": "<table class=\"wikitable\"><tr><td class=\"hl\">Value</td></tr></table>"
     }
   ]
 }

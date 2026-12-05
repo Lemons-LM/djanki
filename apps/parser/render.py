@@ -174,14 +174,19 @@ def _render_table(lines: list[str], link_prefix: str, image_map: Mapping[str, st
     """Render a minimal ``{| ... |}`` table.
 
     Supports ``|-`` rows, ``!`` header and ``|`` data cells split by ``!!``/``||``,
-    and ``|+`` captions. Cell attribute syntax is treated as cell text in v1.
+    ``|+`` captions, and ``class="..."`` on the table and on cells. Other
+    attributes are ignored.
     """
-    rows: list[list[tuple[str, str]]] = []
+    rows: list[list[tuple[str, str | None, str]]] = []
     caption: str | None = None
-    current: list[tuple[str, str]] | None = None
+    table_class: str | None = None
+    current: list[tuple[str, str | None, str]] | None = None
     for raw in lines:
         stripped = raw.strip()
-        if not stripped or stripped.startswith("{|") or stripped.startswith("|}"):
+        if not stripped or stripped.startswith("|}"):
+            continue
+        if stripped.startswith("{|"):
+            table_class = _class_attribute(stripped[2:])
             continue
         if stripped.startswith("|+"):
             caption = stripped[2:].strip()
@@ -194,31 +199,48 @@ def _render_table(lines: list[str], link_prefix: str, image_map: Mapping[str, st
             if current is None:
                 current = []
                 rows.append(current)
-            current.extend(("th", part.strip()) for part in stripped[1:].split("!!"))
+            current.extend(_split_cell(part, "th") for part in stripped[1:].split("!!"))
             continue
         if stripped.startswith("|"):
             if current is None:
                 current = []
                 rows.append(current)
-            current.extend(("td", part.strip()) for part in stripped[1:].split("||"))
+            current.extend(_split_cell(part, "td") for part in stripped[1:].split("||"))
             continue
         if current:
-            kind, text = current[-1]
-            current[-1] = (kind, f"{text} {stripped}".strip())
+            kind, cell_class, text = current[-1]
+            current[-1] = (kind, cell_class, f"{text} {stripped}".strip())
 
-    parts = ["<table>"]
+    opening = '<table class="{}">'.format(escape(table_class)) if table_class else "<table>"
+    parts = [opening]
     if caption:
         parts.append(f"<caption>{_render_inline(caption, link_prefix, image_map)}</caption>")
     for row in rows:
         if not row:
             continue
         parts.append("<tr>")
-        parts.extend(
-            f"<{kind}>{_render_inline(text, link_prefix, image_map)}</{kind}>" for kind, text in row
-        )
+        for kind, cell_class, text in row:
+            attribute = f' class="{escape(cell_class)}"' if cell_class else ""
+            parts.append(
+                f"<{kind}{attribute}>{_render_inline(text, link_prefix, image_map)}</{kind}>"
+            )
         parts.append("</tr>")
     parts.append("</table>")
     return "".join(parts)
+
+
+def _class_attribute(fragment: str) -> str | None:
+    """Return the escaped-ready value of a ``class="..."`` fragment, if present."""
+    match = re.search(r"class\s*=\s*[\"']([^\"']*)[\"']", fragment, re.IGNORECASE)
+    return match.group(1) if match is not None else None
+
+
+def _split_cell(part: str, kind: str) -> tuple[str, str | None, str]:
+    """Split ``class="x" | content`` cell attributes from the cell text."""
+    left, separator, right = part.partition("|")
+    if separator and "=" in left and len(left) < 200:
+        return kind, _class_attribute(left), right.strip()
+    return kind, None, part.strip()
 
 
 def _render_definitions(

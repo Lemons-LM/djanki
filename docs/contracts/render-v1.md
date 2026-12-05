@@ -57,13 +57,13 @@ Escaped HTML as a string:
   captions.
 - `{| ... |}` becomes a `table`. `|-` starts a row, `!` cells (split by `!!`)
   become `th`, `|` cells (split by `||`) become `td`, and `|+` becomes a
-  `caption`. Inline markup renders inside cells; cell attribute syntax is treated
-  as cell text in v1.
+  `caption`. A `class="..."` on the table or cell line is preserved; other
+  attributes are ignored. Inline markup renders inside cells.
 
 ### Not fixed by v1
 
-Table attributes and nested tables, image sizing/thumbnails, section transclusion
-and full template grammar are not rendered. Each is additive work under
+Nested tables, non-class table attributes, image sizing/thumbnails, section
+transclusion and full template grammar are not rendered. Each is additive work under
 the same tag/escaping rules and requires new conformance cases or a new version.
 
 ## Service endpoint
