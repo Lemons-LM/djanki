@@ -993,3 +993,57 @@ def test_protection_and_categories_in_page_response(api_client):
     assert protected.data["protection"]["edit"] == "sysop"
     assert len(protected.data["protections"]) == 1
     assert protected.data["categories"] == ["Category:People"]
+
+
+def test_watchlist_api_toggles_and_lists(user, api_client):
+    """Watching and unwatching round-trips through the REST endpoints."""
+    created = api_client.post(
+        "/api/v1/pages/", {"title": "Watched Page", "main": "Text"}, format="json"
+    )
+    page_id = created.data["id"]
+
+    watched = api_client.post(f"/api/v1/pages/{page_id}/watch", {}, format="json")
+    listed = api_client.get("/api/v1/watchlist/")
+    unwatched = api_client.delete(f"/api/v1/pages/{page_id}/watch")
+    empty = api_client.get("/api/v1/watchlist/")
+
+    assert watched.status_code == 200
+    assert watched.data["watching"] is True
+    assert [row["id"] for row in listed.data["results"]] == [page_id]
+    assert unwatched.status_code == 200
+    assert unwatched.data["watching"] is False
+    assert empty.data["results"] == []
+
+
+def test_watchlist_requires_authentication(user):
+    """Anonymous callers cannot manage a watchlist."""
+    page = create_page(title="Watch Auth Page", main_content="Text", author=user).value
+    anonymous = APIClient()
+
+    post = anonymous.post(f"/api/v1/pages/{page.pk}/watch", {}, format="json")
+    listing = anonymous.get("/api/v1/watchlist/")
+
+    assert post.status_code == 403
+    assert listing.status_code == 403
+
+
+def test_mediawiki_watch_action_and_watchlist(api_client):
+    """The compatibility adapter supports watch and list=watchlist."""
+    created = api_client.post(
+        "/api/v1/pages/", {"title": "Compat Watch", "main": "Text"}, format="json"
+    )
+
+    watched = api_client.post(
+        "/api.php", {"action": "watch", "title": "Compat Watch"}, format="json"
+    )
+    listing = api_client.get("/api.php", {"action": "query", "list": "watchlist"})
+    unwatched = api_client.post(
+        "/api.php",
+        {"action": "watch", "title": "Compat Watch", "unwatch": True},
+        format="json",
+    )
+
+    assert watched.status_code == 200
+    assert watched.data["watch"]["watched"] is True
+    assert listing.data["query"]["watchlist"][0]["pageid"] == created.data["id"]
+    assert unwatched.data["watch"]["watched"] is False

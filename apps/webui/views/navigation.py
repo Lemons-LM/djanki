@@ -29,6 +29,7 @@ from apps.core.services.parser import render_wikitext
 from apps.core.services.revisions import get_revision_state, resolve_revision
 from apps.core.services.titles import resolve_title
 from apps.file.services.files import image_url_map
+from apps.user.services.watchlist import watchlist_pages
 from apps.search.services.index import search_documents, search_snippet
 from apps.template.services.transclusion import expand_templates
 
@@ -189,4 +190,20 @@ def _page_url(page) -> str:
     return reverse(
         "wiki-page",
         kwargs={"title": _full_title(page.namespace, title)},
+    )
+
+
+def watchlist_view(request) -> HttpResponse:
+    """Render the caller's watchlist."""
+    if not request.user.is_authenticated:
+        return HttpResponseForbidden("Sign in to view your watchlist")
+    page_obj = Paginator(watchlist_pages(request.user), 50).get_page(request.GET.get("page"))
+    rows = [
+        {"page_url": _page_url(page), "title": page.primary_title or f"Page {page.pk}"}
+        for page in page_obj
+    ]
+    return render(
+        request,
+        "webui/watchlist.html",
+        {"rows": rows, "page_obj": page_obj},
     )

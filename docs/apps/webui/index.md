@@ -23,6 +23,8 @@ table/image sizing remain.
 | `/r/{revid-or-slug}` | `navigation.revision_view` | Render one revision with metadata |
 | `/recent-changes/` | `navigation.recent_changes_view` | Newest visible revisions across the wiki |
 | `/search/` | `navigation.search_view` | Search form and current-revision results |
+| `/watchlist/` | `navigation.watchlist_view` | The signed-in user's watched pages |
+| `/wiki/{title}/watch` | `pages.watch_view` | POST: add/remove the page from the watchlist |
 
 Suppressed revisions are hidden from readers without `core.suppress_page`; deleted and
 suppressed pages follow the same read-permission rules as the REST API.

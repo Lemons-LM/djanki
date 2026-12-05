@@ -30,6 +30,8 @@ from apps.api.views import (
     PageProtectView,
     PageRestoreView,
     PageRevisionsView,
+    PageWatchView,
+    WatchlistView,
     PlaceBlockView,
     RecentChangesView,
     RevisionDetailView,
@@ -81,6 +83,8 @@ urlpatterns = [
         name="api-page-restore",
     ),
     path("pages/<int:page_id>/move", PageMoveView.as_view(), name="api-page-move"),
+    path("pages/<int:page_id>/watch", PageWatchView.as_view(), name="api-page-watch"),
+    path("watchlist/", WatchlistView.as_view(), name="api-watchlist"),
     path(
         "pages/<int:page_id>/protect",
         PageProtectView.as_view(),

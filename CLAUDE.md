@@ -84,7 +84,7 @@ Domain responsibilities (from `docs/arch/apps.md`):
 | App | Responsibility |
 | --- | --- |
 | `core` | Pages, revisions, slots, titles, redirects, protection, permissions, services |
-| `user` | Users, groups, permissions, block history, login/logout |
+| `user` | Users, groups, permissions, block history, login/logout, watchlist |
 | `api` | DRF REST API and the MediaWiki `query/edit/move` compatibility adapter |
 | `webui` | Server-rendered read/edit/history/revision/recent-changes/search/file-description routes, canonicalization, template transclusion and wikitext HTML rendering |
 | `parser` | Rust parse-v1/render-v1 service (`services/parser`) with a Python fallback |

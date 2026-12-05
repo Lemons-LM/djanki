@@ -10,12 +10,20 @@
       <nav>
         <a href="{% url 'wiki-home' %}">Home</a> ·
         <a href="{% url 'wiki-search' %}">Search</a> ·
-        <a href="{% url 'wiki-recent-changes' %}">Recent changes</a>
+        <a href="{% url 'wiki-recent-changes' %}">Recent changes</a> ·
+        {% if user.is_authenticated %}<a href="{% url 'wiki-watchlist' %}">Watchlist</a>{% endif %}
       </nav>
       <h1>{{ title }}</h1>
       <p>
         <a href="{% url 'wiki-history' title=title %}">History</a>
         {% if can_edit %} · <a href="{{ edit_url }}">Edit this page</a>{% endif %}
+        {% if user.is_authenticated %}
+          · <form method="post" action="{% url 'wiki-watch' title=title %}" style="display:inline">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="{{ watch_action }}">
+            <button type="submit">{{ watch_label }}</button>
+          </form>
+        {% endif %}
       </p>
       <div class="wikitext">{{ content|safe }}</div>
     </main>

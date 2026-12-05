@@ -41,7 +41,9 @@ See [ADR 0006](../../arch/decisions/0006-drf-api-and-versioning.md).
 | GET | `/api/v1/pages/{id}/revisions/` | Paginated history |
 | POST | `/api/v1/pages/{id}/restore` | Restore a soft-deleted page |
 | POST | `/api/v1/pages/{id}/move` | Rename, redirect or swap |
-| POST | `/api/v1/pages/{id}/protect` | Set protection |
+| POST | `/api/v1/pages/{id}/protect` |
+| POST/DELETE | `/api/v1/pages/{id}/watch` |
+| GET | `/api/v1/watchlist/` | Set protection |
 | GET | `/api/v1/revisions/{lookup}/` | Revision by revid or `p42-r7`, including main-slot size and SHA-1 |
 | GET | `/api/v1/revisions/{lookup}/slots/` | Slot map only |
 | GET | `/api/v1/titles/?title=...&namespace=0` | Resolve title/alias/redirect |
@@ -199,18 +201,22 @@ right).
 `edit=sysop|move=autoconfirmed` form, an optional ISO-8601 or `infinite` `expiry`, and
 `reason`, then calls `protect_page` with the parsed mapping.
 
+`action=watch` (POST) adds or removes a page from the caller's watchlist; pass
+`unwatch=true` to remove it.
+
 `action=parse` (GET or POST) takes `page` (or `title`) plus the namespace and
 returns `parse: {title, pageid, revid, text: {"*": html}}`, where the HTML is
 produced by `expand_templates` + `render_wikitext` under the caller's read rights.
 
 `action=query` supports
-`list=allpages|allimages|search|recentchanges|prefixsearch|logevents` as an
-alternative to `title`. `allpages` returns active primary titles ordered by
+`list=allpages|allimages|search|recentchanges|prefixsearch|logevents|watchlist` as
+an alternative to `title`. `allpages` returns active primary titles ordered by
 namespace and title (with `aplimit`); `search` uses the search service with
 `srsearch`/`srlimit` and returns page ids, titles and snippets; `recentchanges`
 returns newest-first edit rows (`rclimit`) with revid, old_revid, user, timestamp,
 comment and flags; `prefixsearch` matches active titles by normalized prefix
-(`pssearch`/`pslimit`); `allimages` lists active file records with `ailimit`/`aifrom`
+(`pssearch`/`pslimit`); `watchlist` lists the signed-in caller's watched pages
+(`wllimit`); `allimages` lists active file records with `ailimit`/`aifrom`
 and download URLs; `logevents` maps operation-log entries to MediaWiki log
 type/action (`letype`/`lelimit`) and hides delete logs without the delete review right.
 Deleted and suppressed pages are hidden without the review rights; unknown list

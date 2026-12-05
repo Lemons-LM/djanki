@@ -117,3 +117,14 @@ uv run pytest apps/user/tests -q
 
 Tests cover group seeding/idempotency, block/unblock, expiry, self-block rejection and
 permission checks.
+
+
+## Watchlist
+
+`user.Watch` stores one row per `(user, page)`. `apps.user.services.watchlist` exposes
+`watch_page`, `unwatch_page`, `is_watching` and `watchlist_pages`; the latter filters
+through the core visibility rules so deleted/suppressed pages never appear.
+
+- REST: `POST/DELETE /api/v1/pages/{id}/watch`, `GET /api/v1/watchlist/`.
+- MediaWiki: `action=watch` (with `unwatch=true`) and `list=watchlist`.
+- Web UI: a Watch/Unwatch button on pages and `/watchlist/`.

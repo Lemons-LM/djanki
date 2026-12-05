@@ -21,6 +21,7 @@ class MediaWikiActionSerializer(serializers.Serializer):
             "undelete",
             "protect",
             "upload",
+            "watch",
         ]
     )
     format = serializers.ChoiceField(choices=["json"], required=False)
@@ -39,6 +40,8 @@ class MediaWikiActionSerializer(serializers.Serializer):
     protections = serializers.CharField(required=False, allow_blank=True, default="")
     expiry = serializers.CharField(required=False, allow_blank=True, default="")
     filename = serializers.CharField(required=False, allow_blank=False, max_length=255)
+    unwatch = serializers.BooleanField(required=False, default=False)
+    wllimit = serializers.IntegerField(required=False, default=10, min_value=1, max_value=500)
     prop = serializers.CharField(required=False, default="info")
     rvlimit = serializers.IntegerField(required=False, default=10, min_value=1, max_value=500)
     rvprop = serializers.CharField(
@@ -99,7 +102,15 @@ class MediaWikiActionSerializer(serializers.Serializer):
     )
     SUPPORTED_INPROPS = frozenset({"url", "protection"})
     SUPPORTED_LISTS = frozenset(
-        {"allpages", "allimages", "search", "recentchanges", "prefixsearch", "logevents"}
+        {
+            "allpages",
+            "allimages",
+            "search",
+            "recentchanges",
+            "prefixsearch",
+            "logevents",
+            "watchlist",
+        }
     )
 
     def _csv_set(self, raw: str) -> set[str]:
@@ -196,6 +207,7 @@ class MediaWikiActionSerializer(serializers.Serializer):
             "undelete": ("title",),
             "protect": ("title",),
             "upload": (),
+            "watch": ("title",),
         }[attrs["action"]]
         missing = [field for field in required_fields if field not in attrs]
         if missing:

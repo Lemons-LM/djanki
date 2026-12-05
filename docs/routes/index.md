@@ -22,6 +22,8 @@ See [API app](../apps/api/index.md) for request/response details.
 | POST | `/api/v1/pages/{id}/restore` |
 | POST | `/api/v1/pages/{id}/move` |
 | POST | `/api/v1/pages/{id}/protect` |
+| POST/DELETE | `/api/v1/pages/{id}/watch` |
+| GET | `/api/v1/watchlist/` |
 | GET | `/api/v1/revisions/{revid-or-slug}/` |
 | GET | `/api/v1/revisions/{revid-or-slug}/slots/` |
 | GET | `/api/v1/titles/?title=...&namespace=0` |
@@ -53,8 +55,10 @@ See [API app](../apps/api/index.md) for request/response details.
 | GET | `/wiki/File:{name}` (file description page) |
 | GET | `/wiki/{title}/history` |
 | GET/POST | `/wiki/{title}/edit` |
+| POST | `/wiki/{title}/watch` |
 | GET | `/r/{revid-or-slug}` |
 | GET | `/recent-changes/?page=...` |
+| GET | `/watchlist/` |
 | GET | `/search/?q=...` |
 | GET | `/api/schema/`, `/api/docs/` |
 

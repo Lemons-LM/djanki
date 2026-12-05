@@ -12,6 +12,8 @@ from .pages import (
     PageProtectView,
     PageRestoreView,
     PageRevisionsView,
+    PageWatchView,
+    WatchlistView,
 )
 from .paragraphs import (
     PageEditParagraphsView,
@@ -64,6 +66,8 @@ __all__ = [
     "PageProtectView",
     "PageRestoreView",
     "PageRevisionsView",
+    "PageWatchView",
+    "WatchlistView",
     "PlaceBlockView",
     "RecentChangesView",
     "RevisionDetailView",

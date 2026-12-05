@@ -31,6 +31,7 @@ from apps.core.services.revisions import get_revision_state, resolve_revision
 from apps.core.services.titles import resolve_title
 from apps.core.titles import normalize_title
 from apps.file.services.files import image_url_map
+from apps.user.services.watchlist import is_watching, unwatch_page, watch_page
 from apps.template.services.transclusion import expand_templates
 
 from apps.webui.forms import EditPageForm
@@ -86,6 +87,7 @@ def page_view(request, title: str) -> HttpResponse:
     state = get_revision_state(revision)
     main_text = expand_templates(state[SlotRole.MAIN].text, user=request.user)
     content = render_wikitext(main_text, image_map=image_url_map(main_text))
+    watching = is_watching(user=request.user, page=page)
     return render(
         request,
         "webui/page.html",
@@ -95,6 +97,9 @@ def page_view(request, title: str) -> HttpResponse:
                 resolution.canonical_binding.display_title,
             ),
             "content": content,
+            "watching": watching,
+            "watch_action": "unwatch" if watching else "watch",
+            "watch_label": "Unwatch" if watching else "Watch",
             "can_edit": can(request.user, "edit", page),
             "edit_url": reverse(
                 "wiki-edit",
@@ -255,3 +260,27 @@ def _diff_view(request, page, oldid: str | None, diff_value: str) -> HttpRespons
             "unified": main_slot.get("unified", ""),
         },
     )
+
+
+def watch_view(request, title: str) -> HttpResponse:
+    """Toggle the caller's watchlist entry for a page."""
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["POST"])
+    try:
+        resolution = resolve_title(title)
+    except (InvalidTitle, PageNotFound, RedirectLoop) as exc:
+        raise Http404 from exc
+    page = resolution.page
+    if not can(request.user, "read", page):
+        raise Http404
+    if not request.user.is_authenticated:
+        return HttpResponseForbidden("Sign in to manage your watchlist")
+    if request.POST.get("action") == "unwatch":
+        unwatch_page(user=request.user, page=page)
+    else:
+        watch_page(user=request.user, page=page)
+    canonical_title = _full_title(
+        resolution.canonical_binding.namespace,
+        resolution.canonical_binding.display_title,
+    )
+    return HttpResponseRedirect(reverse("wiki-page", kwargs={"title": canonical_title}))

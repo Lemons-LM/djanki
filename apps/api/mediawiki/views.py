@@ -24,6 +24,7 @@ from apps.core.services.titles import resolve_title
 from apps.search.services.index import search_documents, search_snippet
 from apps.special.models import OperationLog
 from apps.template.services.transclusion import expand_templates
+from apps.user.services.watchlist import unwatch_page, watch_page, watchlist_pages
 
 NAMESPACE_IDS_BY_NAME = {
     name.casefold(): namespace_id for namespace_id, name in NAMESPACE_NAMES.items() if name
@@ -107,6 +108,8 @@ class MediaWikiActionView(APIView):
             return self._protect(request, values)
         if action == "upload":
             return self._upload(request, values)
+        if action == "watch":
+            return self._watch(request, values)
         return self._move(request, values)
 
     def _query(self, request, values: dict) -> Response:
@@ -236,6 +239,49 @@ class MediaWikiActionView(APIView):
             )
         return rows
 
+    def _watch(self, request, values: dict) -> Response:
+        """Add or remove a page from the caller's watchlist."""
+        if not request.user.is_authenticated:
+            raise serializers.ValidationError("Sign in to manage your watchlist.")
+        title, namespace = _split_title(values["title"], values["namespace"])
+        resolution = resolve_title(title, namespace)
+        page = resolution.page
+        require(request.user, "read", page)
+        if values["unwatch"]:
+            unwatch_page(user=request.user, page=page)
+            watched = False
+        else:
+            watch_page(user=request.user, page=page)
+            watched = True
+        return Response(
+            {
+                "watch": {
+                    "title": _full_title(page.primary_title, page.namespace),
+                    "watched": watched,
+                }
+            }
+        )
+
+    def _watchlist(self, request, limit: int) -> list[dict]:
+        """Return the caller's watched pages in the MediaWiki shape."""
+        if not request.user.is_authenticated:
+            raise serializers.ValidationError("Sign in to view your watchlist.")
+        rows = []
+        for page in watchlist_pages(request.user)[:limit]:
+            rows.append(
+                {
+                    "pageid": page.pk,
+                    "ns": page.namespace,
+                    "title": (
+                        _full_title(page.primary_title, page.namespace)
+                        if page.primary_title
+                        else f"Page {page.pk}"
+                    ),
+                    "revid": page.current_revision_id,
+                }
+            )
+        return rows
+
     def _image_rows(self, text: str) -> list[dict]:
         """Return unique file links as File-namespace titles."""
         file_namespace = NAMESPACE_IDS_BY_NAME.get("file", 6)
@@ -347,6 +393,8 @@ class MediaWikiActionView(APIView):
             payload["logevents"] = rows
             if next_offset is not None:
                 continuation["lecontinue"] = next_offset
+        if "watchlist" in modules:
+            payload["watchlist"] = self._watchlist(request, values["wllimit"])
         if "allimages" in modules:
             rows, token = self._all_images(
                 values["ailimit"], values["aifrom"], values["aicontinue"]

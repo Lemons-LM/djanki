@@ -372,3 +372,27 @@ def test_unknown_revision_permalink_is_404(user):
     response = client.get("/r/999999")
 
     assert response.status_code == 404
+
+
+def test_webui_watch_toggle_and_watchlist(user):
+    """The page watch button toggles the watchlist page."""
+    create_page(title="Browser Watch", main_content="Text", author=user)
+    client = Client()
+    client.force_login(user)
+
+    watched = client.post("/wiki/Browser_Watch/watch", {"action": "watch"})
+    listing = client.get("/watchlist/")
+    unwatched = client.post("/wiki/Browser_Watch/watch", {"action": "unwatch"})
+    empty = client.get("/watchlist/")
+
+    assert watched.status_code == 302
+    assert b"Browser Watch" in listing.content
+    assert unwatched.status_code == 302
+    assert b"No watched pages." in empty.content
+
+
+def test_webui_watchlist_requires_login(user):
+    """Anonymous visitors are sent away from the watchlist."""
+    response = Client().get("/watchlist/")
+
+    assert response.status_code == 403

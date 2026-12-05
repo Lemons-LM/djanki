@@ -20,7 +20,8 @@ from apps.api.serializers import (
     RevisionSerializer,
 )
 from apps.core.exceptions import PermissionDenied
-from apps.core.permissions import can_view_deleted
+from apps.core.models.page import Page
+from apps.core.permissions import can_view_deleted, require
 from apps.core.selectors import get_page_for_read, page_history, visible_pages
 from apps.core.services.moves import move_page
 from apps.core.services.pages import (
@@ -30,6 +31,11 @@ from apps.core.services.pages import (
     restore_page,
 )
 from apps.core.services.protection import protect_page
+from apps.user.services.watchlist import (
+    unwatch_page,
+    watch_page,
+    watchlist_pages,
+)
 
 
 class PageListCreateView(APIView):
@@ -61,7 +67,7 @@ class PageListCreateView(APIView):
         queryset = queryset.prefetch_related("protections", "category_bindings")
 
         paginator = PageNumberPagination()
-        page = paginator.paginate_queryset(queryset, request, view=self)
+        page: list[Page] = list(paginator.paginate_queryset(queryset, request, view=self) or [])
         return paginator.get_paginated_response(PageSerializer(page, many=True).data)
 
     def post(self, request):
@@ -229,3 +235,46 @@ class PageProtectView(APIView):
             cascade=serializer.validated_data.get("cascade", False),
         ).value
         return Response(PageSerializer(page).data)
+
+
+class PageWatchView(APIView):
+    """Add or remove a page from the caller's watchlist."""
+
+    serializer_class = PageSerializer
+
+    @extend_schema(operation_id="api_page_watch", request=None, responses=PageSerializer)
+    def post(self, request, page_id: int):
+        """Start watching a page."""
+        page = get_page_for_read(page_id)
+        if not request.user.is_authenticated:
+            raise PermissionDenied("Sign in to manage your watchlist")
+        require(request.user, "read", page)
+        watching = watch_page(user=request.user, page=page)
+        return Response({"page_id": page.pk, "watching": True, "created": watching})
+
+    @extend_schema(operation_id="api_page_unwatch", request=None, responses=PageSerializer)
+    def delete(self, request, page_id: int):
+        """Stop watching a page."""
+        page = get_page_for_read(page_id)
+        if not request.user.is_authenticated:
+            raise PermissionDenied("Sign in to manage your watchlist")
+        removed = unwatch_page(user=request.user, page=page)
+        return Response({"page_id": page.pk, "watching": False, "removed": removed})
+
+
+class WatchlistView(APIView):
+    """List the caller's visible watched pages."""
+
+    serializer_class = PageSerializer
+
+    @extend_schema(operation_id="api_watchlist", responses=PageSerializer(many=True))
+    def get(self, request):
+        """Return a paginated watchlist."""
+        if not request.user.is_authenticated:
+            raise PermissionDenied("Sign in to manage your watchlist")
+        queryset = watchlist_pages(request.user).prefetch_related(
+            "protections", "category_bindings"
+        )
+        paginator = PageNumberPagination()
+        page: list[Page] = list(paginator.paginate_queryset(queryset, request, view=self) or [])
+        return paginator.get_paginated_response(PageSerializer(page, many=True).data)
