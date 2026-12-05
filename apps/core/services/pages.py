@@ -26,7 +26,7 @@ from apps.core.models.page import Page
 from apps.core.models.revision import Revision
 from apps.core.models.title_binding import TitleBinding
 from apps.core.permissions import require
-from apps.core.projections import sync_projections
+from apps.core.projections import release_projections, sync_projections
 from apps.core.services.content import (
     copy_properties,
     default_properties,
@@ -327,6 +327,7 @@ def _release_active_projections(page: Page, revision) -> None:
         released_at=now,
         released_revision=revision,
     )
+    release_projections(page=page, revision=revision)
 
 
 def delete_page(*, page_id: int, author, base_revid: int, reason: str = "") -> WriteResult[None]:

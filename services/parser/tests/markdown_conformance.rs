@@ -81,5 +81,10 @@ fn rust_markdown_satisfies_parse_markdown_v1() {
             strings(expected.get("external_links").unwrap()),
             "{name}: external_links"
         );
+        assert_eq!(
+            facts.images,
+            strings(expected.get("images").unwrap()),
+            "{name}: images"
+        );
     }
 }

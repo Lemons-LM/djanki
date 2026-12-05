@@ -320,7 +320,7 @@ pub fn parse_heading(line: &str) -> Option<(usize, String)> {
     }
 }
 
-fn namespace_link_targets(chars: &[char], names: &[&str]) -> Vec<String> {
+pub(crate) fn namespace_link_targets(chars: &[char], names: &[&str]) -> Vec<String> {
     let mut budget = chars.len().saturating_mul(4).saturating_add(1024);
     let names: Vec<String> = names
         .iter()

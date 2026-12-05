@@ -17,10 +17,12 @@ from __future__ import annotations
 from typing import Callable
 
 ProjectionSync = Callable[..., None]
+ProjectionRelease = Callable[..., None]
 CategoryRenameHandler = Callable[..., None]
 CascadeProtectionResolver = Callable[..., tuple[str, ...]]
 
 _REGISTRATIONS: dict[str, ProjectionSync] = {}
+_RELEASE_REGISTRATIONS: dict[str, ProjectionRelease] = {}
 _CATEGORY_RENAME_HANDLERS: dict[str, CategoryRenameHandler] = {}
 _CASCADE_PROTECTION_RESOLVERS: dict[str, CascadeProtectionResolver] = {}
 
@@ -40,13 +42,27 @@ def sync_projections(*, page, revision, properties: dict) -> None:
     Callers are inside ``transaction.atomic()``; a failing synchronizer rolls the
     whole revision back, keeping projections consistent with page state.
     """
-    for sync in _REGISTRATIONS.values():
-        sync(page=page, revision=revision, properties=properties)
+    from apps.core.services.parser import parse_cache
+
+    with parse_cache():
+        for sync in _REGISTRATIONS.values():
+            sync(page=page, revision=revision, properties=properties)
 
 
 def registered_projections() -> tuple[str, ...]:
     """Return the names of registered synchronizers (for diagnostics and tests)."""
     return tuple(_REGISTRATIONS)
+
+
+def register_projection_release(name: str, release: ProjectionRelease) -> None:
+    """Register a handler that releases a page's projection rows on delete."""
+    _RELEASE_REGISTRATIONS[name] = release
+
+
+def release_projections(*, page, revision) -> None:
+    """Run every registered release handler inside the delete transaction."""
+    for release in _RELEASE_REGISTRATIONS.values():
+        release(page=page, revision=revision)
 
 
 def register_category_rename_handler(name: str, handler: CategoryRenameHandler) -> None:

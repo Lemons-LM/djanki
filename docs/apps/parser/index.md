@@ -40,8 +40,8 @@ not require spaces). The contract is [markdown-v1](../../contracts/markdown-v1.m
 boundary used by the web UI and MediaWiki `action=parse`.
 
 `RegexWikitextParser.parse_markdown` and the Rust `markdown::parse_markdown` extract
-`[[...]]`, `{{...}}` and absolute http(s) inline/autolink URLs for the link
-projections. This fact contract is
+`[[...]]`, `{{...}}`, absolute http(s) inline/autolink URLs and `[[File:...]]` image
+targets for the link, file-usage and template projections. This fact contract is
 [markdown-parser v1](../../contracts/parse-markdown-v1.md), served as
 `POST /internal/v1/parse-markdown`; `core.parse_markdown_facts()` is the Django
 boundary.
@@ -53,7 +53,7 @@ boundary.
 [ADR 0014](../../arch/decisions/0014-replaceable-components-and-language-neutrality.md)
 makes the parser a replaceable component. Two implementations satisfy parse-v1:
 
-- **Rust service** — `services/parser` (zero dependencies, `cargo test` runs the
+- **Rust service** — `services/parser` (`cargo test` runs the
   checked-in parse-v1 and Markdown fact fixtures). It serves
   `POST /internal/v1/parse`, `/internal/v1/parse-markdown` and the render routes on
   `DJANKI_PARSER_BIND` (default `127.0.0.1:8787`), gated by

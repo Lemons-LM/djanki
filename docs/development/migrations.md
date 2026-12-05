@@ -36,6 +36,8 @@ Rules:
 - Generated migrations are committed.
 - Never edit historical migrations that have been applied in a shared environment,
   except to add a data migration.
+- `0009_backfill_link_bindings` runs the link-projection rebuild at deploy time. It
+  is a no-op on an empty database and must remain idempotent.
 - Do not use `migrate --fake` to bridge an incompatible reset.
 - Local developers with an old `db.sqlite3` must delete it and run `migrate` again.
 

@@ -10,6 +10,7 @@ from apps.core.exceptions import ParserServiceError
 from apps.core.services.parser import (
     ParsedMarkdown,
     ParsedWikitext,
+    parse_cache,
     parse_markdown_facts,
     parser_is_configured,
     parse_wikitext,
@@ -74,6 +75,15 @@ def test_external_link_scan_tolerates_malformed_urls():
     """A malformed URL is ignored instead of raising."""
     parsed = parse_wikitext("[https://[ broken] text")
     assert parsed.external_links == []
+
+
+def test_parse_cache_reuses_results_within_one_scope():
+    """Projection syncs share one parse per document without leaking across scopes."""
+    with parse_cache():
+        first = parse_wikitext("[[Cached Target]]")
+        second = parse_wikitext("[[Cached Target]]")
+    assert first is second
+    assert parse_wikitext("[[Cached Target]]") is not parse_wikitext("[[Cached Target]]")
 
 
 def test_markdown_facts_extract_wikilinks_transclusions_and_external_links():
@@ -360,6 +370,7 @@ def parser_service():
                         "link_targets": ["Foo"],
                         "template_targets": ["Bar"],
                         "external_links": ["https://e.com"],
+                        "images": [],
                     }
                 ).encode()
                 contract = "markdown-parser/1"
@@ -494,6 +505,22 @@ def test_markdown_suite_rejects_a_nonconforming_renderer():
 
     with pytest.raises(AssertionError, match="markdown conformance failures"):
         assert_markdown_render_conformance(lambda text: "")
+
+
+def test_markdown_code_spans_keep_wiki_links_literal():
+    """Inline code is not transformed into wiki links or emphasis."""
+    from apps.parser.markdown import render_markdown
+
+    assert render_markdown("`[[Foo]]`") == "<p><code>[[Foo]]</code></p>\n"
+    assert render_markdown("`**中文**`") == "<p><code>**中文**</code></p>\n"
+
+
+def test_markdown_fences_keep_wiki_links_and_cjk_emphasis_literal():
+    """Fenced code blocks are not preprocessed."""
+    from apps.parser.markdown import render_markdown
+
+    text = "```\n[[Foo]]\n**中文**\n```"
+    assert render_markdown(text) == "<pre><code>[[Foo]]\n**中文**\n</code></pre>\n"
 
 
 def test_markdown_emphasis_next_to_cjk_and_punctuation():

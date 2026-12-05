@@ -31,7 +31,7 @@ switching from update-time order to relevance ranking does not change the contra
 [ADR 0014](../../arch/decisions/0014-replaceable-components-and-language-neutrality.md)
 makes search replaceable. Two implementations satisfy search-v1:
 
-- **Rust service** — `services/search` (zero dependencies, in-memory index).
+- **Rust service** — `services/search` (append-only event-log persistence replayed on startup).
   `cargo test` runs the checked-in search-v1 fixture. It serves
   `GET /internal/v1/search`, plus `POST /internal/v1/index`,
   `DELETE /internal/v1/index/{page_id}` and `POST /internal/v1/index/reset` on

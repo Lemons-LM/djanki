@@ -12,6 +12,7 @@ use std::collections::BTreeMap;
 use std::env;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 use std::time::Duration;
 
@@ -22,6 +23,37 @@ use djanki_parser::render::render_html;
 
 const MAX_BODY_BYTES: usize = 1_000_000;
 const MAX_HEADER_BYTES: usize = 64 * 1024;
+const MAX_CONNECTIONS: usize = 256;
+
+static ACTIVE_CONNECTIONS: AtomicUsize = AtomicUsize::new(0);
+
+struct ConnectionGuard;
+
+impl ConnectionGuard {
+    fn acquire() -> Option<Self> {
+        if ACTIVE_CONNECTIONS.fetch_add(1, Ordering::SeqCst) >= MAX_CONNECTIONS {
+            ACTIVE_CONNECTIONS.fetch_sub(1, Ordering::SeqCst);
+            return None;
+        }
+        Some(Self)
+    }
+}
+
+impl Drop for ConnectionGuard {
+    fn drop(&mut self) {
+        ACTIVE_CONNECTIONS.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+fn reject_overloaded(mut stream: TcpStream) {
+    let _ = respond(
+        &mut stream,
+        "503 Service Unavailable",
+        "text/plain",
+        "server busy\n",
+        None,
+    );
+}
 
 #[derive(Clone)]
 struct Config {
@@ -53,8 +85,13 @@ fn main() {
     for stream in listener.incoming() {
         match stream {
             Ok(stream) => {
+                let Some(guard) = ConnectionGuard::acquire() else {
+                    reject_overloaded(stream);
+                    continue;
+                };
                 let config = config.clone();
                 thread::spawn(move || {
+                    let _guard = guard;
                     if let Err(error) = handle(stream, &config) {
                         eprintln!("request failed: {error}");
                     }
@@ -94,21 +131,20 @@ fn handle(stream: TcpStream, config: &Config) -> std::io::Result<()> {
     let mut token = String::new();
     let mut header_bytes = 0usize;
     loop {
-        let mut line = String::new();
-        let read = reader.read_line(&mut line)?;
-        if read == 0 {
-            break;
-        }
-        header_bytes += read;
-        if header_bytes > MAX_HEADER_BYTES {
-            return respond(
-                &mut writer,
-                "431 Request Header Fields Too Large",
-                "text/plain",
-                "headers too large\n",
-                None,
-            );
-        }
+        let line = match read_line_bounded(&mut reader, MAX_HEADER_BYTES, &mut header_bytes) {
+            Ok(Some(line)) => line,
+            Ok(None) => break,
+            Err(error) if error.kind() == std::io::ErrorKind::InvalidData => {
+                return respond(
+                    &mut writer,
+                    "431 Request Header Fields Too Large",
+                    "text/plain",
+                    "headers too large\n",
+                    None,
+                );
+            }
+            Err(error) => return Err(error),
+        };
         let line = line.trim_end();
         if line.is_empty() {
             break;
@@ -522,6 +558,8 @@ fn markdown_facts_json(facts: &ParsedMarkdown) -> String {
     push_values(&mut out, &facts.template_targets);
     out.push_str("],\"external_links\":[");
     push_values(&mut out, &facts.external_links);
+    out.push_str("],\"images\":[");
+    push_values(&mut out, &facts.images);
     out.push_str("]}");
     out
 }

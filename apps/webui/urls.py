@@ -11,6 +11,14 @@ from apps.webui.views.navigation import (
     watchlist_view,
 )
 from apps.webui.views.pages import edit_view, page_view, watch_view, upload_view
+from apps.webui.views.paragraphs import (
+    paragraph_edit_view,
+    paragraph_lock_view,
+    paragraphs_view,
+    proposal_apply_view,
+    proposal_decide_view,
+    proposal_withdraw_view,
+)
 from apps.webui.views.special import (
     special_action_view,
     special_category_tree_view,
@@ -57,6 +65,24 @@ urlpatterns = [
     ),
     path("special/<slug:listing>/", special_listing_view, name="wiki-special-listing"),
     path("r/<str:lookup>", revision_view, name="wiki-revision"),
+    path(
+        "paragraphs/<path:title>/proposals/<int:proposal_id>/decide",
+        proposal_decide_view,
+        name="wiki-paragraph-proposal-decide",
+    ),
+    path(
+        "paragraphs/<path:title>/proposals/<int:proposal_id>/apply",
+        proposal_apply_view,
+        name="wiki-paragraph-proposal-apply",
+    ),
+    path(
+        "paragraphs/<path:title>/proposals/<int:proposal_id>/withdraw",
+        proposal_withdraw_view,
+        name="wiki-paragraph-proposal-withdraw",
+    ),
+    path("paragraphs/<path:title>/lock", paragraph_lock_view, name="wiki-paragraph-lock"),
+    path("paragraphs/<path:title>/edit", paragraph_edit_view, name="wiki-paragraph-edit"),
+    path("paragraphs/<path:title>", paragraphs_view, name="wiki-paragraphs"),
     path("edit/<path:title>", edit_view, name="wiki-edit"),
     path("history/<path:title>", history_view, name="wiki-history"),
     path("watch/<path:title>", watch_view, name="wiki-watch"),

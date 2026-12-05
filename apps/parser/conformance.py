@@ -193,6 +193,7 @@ def load_markdown_fact_cases(path: Path = MARKDOWN_PARSE_CASES_PATH) -> list[Mar
                 link_targets=list(raw["expected"]["link_targets"]),
                 template_targets=list(raw["expected"]["template_targets"]),
                 external_links=list(raw["expected"]["external_links"]),
+                images=list(raw["expected"]["images"]),
             ),
         )
         for raw in payload["cases"]
@@ -231,6 +232,8 @@ def check_markdown_conformance(
                 f"{case.name}: external_links {actual.external_links!r} != "
                 f"{case.expected.external_links!r}"
             )
+        if actual.images != case.expected.images:
+            failures.append(f"{case.name}: images {actual.images!r} != {case.expected.images!r}")
     return failures
 
 

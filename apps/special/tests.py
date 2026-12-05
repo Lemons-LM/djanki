@@ -661,6 +661,21 @@ def test_related_changes_rejects_suppressed_hub(user):
     assert "Hidden Related Target" not in body
 
 
+def test_delete_removes_template_bindings(user):
+    """Deleting a source page releases its template bindings."""
+    from apps.template.models import TemplateBinding
+
+    template = make_page(title="Delete Cleanup Template", author=user, namespace=10)
+    source = make_page(
+        title="Delete Cleanup Source",
+        author=user,
+        main="{{Delete Cleanup Template}}",
+    )
+    assert TemplateBinding.objects.filter(source_page=source, template_page=template).exists()
+    delete_page(page_id=source.pk, author=user, base_revid=_base(source))
+    assert not TemplateBinding.objects.filter(source_page=source).exists()
+
+
 def test_unused_templates_ignore_deleted_transcluders(user):
     """A template used only by a deleted page is unused again."""
     make_page(title="Deleted Transclusion Template", author=user, namespace=10)

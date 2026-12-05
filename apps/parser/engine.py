@@ -70,6 +70,7 @@ class RegexWikitextParser:
             link_targets=_dedupe(link_targets),
             template_targets=_dedupe(_template_targets(text)),
             external_links=_dedupe(_markdown_external_links(text)),
+            images=_dedupe(_image_targets(text)),
         )
 
     def render_html(

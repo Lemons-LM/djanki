@@ -59,4 +59,5 @@ read paths.
 
 - Autoblock triggers (implemented): on a user block with `autoblock=True`, the
   last-used IP is captured and a derived block is placed and lifted with its source.
-- Rate-limit style soft (edit-only) blocks; block-list UI in `apps.special`.
+- Rate-limit style soft (edit-only) blocks. The `/special/blocks/` list is implemented
+  and requires `user.block_user`.

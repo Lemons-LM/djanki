@@ -7,7 +7,6 @@ import platform
 from typing import Any
 
 import django
-from django.db.models import Q
 from django.utils import timezone
 
 from apps.core.models.page import Page
@@ -24,13 +23,7 @@ def statistics_context() -> dict[str, Any]:
         "revisions": Revision.objects.count(),
         "files": File.objects.filter(is_deleted=False).count(),
         "users": WikiUser.objects.filter(is_deleted=False).count(),
-        "active_blocks": Block.objects.filter(
-            is_deleted=False,
-            unblocked_at__isnull=True,
-            start_at__lte=now,
-        )
-        .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
-        .count(),
+        "active_blocks": Block.active().count(),
         "generated_at": now,
     }
 

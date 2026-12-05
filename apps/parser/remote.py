@@ -73,6 +73,7 @@ class RemoteWikitextParser:
             link_targets=_string_list(data.get("link_targets")),
             template_targets=_string_list(data.get("template_targets")),
             external_links=_string_list(data.get("external_links")),
+            images=_string_list(data.get("images")),
         )
 
     def render_html(

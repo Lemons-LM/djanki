@@ -46,9 +46,11 @@ component (ADR 0014).
 ## Consequences
 
 - Link reports are cheap and consistent with the revision transaction.
-- Every revision now parses its main slot for links/transclusions/external links
-  in addition to the existing file-usage and template projections. A shared parse
-  cache is a follow-up, not a correctness issue.
+- `sync_projections` opens a short-lived parse cache, so the file-usage, template
+  and link synchronizers share one parse per main slot. File usage and template
+  bindings also dispatch on the content model (parse-v1 for wikitext,
+  markdown-parser for Markdown) instead of scanning Markdown with the wikitext
+  engine.
 - Unresolved references resolve implicitly when a page is later created, because
   resolution is a join rather than stored state. A rebuild is only needed after
   historical drift.
@@ -57,9 +59,11 @@ component (ADR 0014).
 - External links are absolute `http(s)` only; relative links, fragments, images and
   `mailto:` are not indexed. URLs over 2,048 characters or UTF-8 bytes are skipped so
   SQLite and PostgreSQL behave identically and the btree index stays valid.
-- The migration creates empty projections. Existing wikis must run
-  `manage.py rebuild_link_bindings` once after deploying this change; new and edited
-  revisions populate the projections automatically.
+- Migration 0009 backfills the projections once at deploy time (a no-op on an empty
+  database). The management command remains available for repairs:
+  `manage.py rebuild_link_bindings [--check]`.
+- Deleting a page runs the registered projection release handlers; the template app
+  removes its bindings there and restore resynchronizes them.
 
 ## Rejected alternatives
 
@@ -76,7 +80,6 @@ component (ADR 0014).
 
 ## Follow-up work
 
-- Share one parse per revision across the file-usage, template and link syncs.
 - File categories and `未分类的文件`, which need a file-category model.
 - Global/central pages, OAuth registration, 2FA, gadgets, TimedText, Lint,
   cross-wiki data and Scribunto remain explicit non-goals.

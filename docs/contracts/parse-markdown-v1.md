@@ -38,7 +38,8 @@ No implementation may depend on Python, Django or a specific Markdown library.
 {
   "link_targets": ["Foo"],
   "template_targets": ["Bar"],
-  "external_links": ["https://example.com"]
+  "external_links": ["https://example.com"],
+  "images": ["Photo.png"]
 }
 ```
 
@@ -47,6 +48,7 @@ No implementation may depend on Python, Django or a specific Markdown library.
 | `link_targets` | `string[]` | Raw `[[...]]` targets in document order, captions and surrounding whitespace removed, deduplicated. |
 | `template_targets` | `string[]` | Raw `{{...}}` transclusion names in document order, without parameters, deduplicated. |
 | `external_links` | `string[]` | Absolute `http`/`https` URLs from inline `[label](https://…)` links and autolinks `<https://…>`, in document order, deduplicated. |
+| `images` | `string[]` | File/Image link targets from `[[File:...]]` / `[[Image:...]]` in document order, without the namespace prefix. |
 
 Images (`![alt](…)`), relative links, fragment-only links, `mailto:` and other
 schemes are not reported as external links. The caller canonicalizes link and
@@ -58,8 +60,9 @@ raw targets only.
 Canonical cases live in
 [`apps/parser/contracts/parse-markdown-v1.json`](../../apps/parser/contracts/parse-markdown-v1.json).
 Each case is
-`{"name", "markdown", "expected": {"link_targets", "template_targets", "external_links"}}`.
-The file declares `"contract": "markdown-parser"` and `"version": 1`.
+`{"name", "markdown", "expected": {"link_targets", "template_targets",
+"external_links", "images"}}`. The file declares `"contract": "markdown-parser"`
+and `"version": 1`.
 
 Python adapters use `apps.parser.conformance`:
 `check_markdown_conformance()` returns failure lines, and

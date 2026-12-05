@@ -7,19 +7,20 @@ blocks, and a versioned REST API.
 
 ## Status
 
-The backend core is implemented and tested:
+The project is feature-complete for its documented scope:
 
 - unified `Revision` + `Content` + `RevisionSlot` model, global revid and readable slug
 - page create/edit/move/delete/restore/protect/suppress services
-- title properties with primary/aliases and release history
-- category bindings projected from the properties slot
-- structured page protection with change log
-- block/unblock history with expiry
-- DRF API at `/api/v1/`, OpenAPI at `/api/schema/`
-- SQLite tests plus a PostgreSQL CI job; mypy, ruff and black in CI
+- title, category, file-usage, template and link-graph projections with rebuild commands
+- structured page protection with change log, block/unblock history and IP/range blocks
+- DRF API at `/api/v1/`, OpenAPI at `/api/schema/`, and a MediaWiki `api.php` adapter
+- server-rendered web UI, including the `/special/` listing and maintenance suite
+- file upload/download, watchlists, operation log, template transclusion and search
+- Rust parse/render/markdown/search services behind versioned contracts
+- SQLite tests plus a PostgreSQL CI job; mypy, ruff, black and coverage in CI
 
-The web UI, parser, search, file upload/storage and the MediaWiki `action=` adapter are
-still planned.
+Explicit non-goals (Scribunto/Lua, full MediaWiki parity, global/central pages and
+similar) are listed in [docs/todo.md](docs/todo.md).
 
 ## Quick start
 

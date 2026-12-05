@@ -152,7 +152,7 @@ Development guides are in [development](development/index.md).
   same-line `; term : definition` form.
 - MediaWiki `prop=info&inprop=url|protection`: page/edit URLs and active
   protection rows with explicit validation for unknown inprops.
-- Rust parse-v1 service (`services/parser`, zero dependencies): passes the checked-in
+- Rust parse-v1 service (`services/parser`): passes the checked-in
   conformance fixture under `cargo test`, serves `/internal/v1/parse`, and Django
   switches to it via `DJANKI_PARSER_SERVICE_URL` with contract-version checks.
 - File-usage projection: `FileUsageBinding` tracks parsed file links per current
@@ -211,12 +211,6 @@ block the feature-complete status above:
 - Rate-limit style soft (edit-only) IP blocks (ADR 0012).
 - Protection expiry notifications and a dedicated protection-log search/special page
   (ADR 0009; cascading protection is implemented).
-- Web UI surfaces for paragraph locks and merge-proposal review (ADR 0013; the feature
-  is REST-only today).
-- A shared parse cache across the file-usage, template and link projections per
-  revision (ADR 0016 follow-up).
-- A projection release hook so `TemplateBinding` rows are removed on page delete;
-  the listings filter deleted sources today, but the write path still leaves rows.
 
 ## Historical note
 

@@ -131,6 +131,22 @@ def test_file_usage_projection_tracks_revision_links(user):
     assert rebuild_file_usage_bindings(check_only=True).created == 0
 
 
+def test_markdown_pages_use_markdown_file_facts(user):
+    """Markdown content models project file links through their own fact contract."""
+    from apps.core.services.pages import create_page
+    from apps.file.models import FileUsageBinding
+
+    page = create_page(
+        title="Markdown Usage Page",
+        main_content="A [[File:Markdown Photo.png]]",
+        author=user,
+        content_model="markdown",
+    ).value
+    assert FileUsageBinding.objects.filter(
+        page=page, released_at__isnull=True, display_title="Markdown Photo.png"
+    ).exists()
+
+
 def test_page_delete_releases_and_restore_recreates_file_usage(user):
     """Deleting a page releases usage; restoring the page recreates it."""
     from apps.core.services.pages import create_page, delete_page, restore_page

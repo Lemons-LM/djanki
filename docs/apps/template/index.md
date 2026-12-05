@@ -9,10 +9,12 @@ templates. This is intentionally a small subset: parser functions, full nested
 parameter parsing and MediaWiki's complete template semantics (notably Scribunto/Lua) are not implemented; the common parser-function and magic-word subset is supported.
 
 `TemplateBinding` is a rebuildable projection of each source page's transcluded
-template pages. New revisions synchronize the bindings in the revision transaction;
-the registered resolver uses them to apply active cascading protections through
-nested transclusions, up to ten source-page hops. Deleted/suppressed sources and
-expired protections do not contribute. Rebuild or inspect the projection with:
+template pages. New revisions synchronize the bindings in the revision transaction,
+using parse-v1 facts for wikitext and markdown-parser facts for Markdown; deleting a
+source page removes its bindings and restoring resynchronizes them. The registered
+resolver uses the bindings to apply active cascading protections through nested
+transclusions, up to ten source-page hops. Deleted/suppressed sources and expired
+protections do not contribute. Rebuild or inspect the projection with:
 
 ```bash
 uv run python manage.py rebuild_template_bindings

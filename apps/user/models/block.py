@@ -124,17 +124,21 @@ class Block(models.Model):
         )
 
     @classmethod
+    def active(cls) -> QuerySet["Block"]:
+        """Return every block currently in force."""
+        now = timezone.now()
+        return cls.objects.filter(
+            is_deleted=False,
+            unblocked_at__isnull=True,
+            start_at__lte=now,
+        ).filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
+
+    @classmethod
     def active_for(cls, user) -> QuerySet["Block"]:
         """Return the queryset of user-targeted blocks currently applying to ``user``."""
         if not getattr(user, "pk", None):
             return cls.objects.none()
-        now = timezone.now()
-        return cls.objects.filter(
-            target=user,
-            unblocked_at__isnull=True,
-            is_deleted=False,
-            start_at__lte=now,
-        ).filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
+        return cls.active().filter(target=user)
 
     @classmethod
     def active_blocks_for_ip(cls, ip: str) -> list["Block"]:
@@ -149,15 +153,14 @@ class Block(models.Model):
         except ValueError:
             return []
 
-        now = timezone.now()
-        candidates = cls.objects.filter(
-            target__isnull=True,
-            unblocked_at__isnull=True,
-            is_deleted=False,
-            start_at__lte=now,
-        ).filter(
-            Q(expires_at__isnull=True) | Q(expires_at__gt=now),
-            Q(target_ip=str(address)) | ~Q(target_range=""),
+        candidates = (
+            cls.active()
+            .filter(
+                target__isnull=True,
+            )
+            .filter(
+                Q(target_ip=str(address)) | ~Q(target_range=""),
+            )
         )
         matches: list[Block] = []
         for block in candidates:

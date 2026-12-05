@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ title }} — Paragraphs</title>
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a href="{% url 'wiki-home' %}">Home</a> ·
+        <a href="{{ page_url }}">{{ title }}</a>
+      </nav>
+      <h1>{{ title }} — Paragraphs</h1>
+      <p><small>Base revision {{ base_revid }}. Locks expire automatically.</small></p>
+
+      {% for paragraph in paragraphs %}
+        <section>
+          <h2>Paragraph {{ paragraph.index }}</h2>
+          <pre>{{ paragraph.text }}</pre>
+          <p><small>sha1 {{ paragraph.sha1 }}</small></p>
+          {% if paragraph.lock %}
+            <p>
+              Locked by {{ paragraph.lock.holder_name|default:"unknown" }}
+              until {{ paragraph.lock.expires_at }}.
+            </p>
+            {% if paragraph.locked_by_me or user.is_superuser %}
+              <form method="post" action="{% url 'wiki-paragraph-lock' title=title %}">
+                {% csrf_token %}
+                <input type="hidden" name="paragraph_index" value="{{ paragraph.index }}">
+                <input type="hidden" name="action" value="release">
+                <button type="submit">Release lock</button>
+              </form>
+            {% endif %}
+          {% elif can_edit %}
+            <form method="post" action="{% url 'wiki-paragraph-lock' title=title %}">
+              {% csrf_token %}
+              <input type="hidden" name="paragraph_index" value="{{ paragraph.index }}">
+              <input type="hidden" name="action" value="claim">
+              <button type="submit">Claim lock</button>
+            </form>
+          {% endif %}
+          {% if can_edit %}
+            <form method="post" action="{% url 'wiki-paragraph-edit' title=title %}">
+              {% csrf_token %}
+              <input type="hidden" name="paragraph_index" value="{{ paragraph.index }}">
+              <label>Edit <textarea name="text" rows="4" cols="80">{{ paragraph.text }}</textarea></label>
+              <label>Comment <input name="comment"></label>
+              <label><input type="checkbox" name="apply" value="yes"> Apply stale-base merge immediately when conflict-free</label>
+              <button type="submit">Save paragraph</button>
+              <button type="submit" name="delete" value="1">Delete paragraph</button>
+            </form>
+          {% endif %}
+        </section>
+      {% empty %}
+        <p>This revision has no paragraphs.</p>
+      {% endfor %}
+
+      <h2>Pending merge proposals</h2>
+      {% for row in proposals %}
+        <section>
+          <h3>Proposal {{ row.proposal.pk }}</h3>
+          <p>
+            Proposed by {{ row.proposal.proposer_name|default:"unknown" }};
+            based on revision {{ row.proposal.base_revid }}, targeting {{ row.proposal.target_revid }}.
+          </p>
+          <table>
+            <thead>
+              <tr><th>Paragraph</th><th>Change</th><th>Conflict</th><th>Base</th><th>Proposed</th><th>Decision</th><th>Review</th></tr>
+            </thead>
+            <tbody>
+              {% for item in row.items %}
+                <tr>
+                  <td>{{ item.paragraph_index }}</td>
+                  <td>{{ item.change_type }}</td>
+                  <td>{% if item.conflict %}yes{% else %}no{% endif %}</td>
+                  <td><pre>{{ item.base_text }}</pre></td>
+                  <td><pre>{{ item.proposed_text }}</pre></td>
+                  <td>{{ item.decision }}</td>
+                  <td>
+                    {% if item.decision == "pending" and can_edit %}
+                      <form method="post" action="{% url 'wiki-paragraph-proposal-decide' title=title proposal_id=row.proposal.pk %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="item_id" value="{{ item.pk }}">
+                        <select name="decision">
+                          <option value="adopted">Adopt</option>
+                          <option value="rejected">Reject</option>
+                        </select>
+                        <button type="submit">Record</button>
+                      </form>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          {% if can_edit %}
+            <form method="post" action="{% url 'wiki-paragraph-proposal-apply' title=title proposal_id=row.proposal.pk %}">
+              {% csrf_token %}
+              <button type="submit">Apply adopted paragraphs</button>
+            </form>
+          {% endif %}
+          {% if row.proposal.proposer_id == user.pk or user.is_superuser %}
+            <form method="post" action="{% url 'wiki-paragraph-proposal-withdraw' title=title proposal_id=row.proposal.pk %}">
+              {% csrf_token %}
+              <button type="submit">Withdraw proposal</button>
+            </form>
+          {% endif %}
+        </section>
+      {% empty %}
+        <p>No pending proposals.</p>
+      {% endfor %}
+    </main>
+  </body>
+</html>

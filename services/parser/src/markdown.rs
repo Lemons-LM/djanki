@@ -6,10 +6,8 @@ use std::collections::{BTreeMap, HashSet};
 
 use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 
-use crate::parser::{is_absolute_http, link_targets, template_targets};
+use crate::parser::{is_absolute_http, link_targets, namespace_link_targets, template_targets};
 use crate::render::{escape_html, render_wiki_link};
-
-const PLACEHOLDER: &str = "DJANKIMARKDOWNPLACEHOLDER{}END";
 
 /// Structured facts extracted from one Markdown document (markdown-parser/1).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -17,6 +15,7 @@ pub struct ParsedMarkdown {
     pub link_targets: Vec<String>,
     pub template_targets: Vec<String>,
     pub external_links: Vec<String>,
+    pub images: Vec<String>,
 }
 
 /// Extract wiki links, transclusions and absolute external links from Markdown.
@@ -35,10 +34,12 @@ pub fn parse_markdown(text: &str) -> ParsedMarkdown {
             }
         }
     }
+    let file = std::env::var("DJANKI_FILE_NAMESPACE").unwrap_or_else(|_| "File".into());
     ParsedMarkdown {
         link_targets: dedupe(link_targets(&chars)),
         template_targets: dedupe(template_targets(&chars)),
         external_links,
+        images: namespace_link_targets(&chars, &[&file, "image"]),
     }
 }
 
@@ -55,39 +56,13 @@ fn dedupe(values: Vec<String>) -> Vec<String> {
 
 /// Render one Markdown document to escaped HTML.
 pub fn render_markdown(text: &str, link_prefix: &str, images: &BTreeMap<String, String>) -> String {
-    let mut replacements: Vec<String> = Vec::new();
-    let prepared = preprocess(text, link_prefix, images, &mut replacements);
-    let mut output = render_events(&prepared);
-    for (index, replacement) in replacements.iter().enumerate() {
-        output = output.replace(&PLACEHOLDER.replace("{}", &index.to_string()), replacement);
-    }
-    output
+    render_events(text, link_prefix, images)
 }
 
-fn preprocess(
-    text: &str,
-    link_prefix: &str,
-    images: &BTreeMap<String, String>,
-    replacements: &mut Vec<String>,
-) -> String {
-    let with_links = extract_wiki_links(text, link_prefix, images, replacements);
-    extract_cjk_emphasis(&with_links, replacements)
-}
-
-fn push_placeholder(replacements: &mut Vec<String>, value: String) -> String {
-    let index = replacements.len();
-    replacements.push(value);
-    PLACEHOLDER.replace("{}", &index.to_string())
-}
-
-fn extract_wiki_links(
-    text: &str,
-    link_prefix: &str,
-    images: &BTreeMap<String, String>,
-    replacements: &mut Vec<String>,
-) -> String {
+fn render_text(text: &str, link_prefix: &str, images: &BTreeMap<String, String>) -> String {
     let chars: Vec<char> = text.chars().collect();
     let mut output = String::new();
+    let mut literal = String::new();
     let mut index = 0;
     while index < chars.len() {
         if chars[index] == '[' && index + 1 < chars.len() && chars[index + 1] == '[' {
@@ -106,27 +81,21 @@ fn extract_wiki_links(
                         .map(|caption| !caption.iter().any(|&c| c == '[' || c == ']'))
                         .unwrap_or(true);
                 if valid {
+                    output.push_str(&escape_html(&literal));
+                    literal.clear();
                     let raw_target: String = target_part.iter().collect();
                     let caption_text = caption.map(|caption| caption.iter().collect::<String>());
-                    let html =
-                        render_wiki_link(&raw_target, caption_text.as_deref(), link_prefix, images);
-                    output.push_str(&push_placeholder(replacements, html));
+                    output.push_str(&render_wiki_link(
+                        &raw_target,
+                        caption_text.as_deref(),
+                        link_prefix,
+                        images,
+                    ));
                     index = end + 2;
                     continue;
                 }
             }
         }
-        output.push(chars[index]);
-        index += 1;
-    }
-    output
-}
-
-fn extract_cjk_emphasis(text: &str, replacements: &mut Vec<String>) -> String {
-    let chars: Vec<char> = text.chars().collect();
-    let mut output = String::new();
-    let mut index = 0;
-    while index < chars.len() {
         let strong = index + 1 < chars.len() && chars[index] == '*' && chars[index + 1] == '*';
         let emphasis = chars[index] == '*' && !strong;
         if strong || emphasis {
@@ -135,17 +104,20 @@ fn extract_cjk_emphasis(text: &str, replacements: &mut Vec<String>) -> String {
             if let Some(end) = find_sequence(&chars, index + marker_len, closing) {
                 let inner: String = chars[index + marker_len..end].iter().collect();
                 if contains_cjk(&inner) {
+                    output.push_str(&escape_html(&literal));
+                    literal.clear();
                     let tag = if strong { "strong" } else { "em" };
-                    let html = format!("<{tag}>{}</{tag}>", escape_html(&inner));
-                    output.push_str(&push_placeholder(replacements, html));
+                    let inner_html = render_text(&inner, link_prefix, images);
+                    output.push_str(&format!("<{tag}>{inner_html}</{tag}>"));
                     index = end + marker_len;
                     continue;
                 }
             }
         }
-        output.push(chars[index]);
+        literal.push(chars[index]);
         index += 1;
     }
+    output.push_str(&escape_html(&literal));
     output
 }
 
@@ -168,16 +140,34 @@ fn find_sequence(chars: &[char], start: usize, pattern: &str) -> Option<usize> {
     None
 }
 
-fn render_events(prepared: &str) -> String {
+fn render_events(text: &str, link_prefix: &str, images: &BTreeMap<String, String>) -> String {
     let mut output = String::new();
-    for event in Parser::new_ext(prepared, Options::empty()) {
+    let mut in_code_block = false;
+    let mut events = Parser::new_ext(text, Options::empty()).peekable();
+    while let Some(event) = events.next() {
+        if let Event::Text(text) = event {
+            if in_code_block {
+                output.push_str(&escape_html(&text));
+                continue;
+            }
+            let mut combined = text.to_string();
+            while let Some(Event::Text(next)) = events.peek() {
+                combined.push_str(next);
+                events.next();
+            }
+            output.push_str(&render_text(&combined, link_prefix, images));
+            continue;
+        }
         match event {
             Event::Start(tag) => match tag {
                 Tag::Paragraph => output.push_str("<p>"),
                 Tag::Heading { level, .. } => output.push_str(&format!("<{level}>")),
                 Tag::BlockQuote(_) => output.push_str("<blockquote>\n"),
                 Tag::HtmlBlock => output.push_str("<p>"),
-                Tag::CodeBlock(_) => output.push_str("<pre><code>"),
+                Tag::CodeBlock(_) => {
+                    in_code_block = true;
+                    output.push_str("<pre><code>");
+                }
                 Tag::List(Some(_)) => output.push_str("<ol>\n"),
                 Tag::List(None) => output.push_str("<ul>\n"),
                 Tag::Item => output.push_str("<li>"),
@@ -196,7 +186,10 @@ fn render_events(prepared: &str) -> String {
                 TagEnd::Heading(level) => output.push_str(&format!("</{level}>\n")),
                 TagEnd::BlockQuote(_) => output.push_str("</blockquote>\n"),
                 TagEnd::HtmlBlock => output.push_str("</p>\n"),
-                TagEnd::CodeBlock => output.push_str("</code></pre>\n"),
+                TagEnd::CodeBlock => {
+                    in_code_block = false;
+                    output.push_str("</code></pre>\n");
+                }
                 TagEnd::List(true) => output.push_str("</ol>\n"),
                 TagEnd::List(false) => output.push_str("</ul>\n"),
                 TagEnd::Item => output.push_str("</li>\n"),
@@ -206,7 +199,6 @@ fn render_events(prepared: &str) -> String {
                 TagEnd::Image => output.push_str("\">"),
                 _ => {}
             },
-            Event::Text(text) => output.push_str(&escape_html(&text)),
             Event::Code(code) => output.push_str(&format!("<code>{}</code>", escape_html(&code))),
             Event::Html(html) | Event::InlineHtml(html) => output.push_str(&escape_html(&html)),
             Event::SoftBreak => output.push('\n'),

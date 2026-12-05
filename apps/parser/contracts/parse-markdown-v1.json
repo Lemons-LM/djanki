@@ -9,7 +9,8 @@
       "expected": {
         "link_targets": [],
         "template_targets": [],
-        "external_links": []
+        "external_links": [],
+        "images": []
       }
     },
     {
@@ -24,7 +25,8 @@
         ],
         "external_links": [
           "https://example.com"
-        ]
+        ],
+        "images": []
       }
     },
     {
@@ -35,7 +37,8 @@
         "template_targets": [],
         "external_links": [
           "https://auto.example"
-        ]
+        ],
+        "images": []
       }
     },
     {
@@ -44,7 +47,8 @@
       "expected": {
         "link_targets": [],
         "template_targets": [],
-        "external_links": []
+        "external_links": [],
+        "images": []
       }
     },
     {
@@ -59,6 +63,24 @@
         ],
         "external_links": [
           "https://e.com"
+        ],
+        "images": []
+      }
+    },
+    {
+      "name": "file-link",
+      "markdown": "[[Foo]] [[File:Photo.png]] {{Bar}}",
+      "expected": {
+        "link_targets": [
+          "Foo",
+          "File:Photo.png"
+        ],
+        "template_targets": [
+          "Bar"
+        ],
+        "external_links": [],
+        "images": [
+          "Photo.png"
         ]
       }
     }

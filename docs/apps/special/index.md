@@ -25,9 +25,9 @@ supplies a `source(request, params)` returning a `QuerySet` or a sequence and a
 `row(obj)` returning pre-formatted cells. `services/cells.py` builds `{"text",
 "url"}` cells for pages, titles, revisions and plain values. `services/visibility.py`
 applies the same deleted/suppressed filters as `visible_pages` (callers still filter
-`is_deleted`). The delete/restore log rows require `can_view_deleted`. Existing wikis
-must run `manage.py rebuild_link_bindings` once after deploying ADR 0016 so the link
-reports are populated. The generic web view
+`is_deleted`). The delete/restore log rows require `can_view_deleted`. Migration 0009
+backfills the link projections for existing wikis; `manage.py rebuild_link_bindings`
+remains the repair command. The generic web view
 paginates at 50, requires `core.read`, and honours a listing's `required_action`
 (the block list needs `user.block_user`).
 

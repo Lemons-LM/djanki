@@ -9,7 +9,9 @@ and lets core work in contexts where no parser is installed.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Protocol, runtime_checkable
 
@@ -79,6 +81,9 @@ class ParsedMarkdown:
     external_links: list[str] = field(default_factory=list)
     """Absolute http(s) URLs from inline links and autolinks, in document order."""
 
+    images: list[str] = field(default_factory=list)
+    """File/Image link targets in document order, without the namespace prefix."""
+
 
 @runtime_checkable
 class WikitextParser(Protocol):
@@ -115,6 +120,20 @@ class WikitextParser(Protocol):
 
 _IMPLEMENTATION: WikitextParser | None = None
 
+_PARSE_CACHE: ContextVar[dict[tuple[str, str], object] | None] = ContextVar(
+    "djanki_parse_cache", default=None
+)
+
+
+@contextmanager
+def parse_cache() -> Iterator[None]:
+    """Share parse results across projections inside one revision transaction."""
+    token = _PARSE_CACHE.set({})
+    try:
+        yield
+    finally:
+        _PARSE_CACHE.reset(token)
+
 
 def register_wikitext_parser(parser: WikitextParser) -> None:
     """Install the parser implementation (called by ``apps.parser`` at startup)."""
@@ -135,7 +154,15 @@ def parse_wikitext(wikitext: str) -> ParsedWikitext:
     """
     if _IMPLEMENTATION is None:
         raise ParserNotConfigured()
-    return _IMPLEMENTATION.parse(wikitext)
+    cache = _PARSE_CACHE.get()
+    if cache is not None:
+        cached = cache.get(("wikitext", wikitext))
+        if isinstance(cached, ParsedWikitext):
+            return cached
+    parsed = _IMPLEMENTATION.parse(wikitext)
+    if cache is not None:
+        cache[("wikitext", wikitext)] = parsed
+    return parsed
 
 
 def parse_markdown_facts(markdown: str) -> ParsedMarkdown:
@@ -146,7 +173,15 @@ def parse_markdown_facts(markdown: str) -> ParsedMarkdown:
     """
     if _IMPLEMENTATION is None:
         raise ParserNotConfigured()
-    return _IMPLEMENTATION.parse_markdown(markdown)
+    cache = _PARSE_CACHE.get()
+    if cache is not None:
+        cached = cache.get(("markdown", markdown))
+        if isinstance(cached, ParsedMarkdown):
+            return cached
+    parsed = _IMPLEMENTATION.parse_markdown(markdown)
+    if cache is not None:
+        cache[("markdown", markdown)] = parsed
+    return parsed
 
 
 def render_wikitext(

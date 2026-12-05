@@ -106,6 +106,7 @@ def test_internal_parse_markdown_returns_contract_v1_facts():
         "link_targets": ["Foo"],
         "template_targets": ["Bar"],
         "external_links": ["https://e.com"],
+        "images": [],
     }
 
 

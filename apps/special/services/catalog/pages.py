@@ -157,12 +157,7 @@ def _block_target(block: Block) -> str:
 
 def _active_blocks(request, params):
     """Return active blocks, optionally filtered by target kind or autoblock."""
-    now = timezone.now()
-    queryset = Block.objects.filter(
-        is_deleted=False,
-        unblocked_at__isnull=True,
-        start_at__lte=now,
-    ).filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
+    queryset = Block.active()
     target = params.get("target", "")
     if target == "user":
         queryset = queryset.filter(target__isnull=False)

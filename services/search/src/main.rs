@@ -1,16 +1,18 @@
-//! The Djanki search service: an in-memory search-v1 index with HTTP endpoints.
+//! The Djanki search service: a search-v1 index with HTTP endpoints.
 //!
 //! Environment:
 //! - `DJANKI_SEARCH_BIND` (default `127.0.0.1:8788`)
 //! - `DJANKI_INTERNAL_TOKEN` (empty disables all routes)
 //!
 //! The Django outbox sink pushes current documents; a full rebuild resets the index
-//! and re-pushes. The index is in memory, so a restart requires a rebuild.
+//! and re-pushes. The index persists through an append-only event log
+//! (`DJANKI_SEARCH_INDEX_PATH`) and is replayed on startup.
 
 use std::env;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, RwLock};
 use std::thread;
 use std::time::Duration;
 
@@ -21,6 +23,37 @@ use djanki_search::store::EventLog;
 const MAX_BODY_BYTES: usize = 2_000_000;
 const MAX_HEADER_BYTES: usize = 64 * 1024;
 const MAX_RESULTS: usize = 100;
+const MAX_CONNECTIONS: usize = 256;
+
+static ACTIVE_CONNECTIONS: AtomicUsize = AtomicUsize::new(0);
+
+struct ConnectionGuard;
+
+impl ConnectionGuard {
+    fn acquire() -> Option<Self> {
+        if ACTIVE_CONNECTIONS.fetch_add(1, Ordering::SeqCst) >= MAX_CONNECTIONS {
+            ACTIVE_CONNECTIONS.fetch_sub(1, Ordering::SeqCst);
+            return None;
+        }
+        Some(Self)
+    }
+}
+
+impl Drop for ConnectionGuard {
+    fn drop(&mut self) {
+        ACTIVE_CONNECTIONS.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+fn reject_overloaded(mut stream: TcpStream) {
+    let _ = respond(
+        &mut stream,
+        "503 Service Unavailable",
+        "text/plain",
+        "server busy\n",
+        None,
+    );
+}
 
 #[derive(Clone)]
 struct Config {
@@ -50,14 +83,19 @@ fn main() {
         }
     );
     let log = Arc::new(EventLog::from_env());
-    let index = Arc::new(Mutex::new(log.load()));
+    let index = Arc::new(RwLock::new(log.load()));
     for stream in listener.incoming() {
         match stream {
             Ok(stream) => {
+                let Some(guard) = ConnectionGuard::acquire() else {
+                    reject_overloaded(stream);
+                    continue;
+                };
                 let config = config.clone();
                 let index = Arc::clone(&index);
                 let log = Arc::clone(&log);
                 thread::spawn(move || {
+                    let _guard = guard;
                     if let Err(error) = handle(stream, &config, &index, &log) {
                         eprintln!("request failed: {error}");
                     }
@@ -71,7 +109,7 @@ fn main() {
 fn handle(
     stream: TcpStream,
     config: &Config,
-    index: &Arc<Mutex<Index>>,
+    index: &Arc<RwLock<Index>>,
     log: &Arc<EventLog>,
 ) -> std::io::Result<()> {
     stream.set_read_timeout(Some(Duration::from_secs(10)))?;
@@ -175,7 +213,7 @@ fn handle(
             let page_id = path.trim_start_matches("/internal/v1/index/");
             match page_id.parse::<u64>() {
                 Ok(page_id) => {
-                    index.lock().expect("index lock").remove(page_id);
+                    index.write().expect("index lock").remove(page_id);
                     log.append_remove(page_id);
                     respond(&mut writer, "200 OK", "application/json", "{\"ok\":true}", None)
                 }
@@ -183,7 +221,7 @@ fn handle(
             }
         }
         ("POST", "/internal/v1/index/reset") => {
-            index.lock().expect("index lock").reset();
+            index.write().expect("index lock").reset();
             log.append_reset();
             respond(&mut writer, "200 OK", "application/json", "{\"ok\":true}", None)
         }
@@ -201,7 +239,7 @@ fn handle(
 
 fn handle_index(
     writer: &mut TcpStream,
-    index: &Arc<Mutex<Index>>,
+    index: &Arc<RwLock<Index>>,
     log: &Arc<EventLog>,
     body: &[u8],
 ) -> std::io::Result<()> {
@@ -249,7 +287,7 @@ fn handle_index(
         Json::Number(number) => Some(*number as u64),
         _ => None,
     });
-    let mut index = index.lock().expect("index lock");
+    let mut index = index.write().expect("index lock");
     let document = match page_id {
         Some(page_id) => Document {
             page_id,
@@ -283,7 +321,7 @@ fn handle_index(
 
 fn handle_search(
     writer: &mut TcpStream,
-    index: &Arc<Mutex<Index>>,
+    index: &Arc<RwLock<Index>>,
     query: &str,
 ) -> std::io::Result<()> {
     let parameters = parse_query(query);
@@ -305,7 +343,7 @@ fn handle_search(
         .and_then(|value| value.parse::<usize>().ok())
         .unwrap_or(0);
     let hits = index
-        .lock()
+        .read()
         .expect("index lock")
         .search(raw_query, limit, offset);
     let results: Vec<String> = hits

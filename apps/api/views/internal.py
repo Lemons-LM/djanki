@@ -122,6 +122,7 @@ class InternalParseMarkdownView(APIView):
                 "link_targets": parsed.link_targets,
                 "template_targets": parsed.template_targets,
                 "external_links": parsed.external_links,
+                "images": parsed.images,
             }
         )
         response["X-Djanki-Contract"] = (

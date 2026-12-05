@@ -48,10 +48,10 @@ properties JSON.
 | `services/paragraphs.py` | `split_paragraph_segments`, `join_segments`, `apply_paragraph_ops`, `three_way_merge`, `hunks_from_ops` |
 | `services/locks.py` | `claim_paragraph_lock`, `release_paragraph_lock`, `active_paragraph_locks`, `locked_paragraph_conflicts` |
 | `services/proposals.py` | `submit_paragraph_edit`, `decide_merge_proposal`, `apply_merge_proposal`, `withdraw_merge_proposal` |
-| `services/parser.py` | `parse_wikitext`, `render_wikitext`, `WikitextParser` protocol — the parser boundary |
+| `services/parser.py` | `parse_wikitext`, `parse_markdown_facts`, `parse_cache`, `render_wikitext`, `WikitextParser` protocol — the parser boundary |
 | `services/events.py` | `record_event`, payload builders — transactional outbox recording |
 | `services/outbox.py` | `relay_outbox`, `resolve_sink`, `log_sink` — outbox delivery |
-| `projections.py` | `register_projection_sync`, `sync_projections` — projection registry |
+| `projections.py` | `register_projection_sync`, `register_projection_release`, `sync_projections`, `release_projections` — projection registry |
 | `hooks.py` | `register_hook`, `dispatch_hook`, `emit_operation` — synchronous event hooks |
 
 Every public service is atomic and permission-checked. `base_revid` is mandatory for

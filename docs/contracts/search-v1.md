@@ -30,7 +30,8 @@ curl -G http://127.0.0.1:8000/internal/v1/search \
 Two implementations satisfy this contract:
 
 - the Django route above, backed by the database projection;
-- the Rust service in `services/search` (in-memory index), which passes
+- the Rust service in `services/search` (append-only log persistence replayed on
+  startup), which passes
   `apps/search/contracts/search-v1.json` under `cargo test` and serves
   `GET /internal/v1/search` plus index maintenance routes
   (`POST /internal/v1/index`, `DELETE /internal/v1/index/{page_id}`,

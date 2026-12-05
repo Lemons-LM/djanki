@@ -87,6 +87,23 @@ def test_template_bindings_follow_source_revisions_and_rebuild(user):
     assert rebuild_template_bindings(check_only=True) == 0
 
 
+def test_markdown_pages_use_markdown_template_facts(user):
+    """Markdown content models project transclusions through their own facts."""
+    template = create_page(
+        title="Markdown template",
+        namespace=10,
+        main_content="Content",
+        author=user,
+    ).value
+    source = create_page(
+        title="Markdown template source",
+        main_content="{{Markdown template}}",
+        author=user,
+        content_model="markdown",
+    ).value
+    assert TemplateBinding.objects.filter(source_page=source, template_page=template).exists()
+
+
 def test_cascading_protection_applies_through_nested_templates_and_lifts_on_edit(user, plain_user):
     """Cascade enforcement traverses nested template references and updates on edit."""
     leaf = create_page(
