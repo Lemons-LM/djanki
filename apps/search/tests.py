@@ -1,8 +1,10 @@
 """Tests for the current-revision search projection and the v1 contract."""
 
 import json
+from datetime import timedelta
 
 import pytest
+from django.utils import timezone
 
 from apps.core.exceptions import PermissionDenied
 from apps.core.services.pages import create_page, edit_page
@@ -71,6 +73,36 @@ def test_search_requires_read_permission(plain_user):
     """Search does not expose indexed content without the site's read right."""
     with pytest.raises(PermissionDenied):
         search_documents(query="anything", user=plain_user)
+
+
+def test_title_matches_rank_before_body_matches(user):
+    """A title hit outranks an older body hit even when the body page is newer."""
+    title_hit = create_page(
+        title="Lighthouse keeper",
+        main_content="A title page",
+        author=user,
+    ).value
+    create_page(
+        title="Coast",
+        main_content="A lighthouse stands by the coast",
+        author=user,
+    )
+
+    results = list(search_documents(query="lighthouse", user=user))
+
+    assert results[0].page_id == title_hit.pk
+
+
+def test_results_within_a_tier_are_newest_first(user):
+    """Body-only matches keep the newest-first tie-break."""
+    older = create_page(title="Older", main_content="Shared phrase here", author=user).value
+    newer = create_page(title="Newer", main_content="Shared phrase here", author=user).value
+    SearchDocument.objects.filter(page=older).update(updated_at=timezone.now() - timedelta(days=1))
+    SearchDocument.objects.filter(page=newer).update(updated_at=timezone.now())
+
+    results = list(search_documents(query="shared phrase", user=user))
+
+    assert [document.page_id for document in results] == [newer.pk, older.pk]
 
 
 class InMemorySearchBackend:

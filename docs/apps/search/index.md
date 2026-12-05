@@ -45,5 +45,6 @@ another engine without changing callers. The indexer must be idempotent by event
 ## Limitations
 
 Database substring matching is the first-release backend; large installations
-should evaluate a dedicated full-text index before scaling. Ranking is by most
-recent page update, not relevance.
+should evaluate a dedicated full-text index before scaling. Ranking prefers title
+matches, then orders each tier by most recent page update. Result order is not part
+of the search-v1 contract, so a later relevance engine can change it.

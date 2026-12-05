@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 
 from django.db import transaction
-from django.db.models import Q, QuerySet
+from django.db.models import Case, IntegerField, Q, QuerySet, Value, When
 from django.utils import timezone
 
 from apps.core.constants import SlotRole
@@ -49,7 +49,11 @@ def sync_search_document(
 
 
 def search_documents(*, query: str, user: object) -> QuerySet[SearchDocument]:
-    """Return visible indexed pages matching a case-insensitive substring query."""
+    """Return visible indexed pages matching a case-insensitive substring query.
+
+    Title matches rank before text and property matches; within a tier results are
+    newest first. Ordering is not part of the search-v1 contract.
+    """
     normalized_query = query.strip()
     if not normalized_query:
         return SearchDocument.objects.none()
@@ -62,7 +66,15 @@ def search_documents(*, query: str, user: object) -> QuerySet[SearchDocument]:
         .filter(
             Q(title__icontains=normalized_query) | Q(searchable_text__icontains=normalized_query)
         )
-        .order_by("-updated_at", "page_id")
+        .order_by(
+            Case(
+                When(title__icontains=normalized_query, then=Value(0)),
+                default=Value(1),
+                output_field=IntegerField(),
+            ),
+            "-updated_at",
+            "page_id",
+        )
     )
 
 

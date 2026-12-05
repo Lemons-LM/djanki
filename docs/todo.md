@@ -102,6 +102,8 @@ tracks the remaining work. Development guides are in
   delivered events.
 - Browser navigation: revision history, revision permalinks, recent changes and
   search routes, with links from rendered pages and suppressed-revision filtering.
+- Search ranking: title matches rank before text/property matches, with newest-first
+  ordering inside each tier; the search-v1 contract still leaves order unspecified.
 
 ## Remaining backlog
 
@@ -122,7 +124,6 @@ removed. The items below are the gaps verified against the code on 2026-12-05.
 | --- | --- | --- |
 | Remaining renderer features | `apps/parser` | Tables, external links, nested lists, image/file links and full template grammar render without violating render-v1 escaping; each addition extends the checked-in cases. |
 | Parser section/category structure | `apps/parser` | Section boundaries and `[[Category:...]]` links are returned as additive contract fields with conformance cases. |
-| Search relevance | `apps/search` | Ranking by relevance rather than page update time, with snippet quality tests; keeps the query contract stable. |
 | Broader MediaWiki action coverage | `apps/api/mediawiki/` | `action=query` supports more than the current thin translations, still with no domain logic in the adapter. |
 
 ### P3 — engineering and operations

@@ -89,9 +89,9 @@ again replaces its previous document.
 
 ### Not fixed by v1
 
-Result ordering is deliberately unspecified: v1 allows ranking by update time (the
-current database backend) or by relevance (the planned Rust backend) without a
-contract change. Consumers must not depend on order. Changing the matching mode or
+Result ordering is deliberately unspecified: v1 allows the current title-first,
+newest-first ranking or a future relevance engine without a contract change.
+Consumers must not depend on order. Changing the matching mode or
 a field's meaning requires a new contract version.
 
 ## Conformance suite
