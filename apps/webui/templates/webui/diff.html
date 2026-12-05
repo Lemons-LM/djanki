@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Diff for {{ title }}</title>
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a href="{% url 'wiki-home' %}">Home</a> ·
+        <a href="{% url 'wiki-revision' lookup=old_revid %}">Revision {{ old_revid }}</a> ·
+        <a href="{% url 'wiki-revision' lookup=new_revid %}">Revision {{ new_revid }}</a>
+      </nav>
+      <h1>Changes to {{ title }}</h1>
+      <p>From revision {{ old_revid }} to {{ new_revid }}.</p>
+      <pre>{{ unified }}</pre>
+    </main>
+  </body>
+</html>

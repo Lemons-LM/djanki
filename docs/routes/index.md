@@ -49,7 +49,7 @@ See [API app](../apps/api/index.md) for request/response details.
 | GET | `/internal/v1/search` (shared internal token) |
 | GET/POST | `/api.php` |
 | GET | `/` |
-| GET | `/wiki/{title}` (`?oldid=` redirects to `/r/...`) |
+| GET | `/wiki/{title}` (`?oldid=`, `?diff=prev&oldid=`, `?diff=N&oldid=M`) |
 | GET | `/wiki/File:{name}` (file description page) |
 | GET | `/wiki/{title}/history` |
 | GET/POST | `/wiki/{title}/edit` |

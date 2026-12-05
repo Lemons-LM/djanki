@@ -24,6 +24,7 @@ from apps.core.exceptions import (
 )
 from apps.core.namespaces import FILE, namespace_name
 from apps.core.permissions import can, can_review_suppressed
+from apps.core.services.diff import diff_revisions
 from apps.core.services.pages import edit_page
 from apps.core.services.parser import render_wikitext
 from apps.core.services.revisions import get_revision_state, resolve_revision
@@ -49,6 +50,10 @@ def page_view(request, title: str) -> HttpResponse:
     page = resolution.page
     if not can(request.user, "read", page):
         raise Http404
+
+    diff_value = request.GET.get("diff")
+    if diff_value:
+        return _diff_view(request, page, request.GET.get("oldid"), diff_value)
 
     oldid = request.GET.get("oldid")
     if oldid:
@@ -209,5 +214,42 @@ def _file_view(request, raw_title: str) -> HttpResponse | None:
             "title": normalized.full_title,
             "file": file_record,
             "download_url": reverse("api-file-download", kwargs={"file_id": file_record.pk}),
+        },
+    )
+
+
+def _diff_view(request, page, oldid: str | None, diff_value: str) -> HttpResponse:
+    """Render a unified diff for ``diff=prev`` or an explicit revision range."""
+    if not oldid:
+        raise Http404
+    try:
+        base_revision = resolve_revision(oldid)
+        if diff_value == "prev":
+            old_revision = base_revision.parent_revision
+            new_revision = base_revision
+        else:
+            old_revision = base_revision
+            new_revision = resolve_revision(diff_value)
+    except (InvalidRevisionSlug, RevisionNotFound) as exc:
+        raise Http404 from exc
+    if old_revision is None:
+        raise Http404
+
+    for revision in (old_revision, new_revision):
+        if revision.page_id != page.pk:
+            raise Http404
+        if revision.suppressed and not can_review_suppressed(request.user):
+            raise Http404
+
+    result = diff_revisions(old_revision, new_revision)
+    main_slot = result["slots"].get(SlotRole.MAIN, {})
+    return render(
+        request,
+        "webui/diff.html",
+        {
+            "title": page.primary_title or f"Page {page.pk}",
+            "old_revid": old_revision.pk,
+            "new_revid": new_revision.pk,
+            "unified": main_slot.get("unified", ""),
         },
     )

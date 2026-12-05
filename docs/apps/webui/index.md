@@ -15,7 +15,7 @@ before rendering. Embedded image rendering and broader navigation are not implem
 | Route | View | Purpose |
 | --- | --- | --- |
 | `/` | `navigation.home_view` | Redirect to Main Page, or list visible pages |
-| `/wiki/{title}` | `pages.page_view` | Read a page, canonicalize alias/redirect titles, `?oldid=` to permalink |
+| `/wiki/{title}` | `pages.page_view` | Read a page, canonicalize titles, `?oldid=` permalink, `?diff=` unified diff |
 | `/wiki/File:{name}` | `pages.page_view` (`_file_view`) | File description page with metadata and download link |
 | `/wiki/{title}/history` | `navigation.history_view` | Paginated revision history with permalinks |
 | `/wiki/{title}/edit` | `pages.edit_view` | Edit the main slot through `edit_page()` |

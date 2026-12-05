@@ -182,6 +182,50 @@ def test_home_respects_the_read_policy(user):
     assert response.status_code == 404
 
 
+def test_diff_view_renders_prev_and_explicit_ranges(user):
+    """``diff=prev`` and explicit revision ranges both render a unified diff."""
+    page = create_page(title="Diff Page", main_content="One\n", author=user).value
+    first_revid = page.current_revision_id
+    assert first_revid is not None
+    second_revid = edit_page(
+        page_id=page.pk,
+        author=user,
+        base_revid=first_revid,
+        main="Two\nLine\n",
+    ).value.pk
+    client = Client()
+    client.force_login(user)
+
+    previous = client.get("/wiki/Diff_Page", {"diff": "prev", "oldid": str(second_revid)})
+    explicit = client.get("/wiki/Diff_Page", {"diff": str(second_revid), "oldid": str(first_revid)})
+
+    assert previous.status_code == 200
+    assert b"-One" in previous.content
+    assert b"+Two" in previous.content
+    assert explicit.status_code == 200
+    assert b"+Line" in explicit.content
+
+
+def test_diff_view_rejects_cross_page_and_parentless_ranges(user):
+    """A revision from another page, or ``prev`` on the first revision, is a 404."""
+    first = create_page(title="Diff One", main_content="One", author=user).value
+    second = create_page(title="Diff Two", main_content="Two", author=user).value
+    client = Client()
+    client.force_login(user)
+
+    cross_page = client.get(
+        "/wiki/Diff_One",
+        {"diff": str(second.current_revision_id), "oldid": str(first.current_revision_id)},
+    )
+    parentless = client.get(
+        "/wiki/Diff_One",
+        {"diff": "prev", "oldid": str(first.current_revision_id)},
+    )
+
+    assert cross_page.status_code == 404
+    assert parentless.status_code == 404
+
+
 def test_file_description_page_and_rendered_file_link(user, settings, tmp_path):
     """File links resolve to a description page with metadata and download."""
     settings.MEDIA_ROOT = str(tmp_path)
