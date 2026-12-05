@@ -120,6 +120,8 @@ tracks the remaining work. Development guides are in
   `/internal/v1/parse`.
 - MediaWiki `list=recentchanges`: newest-first edit rows with revision, page, user,
   timestamp, comment and flag fields, honouring visibility and `rclimit`.
+- MediaWiki `list=prefixsearch`: normalized title-prefix matching over active primary
+  bindings with namespace, title and page id results.
 
 ## Remaining backlog
 
@@ -139,7 +141,7 @@ removed. The items below are the gaps verified against the code on 2026-12-05.
 | Item | Location | Acceptance |
 | --- | --- | --- |
 | Remaining renderer features | `apps/parser` | Tables, external links, nested lists, image/file links and full template grammar render without violating render-v1 escaping; each addition extends the checked-in cases. |
-| Broader MediaWiki action coverage | `apps/api/mediawiki/` | Continuation tokens, `list=prefixsearch`/`logevents`, and additional write actions translate to core services with no domain logic in the adapter. |
+| Broader MediaWiki action coverage | `apps/api/mediawiki/` | Continuation tokens, `list=logevents`, and additional write actions translate to core services with no domain logic in the adapter. |
 
 ### P3 — engineering and operations
 

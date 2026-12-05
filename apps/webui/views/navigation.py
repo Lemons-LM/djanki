@@ -23,7 +23,7 @@ from apps.core.exceptions import (
     RevisionNotFound,
 )
 from apps.core.models.revision import Revision
-from apps.core.permissions import can
+from apps.core.permissions import can, can_review_suppressed
 from apps.core.selectors import page_history, visible_pages
 from apps.core.services.parser import render_wikitext
 from apps.core.services.revisions import get_revision_state, resolve_revision
@@ -76,7 +76,7 @@ def history_view(request, title: str) -> HttpResponse:
         )
 
     revisions = page_history(page)
-    if not _can_review_suppressed(request.user):
+    if not can_review_suppressed(request.user):
         revisions = revisions.filter(suppressed=False)
     page_obj = Paginator(revisions, 50).get_page(request.GET.get("page"))
     rows = [
@@ -103,7 +103,7 @@ def revision_view(request, lookup: str) -> HttpResponse:
     page = revision.page
     if not can(request.user, "read", page):
         raise Http404
-    if revision.suppressed and not _can_review_suppressed(request.user):
+    if revision.suppressed and not can_review_suppressed(request.user):
         raise Http404
 
     state = get_revision_state(revision)
@@ -188,12 +188,4 @@ def _page_url(page) -> str:
     return reverse(
         "wiki-page",
         kwargs={"title": _full_title(page.namespace, title)},
-    )
-
-
-def _can_review_suppressed(user) -> bool:
-    """Return whether ``user`` may see suppressed revisions."""
-    return bool(
-        getattr(user, "is_superuser", False)
-        or (getattr(user, "is_authenticated", False) and user.has_perm("core.suppress_page"))
     )

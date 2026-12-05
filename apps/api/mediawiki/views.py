@@ -8,7 +8,7 @@ from apps.api.mediawiki.serializers import MediaWikiActionSerializer
 from apps.core.models.revision import Revision
 from apps.core.models.title_binding import TitleBinding
 from apps.core.namespaces import NAMESPACE_NAMES, namespace_name
-from apps.core.permissions import can_view_deleted, require
+from apps.core.permissions import can_review_suppressed, can_view_deleted, require
 from apps.core.selectors import visible_pages
 from apps.core.services.moves import move_page
 from apps.core.services.pages import edit_page
@@ -164,7 +164,42 @@ class MediaWikiActionView(APIView):
             payload["search"] = self._search_list(request, values["srsearch"], values["srlimit"])
         if "recentchanges" in modules:
             payload["recentchanges"] = self._recent_changes(request, values["rclimit"])
+        if "prefixsearch" in modules:
+            payload["prefixsearch"] = self._prefix_search(
+                request, values["pssearch"], values["namespace"], values["pslimit"]
+            )
         return Response({"query": payload})
+
+    def _prefix_search(self, request, search: str, namespace: int, limit: int) -> list[dict]:
+        """Return active primary titles whose normalized title starts with ``search``."""
+        from apps.core.exceptions import InvalidTitle
+        from apps.core.titles import normalize_title
+
+        target, resolved_namespace = _split_title(search, namespace)
+        try:
+            key = normalize_title(target, resolved_namespace).key
+        except InvalidTitle:
+            return []
+        bindings = TitleBinding.objects.filter(
+            is_primary=True,
+            released_at__isnull=True,
+            namespace=resolved_namespace,
+            normalized_title__startswith=key,
+            page__is_deleted=False,
+        ).select_related("page")
+        if not can_view_deleted(request.user):
+            bindings = bindings.filter(page__is_suppressed=False)
+        if not can_review_suppressed(request.user):
+            bindings = bindings.filter(page__current_revision__suppressed=False)
+        bindings = bindings.order_by("normalized_title")[:limit]
+        return [
+            {
+                "ns": binding.namespace,
+                "title": _full_title(binding.display_title, binding.namespace),
+                "pageid": binding.page_id,
+            }
+            for binding in bindings
+        ]
 
     def _recent_changes(self, request, limit: int) -> list[dict]:
         """Return newest visible revisions in the MediaWiki recentchanges shape."""
@@ -172,7 +207,7 @@ class MediaWikiActionView(APIView):
             page_id__in=visible_pages(request.user).values("pk"),
             deleted=False,
         ).select_related("page", "author")
-        if not _can_review_suppressed(request.user):
+        if not can_review_suppressed(request.user):
             revisions = revisions.exclude(suppressed=True)
         rows: list[dict] = []
         for revision in revisions.order_by("-created_at", "-pk")[:limit]:
@@ -207,7 +242,7 @@ class MediaWikiActionView(APIView):
         ).select_related("page")
         if not can_view_deleted(request.user):
             bindings = bindings.filter(page__is_suppressed=False)
-        if not _can_review_suppressed(request.user):
+        if not can_review_suppressed(request.user):
             bindings = bindings.filter(page__current_revision__suppressed=False)
         bindings = bindings.order_by("namespace", "normalized_title")[:limit]
         return [
@@ -236,7 +271,7 @@ class MediaWikiActionView(APIView):
         """Return the requested revision properties, newest first."""
         rvprops = values.get("rvprop_set", set())
         revisions = page.revisions.filter(deleted=False).select_related("author")
-        if not _can_review_suppressed(request.user):
+        if not can_review_suppressed(request.user):
             revisions = revisions.exclude(suppressed=True)
         revisions = revisions.prefetch_related("slots__content").order_by("-page_rev_number")[
             : values["rvlimit"]
@@ -321,11 +356,3 @@ class MediaWikiActionView(APIView):
                 }
             }
         )
-
-
-def _can_review_suppressed(user) -> bool:
-    """Return whether ``user`` may see revisions suppressed for review."""
-    return bool(
-        getattr(user, "is_superuser", False)
-        or (getattr(user, "is_authenticated", False) and user.has_perm("core.suppress_page"))
-    )

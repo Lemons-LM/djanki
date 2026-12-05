@@ -337,6 +337,24 @@ def test_mediawiki_query_list_allpages_orders_titles(api_client):
     assert titles == ["Alpha Page", "Zeta Page"]
 
 
+def test_page_list_hides_pages_with_suppressed_current_revisions(user, api_client):
+    """Listing visibility mirrors the read check for revision suppression."""
+    from apps.core.services.pages import create_page, suppress_revision
+
+    page = create_page(title="Hidden Listing", main_content="Secret", author=user).value
+    revision_id = page.current_revision_id
+    assert revision_id is not None
+    suppress_revision(revision_id=revision_id, author=user, suppressed=True)
+
+    anonymous = APIClient().get("/api/v1/pages/")
+    reviewer = api_client.get("/api/v1/pages/")
+
+    anonymous_ids = [row["id"] for row in anonymous.data["results"]]
+    reviewer_ids = [row["id"] for row in reviewer.data["results"]]
+    assert page.pk not in anonymous_ids
+    assert page.pk in reviewer_ids
+
+
 def test_mediawiki_allpages_hides_suppressed_current_revisions(user, api_client):
     """Revision suppression is not leaked through the allpages module."""
     from apps.core.services.pages import create_page, suppress_revision
@@ -353,6 +371,31 @@ def test_mediawiki_allpages_hides_suppressed_current_revisions(user, api_client)
     reviewer_titles = [row["title"] for row in reviewer.data["query"]["allpages"]]
     assert "Suppressed Allpages" not in anonymous_titles
     assert "Suppressed Allpages" in reviewer_titles
+
+
+def test_mediawiki_query_list_prefixsearch(api_client):
+    """``list=prefixsearch`` matches active titles by normalized prefix."""
+    for title in ("Alpha Two", "Alpha One", "Beta Page"):
+        api_client.post("/api/v1/pages/", {"title": title, "main": "Text"}, format="json")
+
+    response = api_client.get(
+        "/api.php",
+        {"action": "query", "list": "prefixsearch", "pssearch": "alpha"},
+    )
+
+    assert response.status_code == 200
+    assert [row["title"] for row in response.data["query"]["prefixsearch"]] == [
+        "Alpha One",
+        "Alpha Two",
+    ]
+
+
+def test_mediawiki_query_list_prefixsearch_requires_a_term(api_client):
+    """Prefix search without a term is an explicit validation error."""
+    response = api_client.get("/api.php", {"action": "query", "list": "prefixsearch"})
+
+    assert response.status_code == 400
+    assert "pssearch" in response.data["error"]["details"]
 
 
 def test_mediawiki_query_list_recentchanges(api_client):

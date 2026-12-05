@@ -90,6 +90,13 @@ def can_view_deleted(user) -> bool:
     )
 
 
+def can_review_suppressed(user) -> bool:
+    """Return whether ``user`` may see revisions suppressed for review."""
+    return bool(
+        _is_superuser(user) or (_is_authenticated(user) and _has_perm(user, "core.suppress_page"))
+    )
+
+
 def _can_read(user, page) -> bool:
     from apps.core.models.site import SiteConfig
 

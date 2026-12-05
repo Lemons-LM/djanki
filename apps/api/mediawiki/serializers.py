@@ -32,6 +32,8 @@ class MediaWikiActionSerializer(serializers.Serializer):
     srlimit = serializers.IntegerField(required=False, default=10, min_value=1, max_value=500)
     srsearch = serializers.CharField(required=False, allow_blank=True, default="")
     rclimit = serializers.IntegerField(required=False, default=10, min_value=1, max_value=500)
+    pssearch = serializers.CharField(required=False, allow_blank=True, default="")
+    pslimit = serializers.IntegerField(required=False, default=10, min_value=1, max_value=500)
 
     def to_internal_value(self, data):
         """Map the MediaWiki ``from``/``to`` request keys onto their field names.
@@ -54,7 +56,7 @@ class MediaWikiActionSerializer(serializers.Serializer):
     SUPPORTED_RVPROPS = frozenset(
         {"ids", "timestamp", "user", "comment", "size", "flags", "content"}
     )
-    SUPPORTED_LISTS = frozenset({"allpages", "search", "recentchanges"})
+    SUPPORTED_LISTS = frozenset({"allpages", "search", "recentchanges", "prefixsearch"})
 
     def _csv_set(self, raw: str) -> set[str]:
         """Split a pipe- or comma-separated MediaWiki parameter value."""
@@ -75,6 +77,8 @@ class MediaWikiActionSerializer(serializers.Serializer):
                 raise serializers.ValidationError({"list": sorted(unknown_lists)})
             if "search" in list_modules and not attrs["srsearch"].strip():
                 raise serializers.ValidationError({"srsearch": "Search requires a query."})
+            if "prefixsearch" in list_modules and not attrs["pssearch"].strip():
+                raise serializers.ValidationError({"pssearch": "Prefix search requires a query."})
             props = self._csv_set(attrs["prop"])
             unknown_props = props - self.SUPPORTED_PROPS
             if unknown_props:

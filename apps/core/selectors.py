@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from django.db.models import Prefetch, QuerySet
+from django.db.models import Prefetch, Q, QuerySet
 
 from apps.core.exceptions import PageNotFound
 from apps.core.models.page import Page
 from apps.core.models.title_binding import TitleBinding
-from apps.core.permissions import can_view_deleted
+from apps.core.permissions import can_review_suppressed, can_view_deleted
 
 
 def active_primary_bindings_prefetch(lookup: str = "title_bindings") -> Prefetch:
@@ -45,6 +45,10 @@ def visible_pages(user, *, include_deleted: bool = False) -> QuerySet[Page]:
     queryset = Page.objects.order_by("-updated_at").filter(is_deleted=include_deleted)
     if not can_view_deleted(user):
         queryset = queryset.filter(is_suppressed=False)
+    if not can_review_suppressed(user):
+        queryset = queryset.filter(
+            Q(current_revision__isnull=True) | Q(current_revision__suppressed=False)
+        )
     return queryset.select_related("current_revision").prefetch_related(
         active_primary_bindings_prefetch()
     )
