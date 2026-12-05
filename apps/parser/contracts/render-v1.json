@@ -107,6 +107,36 @@
       "name": "link-inside-list-item",
       "wikitext": "* [[Foo]]",
       "html": "<ul><li><a href=\"/wiki/Foo\">Foo</a></li></ul>"
+    },
+    {
+      "name": "external-link-with-label",
+      "wikitext": "See [https://example.com Example site]",
+      "html": "<p>See <a href=\"https://example.com\" rel=\"nofollow\">Example site</a></p>"
+    },
+    {
+      "name": "external-link-without-label",
+      "wikitext": "[https://example.com]",
+      "html": "<p><a href=\"https://example.com\" rel=\"nofollow\">https://example.com</a></p>"
+    },
+    {
+      "name": "external-link-label-is-escaped",
+      "wikitext": "[https://example.com <b>]",
+      "html": "<p><a href=\"https://example.com\" rel=\"nofollow\">&lt;b&gt;</a></p>"
+    },
+    {
+      "name": "non-http-link-is-plain-text",
+      "wikitext": "[javascript:alert(1)]",
+      "html": "<p>[javascript:alert(1)]</p>"
+    },
+    {
+      "name": "nested-unordered-list",
+      "wikitext": "* one\n** one.a\n* two",
+      "html": "<ul><li>one<ul><li>one.a</li></ul></li><li>two</li></ul>"
+    },
+    {
+      "name": "nested-ordered-under-unordered",
+      "wikitext": "# first\n#* bullet\n# second",
+      "html": "<ol><li>first<ul><li>bullet</li></ul></li><li>second</li></ol>"
     }
   ]
 }

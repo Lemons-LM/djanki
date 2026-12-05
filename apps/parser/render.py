@@ -7,20 +7,40 @@ Templates are expanded before rendering by ``apps.template``.
 
 The contract is ``docs/contracts/render-v1.md``; the canonical cases are
 ``apps/parser/contracts/render-v1.json``. Full MediaWiki rendering (tables,
-external links, definitions, nested lists) is future work.
+definitions, image/file links) is future work.
 """
 
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass, field
 from urllib.parse import quote
 
 from django.utils.html import escape
 
 _HEADING_RE = re.compile(r"^(?P<marks>={1,6})\s*(?P<text>.*?)\s*(?P=marks)\s*$")
 _LIST_RE = re.compile(r"^(?P<marks>[*#]+)\s*(?P<text>.*)$")
-_LINK_RE = re.compile(r"\[\[(?P<target>[^\[\]|]+)(?:\|(?P<label>[^\[\]]*))?\]\]")
+_INLINE_LINK_RE = re.compile(
+    r"\[\[(?P<target>[^\[\]|]+)(?:\|(?P<label>[^\[\]]*))?\]\]"
+    r"|\[(?P<url>https?://[^\s\]]+)(?:\s+(?P<external_label>[^\]]+))?\]"
+)
 _EMPHASIS_RE = re.compile(r"('''.*?'''|''.*?'')", re.DOTALL)
+
+
+@dataclass
+class _ListItem:
+    """One list item with an optional nested list."""
+
+    text: str
+    children: "_ListBlock | None" = None
+
+
+@dataclass
+class _ListBlock:
+    """One rendered list level."""
+
+    kind: str
+    items: list[_ListItem] = field(default_factory=list)
 
 
 def render_wikitext_html(wikitext: str, *, link_prefix: str = "/wiki/") -> str:
@@ -32,8 +52,7 @@ def render_wikitext_html(wikitext: str, *, link_prefix: str = "/wiki/") -> str:
     text = (wikitext or "").replace("\r\n", "\n").replace("\r", "\n")
     blocks: list[str] = []
     paragraph: list[str] = []
-    list_kind: str | None = None
-    list_items: list[str] = []
+    list_lines: list[tuple[str, str]] = []
 
     def flush_paragraph() -> None:
         if paragraph:
@@ -42,13 +61,9 @@ def render_wikitext_html(wikitext: str, *, link_prefix: str = "/wiki/") -> str:
             paragraph.clear()
 
     def flush_list() -> None:
-        nonlocal list_kind
-        if list_kind is not None:
-            tag = "ul" if list_kind == "*" else "ol"
-            items = "".join(f"<li>{item}</li>" for item in list_items)
-            blocks.append(f"<{tag}>{items}</{tag}>")
-            list_items.clear()
-            list_kind = None
+        if list_lines:
+            blocks.append(_render_list(list_lines, link_prefix))
+            list_lines.clear()
 
     for line in text.split("\n"):
         if not line.strip():
@@ -68,11 +83,7 @@ def render_wikitext_html(wikitext: str, *, link_prefix: str = "/wiki/") -> str:
         list_match = _LIST_RE.match(line)
         if list_match is not None:
             flush_paragraph()
-            kind = list_match.group("marks")[0]
-            if list_kind is not None and kind != list_kind:
-                flush_list()
-            list_kind = kind
-            list_items.append(_render_inline(list_match.group("text"), link_prefix))
+            list_lines.append((list_match.group("marks"), list_match.group("text")))
             continue
 
         flush_list()
@@ -83,20 +94,66 @@ def render_wikitext_html(wikitext: str, *, link_prefix: str = "/wiki/") -> str:
     return "\n".join(blocks)
 
 
+def _render_list(lines: list[tuple[str, str]], link_prefix: str) -> str:
+    """Render consecutive list lines into nested ``ul``/``ol`` blocks."""
+    roots: list[_ListBlock] = []
+    stack: list[tuple[int, _ListBlock]] = []
+    for marks, text in lines:
+        depth = len(marks)
+        kind = "ul" if marks[-1] == "*" else "ol"
+        while stack and stack[-1][0] > depth:
+            stack.pop()
+        if stack and stack[-1][0] == depth:
+            block = stack[-1][1]
+            if block.kind != kind:
+                stack.pop()
+                block = _attach_list(roots, stack, kind)
+        else:
+            block = _attach_list(roots, stack, kind)
+        stack.append((depth, block))
+        block.items.append(_ListItem(text))
+    return "".join(_render_list_block(block, link_prefix) for block in roots)
+
+
+def _attach_list(
+    roots: list[_ListBlock], stack: list[tuple[int, _ListBlock]], kind: str
+) -> _ListBlock:
+    """Create a list block under the current parent item, or at the root."""
+    block = _ListBlock(kind)
+    if stack:
+        stack[-1][1].items[-1].children = block
+    else:
+        roots.append(block)
+    return block
+
+
+def _render_list_block(block: _ListBlock, link_prefix: str) -> str:
+    """Render one list block and its nested children."""
+    items = "".join(
+        f"<li>{_render_inline(item.text, link_prefix)}"
+        f"{_render_list_block(item.children, link_prefix) if item.children else ''}</li>"
+        for item in block.items
+    )
+    return f"<{block.kind}>{items}</{block.kind}>"
+
+
 def _render_inline(text: str, link_prefix: str) -> str:
-    """Render inline links and emphasis, escaping all other text."""
+    """Render inline internal/external links and emphasis, escaping other text."""
     parts: list[str] = []
     cursor = 0
-    for match in _LINK_RE.finditer(text):
+    for match in _INLINE_LINK_RE.finditer(text):
         parts.append(_render_emphasis(text[cursor : match.start()]))
-        parts.append(_render_link(match, link_prefix))
+        if match.group("url") is not None:
+            parts.append(_render_external_link(match))
+        else:
+            parts.append(_render_link(match, link_prefix))
         cursor = match.end()
     parts.append(_render_emphasis(text[cursor:]))
     return "".join(parts)
 
 
 def _render_link(match: re.Match[str], link_prefix: str) -> str:
-    """Render one ``[[target|caption]]`` link."""
+    """Render one ``[[target|caption]]`` internal link."""
     raw_target = match.group("target").strip()
     caption = match.group("label")
     target = raw_target.split("#", 1)[0].strip()
@@ -105,6 +162,13 @@ def _render_link(match: re.Match[str], link_prefix: str) -> str:
         return _render_emphasis(label)
     href = f"{link_prefix}{quote(target.replace(' ', '_'), safe='')}"
     return f'<a href="{escape(href)}">{_render_emphasis(label)}</a>'
+
+
+def _render_external_link(match: re.Match[str]) -> str:
+    """Render one ``[https://url label]`` external link (http/https only)."""
+    url = match.group("url")
+    label = (match.group("external_label") or "").strip() or url
+    return f'<a href="{escape(url)}" rel="nofollow">{_render_emphasis(label)}</a>'
 
 
 def _render_emphasis(text: str) -> str:

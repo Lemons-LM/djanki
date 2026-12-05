@@ -34,18 +34,22 @@ Escaped HTML as a string:
   trailing space is trimmed. `= heading =` becomes `h1`.
 - Blocks are separated by blank lines and wrapped in `p`. A single newline inside a
   block stays a newline inside one paragraph.
-- Consecutive lines starting with `*` form a `ul`; consecutive lines starting with
-  `#` form an `ol`. Nested list markers are flattened to one list level in v1.
+- Consecutive lines starting with `*` form a `ul`; lines starting with `#` form an
+  `ol`. Extra markers nest: `**` nests a `ul` inside the previous item, `#*` nests a
+  `ul` under an ordered item, and so on; the last marker decides the nested type.
 - `[[Target]]` becomes `<a href="{link_prefix}{target}">Target</a>`;
   `[[Target|caption]]` uses the caption. Spaces become underscores in the href;
   a `#fragment` is dropped from the href and, without a caption, from the label.
+- `[https://url label]` becomes `<a href="url" rel="nofollow">label</a>`; without a
+  label the URL is the label. Only `http` and `https` URLs are linked; any other
+  bracketed text stays escaped plain text.
 - `'''text'''` becomes `strong`; `''text''` becomes `em`, including inside link
   captions.
 
 ### Not fixed by v1
 
-Tables, external links, definitions, nested lists, image/file links, section
-transclusion and full template grammar are not rendered. Each is additive work under
+Tables, definitions, image/file links, section transclusion and full template
+grammar are not rendered. Each is additive work under
 the same tag/escaping rules and requires new conformance cases or a new version.
 
 ## Conformance suite
