@@ -263,8 +263,10 @@ keeps its keyboard behaviour and the global focus ring.
 
 ### `.filter`, `.filter__input`
 
-A GET filter bar: one growing control and the action that applies it. New filters use
-this; the existing recent-changes/watchlist/special forms keep their legacy layout.
+A GET filter bar: one growing control and the action that applies it. `.filter .field`
+is the flex item that grows; `.filter__input` carries the full input token set, so a
+bare filter input is still a control. New filters use this; the existing
+recent-changes/watchlist/special forms keep their legacy layout.
 
 ```html
 <form class="filter" method="get">

@@ -242,8 +242,9 @@ placeholder 和当前查询。输入框高 36px，共享控件 token。
 
 ### `.filter`, `.filter__input`
 
-GET 过滤栏：一个可增长控件和应用它的操作。新过滤器使用这个；现有的最近更改/监视列表/
-特殊页面表单保留旧布局。
+GET 过滤栏：一个可增长控件和应用它的操作。`.filter .field` 是增长的 flex 项；
+`.filter__input` 携带完整的输入框 token，所以单独的过滤输入框仍是一个控件。新过滤器
+使用这个；现有的最近更改/监视列表/特殊页面表单保留旧布局。
 
 ```html
 <form class="filter" method="get">

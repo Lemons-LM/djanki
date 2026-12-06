@@ -860,7 +860,7 @@
 
   .button--danger {
     color: var(--danger);
-    border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+    border-color: var(--danger-border);
   }
 
   .button--danger:hover {
@@ -893,6 +893,12 @@
 
   .button:active {
     background: var(--surface-sunken);
+  }
+
+  /* The filled action keeps its paper label legible while pressed. */
+  .button--primary:active {
+    background: var(--ink-2);
+    border-color: var(--ink-2);
   }
 
   /* The selected tab reads as the current view, not as the page's action. */
@@ -1355,19 +1361,19 @@
 
   .chip--attention {
     color: var(--attention);
-    border-color: color-mix(in srgb, var(--attention) 45%, transparent);
+    border-color: var(--attention-border);
     background: var(--attention-wash);
   }
 
   .chip--danger {
     color: var(--danger);
-    border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+    border-color: var(--danger-border);
     background: var(--danger-wash);
   }
 
   .chip--success {
     color: var(--success);
-    border-color: color-mix(in srgb, var(--success) 40%, transparent);
+    border-color: var(--success-border);
     background: var(--success-wash);
   }
 
@@ -1425,7 +1431,8 @@
   }
 
   .field > label,
-  .field__label {
+  .field__label,
+  .field__label-row > label {
     font-size: var(--text-sm);
     font-weight: 500;
     color: var(--ink);
@@ -1463,7 +1470,8 @@
 
   .input,
   .textarea,
-  .select {
+  .select,
+  .filter__input {
     width: 100%;
     min-height: var(--control-h-lg);
     padding: var(--input-pad-y) var(--input-pad-x);
@@ -1477,20 +1485,23 @@
 
   .input:hover,
   .textarea:hover,
-  .select:hover {
+  .select:hover,
+  .filter__input:hover {
     border-color: var(--ink-3);
   }
 
   .input:focus,
   .textarea:focus,
-  .select:focus {
+  .select:focus,
+  .filter__input:focus {
     border-color: var(--link);
     background: var(--surface);
   }
 
   .input:disabled,
   .textarea:disabled,
-  .select:disabled {
+  .select:disabled,
+  .filter__input:disabled {
     background: var(--surface-sunken);
     color: var(--ink-3);
     cursor: not-allowed;
@@ -1552,6 +1563,11 @@
     align-items: end;
     gap: var(--s3);
     margin-block-end: var(--s5);
+  }
+
+  .filter .field {
+    flex: 1 1 18rem;
+    min-width: 0;
   }
 
   .filter__input {

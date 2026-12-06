@@ -17,7 +17,7 @@ hides chrome; it does not add component rules.
 | --- | --- | --- | --- |
 | `--paper` | `#f4f4ee` | `#141613` | Page background. A pale sage-grey stock, deliberately not cream. |
 | `--surface` | `#fbfbf6` | `#1b1e1a` | Inputs, panels, menu, info panel. One step up from paper. |
-| `--surface-sunken` | `#ecece4` | `#101210` | Code, diff hunks, table hover, disabled fields. |
+| `--surface-sunken` | `#ecece4` | `#101210` | Code, diff hunks, disabled fields. |
 | `--ink` | `#1a1d19` | `#e7e9e1` | Body text and headings. Green-black, not neutral black. |
 | `--ink-2` | `#565b54` | `#a9afa6` | Secondary text: subtitles, labels, notices. |
 | `--ink-3` | `#636961` | `#8a9188` | Tertiary: column headers, timestamps, hints. AA on every surface. |
@@ -130,7 +130,7 @@ A 4px scale, with a 2px step for dense lists and hairline separations.
 | `--input-pad-y` / `--input-pad-x` | `0.5rem` / `0.65rem` | Input/select/textarea geometry. |
 | `--r-control` | `4px` | Controls, inputs and chips. |
 | `--r-panel` | `8px` | Menu panel, info panel. |
-| `--header-h` | `3.5rem` (56px) | Sticky header height and sticky offsets. |
+| `--header-h` | `3.5rem` (56px) | Sticky header height. |
 | `--sidebar` | `12.5rem` | Navigation column at ≥80rem. |
 | `--margin-col` | `13.5rem` | Outline margin at ≥72rem. |
 | `--margin-gap` | `2.5rem` | Gap between the reading column and the outline. |
