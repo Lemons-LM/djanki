@@ -17,6 +17,14 @@
         <a class="nav-tree__link" href="{% url 'wiki-watchlist' %}"
           {% if request.resolver_match.url_name == 'wiki-watchlist' %}aria-current="page"{% endif %}>{% translate "Watchlist" %}</a>
       </li>
+      <li>
+        <a class="nav-tree__link" href="{% url 'wiki-contributions' username=user.username %}"
+          {% if request.resolver_match.url_name == 'wiki-contributions' %}aria-current="page"{% endif %}>{% translate "My contributions" %}</a>
+      </li>
+      <li>
+        <a class="nav-tree__link" href="{% url 'wiki-preferences' %}"
+          {% if request.resolver_match.url_name == 'wiki-preferences' %}aria-current="page"{% endif %}>{% translate "Preferences" %}</a>
+      </li>
     {% endif %}
     <li>
       <a class="nav-tree__link" href="{% url 'wiki-search' %}"

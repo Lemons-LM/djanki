@@ -24,3 +24,4 @@
 - [0015：Markdown 作为原生内容语言](0015-markdown-native-content-language.md)
 - [0016：链接图投影与特殊页面](0016-link-graph-projections.md)
 - [0017：服务端渲染页面上的 History API 导航](0017-history-api-navigation.md)
+- [0018：用户偏好、授权历史与修订巡查](0018-user-preferences-grants-and-patrol.md)

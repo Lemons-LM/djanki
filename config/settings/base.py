@@ -69,6 +69,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "apps.user.middleware.UserTimezoneMiddleware",
     # Rejects anonymous requests from blocked IPs/ranges; must stay after auth.
     "apps.user.middleware.BlockedIpMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
@@ -138,6 +139,26 @@ DJANKI_TRUSTED_PROXIES = [
     for entry in os.environ.get("DJANKI_TRUSTED_PROXIES", "").split(",")
     if entry.strip()
 ]
+
+# Email. The console backend is the default so a local wiki can exercise
+# confirmation, password reset and user-to-user email without an SMTP server.
+DEFAULT_FROM_EMAIL = os.environ.get("DJANKI_DEFAULT_FROM_EMAIL", "wiki@djanki.local")
+EMAIL_BACKEND = os.environ.get(
+    "DJANKI_EMAIL_BACKEND",
+    "django.core.mail.backends.console.EmailBackend",
+)
+EMAIL_HOST = os.environ.get("DJANKI_EMAIL_HOST", "localhost")
+EMAIL_PORT = int(os.environ.get("DJANKI_EMAIL_PORT", "25"))
+EMAIL_HOST_USER = os.environ.get("DJANKI_EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("DJANKI_EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = os.environ.get("DJANKI_EMAIL_USE_TLS", "").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
+DJANKI_SITE_URL = os.environ.get("DJANKI_SITE_URL", "")
+"""Absolute site base URL for out-of-request links; empty means derive per request."""
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "Djanki API",

@@ -8,3 +8,4 @@
 - [新架构](new_arch.md)：与 MediaWiki 相比，Djanki 新在何处？
 - [组件](components.md)：组件目录、契约与可替换性检查清单
 - [架构决策](decisions/index.md)：关于修订、标题、权限与 API 模型的 ADR
+- [MediaWiki 功能调研](mw-feature-survey.md)：与 MediaWiki 的功能对比、最近更改清单与差距优先级

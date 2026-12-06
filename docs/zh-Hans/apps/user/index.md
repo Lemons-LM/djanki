@@ -61,7 +61,7 @@ OAuth2 访问令牌使用 RFC 7662 风格的 introspection。需同时配置
 | 模型 | 权限 |
 | --- | --- |
 | `core.SiteConfig` | `read`, `edit_interface`, `edit_content_model`, `import_data`, `export_data` |
-| `core.Page` | `edit_page`, `move_page`, `protect_page`, `suppress_page` |
+| `core.Page` | `edit_page`, `move_page`, `protect_page`, `suppress_page`, `patrol_revision`, `autopatrol_revision` |
 | `file.File` | `upload_file`, `move_file`，外加 Django 内置的 `delete_file` |
 | `user.WikiUser` | `block_user`, `unblock_user`, `change_user_rights`, `send_email`, `bot` |
 
@@ -76,9 +76,9 @@ Django 还会创建标准的 `add_*`、`change_*`、`delete_*`、`view_*` 权限
 | --- | --- |
 | `user` | 读取、编辑、移动 |
 | `autoconfirmed` | user + send_email、upload_file |
-| `sysop` | 读取、编辑、移动、删除、保护、导入、导出、封禁、解除封禁 |
+| `sysop` | 读取、编辑、移动、删除、保护、巡查、自动巡查、导入、导出、封禁、解除封禁 |
 | `interface-admin` | 读取、edit_interface、edit_content_model |
-| `bot` | 读取、编辑、bot |
+| `bot` | 读取、编辑、自动巡查、bot |
 | `suppress` | 读取、suppress_page |
 | `bureaucrat` | 读取、change_user_rights |
 
@@ -144,5 +144,82 @@ uv run pytest apps/user/tests -q
 | `POST /logout/` | 结束会话；GET 返回 405，因此链接无法让读者退出登录。 |
 | `GET/POST /register/` | 渲染 `RegisterForm`，调用 `register_user`，然后让新账户登录。已关闭的站点会渲染带有说明的页面，并且不创建任何内容。 |
 
-不进行任何邮件往返：wiki 没有验证邮件发送器，因此密码长度是唯一强制执行的策略，而该
-表单是唯一的自助路径。管理员仍可通过 Django admin 创建账户。
+注册现在还会拒绝来自带有 `no_create` 生效封禁的 IP 地址的请求（硬封禁和软封禁都
+算）。发送邮件是可选功能；即使没有 SMTP，注册、登录、编辑和权限管理仍然可用。
+
+## 用户偏好
+
+`UserPreferences` 使用类型化列保存：签名、界面语言、时区、邮件选项、监视列表默认值
+（天数、行数、隐藏小编辑/机器人、编辑/创建时自动监视）、最近更改默认值（天数、行数、
+隐藏小编辑/机器人/匿名/已巡查/自己）以及 `rc_last_visit` 水位线。
+
+`apps.user.services.preferences` 提供 `get_preferences`（按需创建）、
+`update_preferences`、`recent_changes_defaults`、`watchlist_defaults` 和
+`touch_recent_changes_visit`。未知字段被忽略；非法语言、时区或越界数值抛出
+`InvalidPreferences`。登录和保存时把语言/时区写入 session，由
+`LocaleMiddleware` 和 `UserTimezoneMiddleware` 读取。
+
+## 用户权限与授权
+
+`GroupGrant` 是仅追加的授权历史（授权人、时间、过期、原因、吊销字段）。生效 = 未吊销
+且未过期。`apps.user.services.rights` 提供：
+
+| 函数 | 行为 |
+| --- | --- |
+| `grant_group` | 创建或更新生效授权并加入成员关系 |
+| `revoke_group` | 吊销生效授权并移除成员关系 |
+| `change_user_groups` | 带审计的添加/移除（原因、可选过期）；需要 `user.change_user_rights`；拒绝修改自己和移除最后一位行政员 |
+| `sync_user_groups` | 添加生效授权组，移除过期/吊销组，保留服务外分配的组 |
+| `expire_group_grants` | 重新同步所有刚过期的用户 |
+| `user_rights_state` | 用户组、隐式组、生效授权和权限 |
+
+每次变更写入 `user.rights_changed` 操作日志。`manage.py sync_user_rights` 执行过期
+清扫，可放入 cron。`GROUP_METADATA` 描述每个组；`*`、`user`、`autoconfirmed` 是隐式
+组，不能通过服务分配。
+
+## 自动确认
+
+`maybe_autoconfirm(user)` 在 `SiteConfig.autoconfirm_age_days` 与
+`autoconfirm_edit_count` 同时满足时把账户加入 `autoconfirmed`。它幂等、永不降级。
+`page.created`/`page.edited` 钩子在修订写入后调用；登录信号也会检查仅满足年龄条件的
+账户。
+
+## 邮件
+
+`apps.user.services.email` 提供邮件确认（三天签名令牌，确认前不改地址）、密码重置
+（视图生成 `default_token_generator` 链接）、用户间邮件（需要 `user.send_email`、
+发送者地址已确认、接收者未退出）以及 `email_available`。默认使用控制台后端；生产在
+设置 `DJANKI_EMAIL_HOST` 后使用 SMTP。测试使用 locmem 后端。
+
+## 浏览器路由
+
+| 路由 | 行为 |
+| --- | --- |
+| `GET/POST /preferences/` | 资料、最近更改、监视列表、邮件、密码分区 |
+| `GET/POST /password-reset/` | 申请重置链接；始终报告成功 |
+| `GET/POST /password-reset/<uidb64>/<token>/` | 设置新密码 |
+| `GET /confirm-email/<token>` | 确认待定地址 |
+| `GET /contributions/<username>` | 资料与分页贡献；也接受 IP |
+| `GET /user/<name>` / `/user/<name>/talk` | 重定向到 `User:`/`User talk:` 页面 |
+| `GET/POST /user/<name>/email` | wiki 中介邮件（`user.send_email`） |
+| `GET/POST /special/user-rights/` | 载入账户并修改用户组（`user.change_user_rights`） |
+| `GET /special/group-rights/` | 组 × 权限矩阵 |
+| `GET/POST /special/block/` | 放置封禁（`user.block_user`） |
+| `GET/POST /special/unblock/` | 解除封禁（`user.unblock_user`） |
+
+## API
+
+| 方法 | 路由 |
+| --- | --- |
+| GET | `/api/v1/users/{id}/` |
+| GET/POST | `/api/v1/users/{id}/rights/` |
+| GET/PATCH | `/api/v1/users/me/preferences/` |
+| GET | `/api/v1/users/{id}/contributions/` |
+| GET | `/api/v1/groups/` |
+| POST | `/api/v1/revisions/{lookup}/patrol` |
+
+MediaWiki 适配器提供 `meta=userinfo`（权限、选项、编辑数、注册时间、邮件）、
+`action=options`、`action=userrights`、`action=block`、`action=unblock`、
+`action=patrol`、`list=usercontribs` 和 `list=blocks`；`list=allusers` 接受
+`augroup`/`auprefix`/`auprop`，`list=recentchanges` 接受
+`rchide`/`rcshow`/`rcnamespace`/`rcuser`。

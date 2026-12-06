@@ -51,6 +51,12 @@ REST API 使用 Django REST Framework，OpenAPI 由 `drf-spectacular` 生成。�
 | POST | `/api/v1/users/{id}/block` | 创建用户封禁 |
 | POST | `/api/v1/users/{id}/unblock` | 解除活跃的用户封禁 |
 | GET | `/api/v1/users/{id}/blocks/` | 封禁历史 |
+| GET | `/api/v1/users/{id}/` | 公开资料：用户组、编辑数、注册时间、封禁状态 |
+| GET/POST | `/api/v1/users/{id}/rights/` | 读取组/授权/权限；用 `add`、`remove`、`reason`、`expires_at` 修改 |
+| GET/PATCH | `/api/v1/users/me/preferences/` | 读取或部分更新调用者偏好 |
+| GET | `/api/v1/users/{id}/contributions/` | 分页贡献（`namespace`、`before`、`limit`） |
+| GET | `/api/v1/groups/` | 用户组元数据与权限 |
+| POST | `/api/v1/revisions/{lookup}/patrol` | 标记/取消标记修订为已巡查 |
 | POST | `/api/v1/blocks/` | 封禁用户、IP 或 CIDR 范围（恰好一个 `target_*` 字段） |
 | POST | `/api/v1/blocks/lift` | 解除任意目标类型的封禁 |
 | GET | `/api/v1/blocks/ip/?ip=...` | 覆盖某 IP 的活跃封禁 |

@@ -47,6 +47,17 @@ class Revision(models.Model):
     bot = models.BooleanField(default=False)
     deleted = models.BooleanField(default=False)
     suppressed = models.BooleanField(default=False)
+    patrolled = models.BooleanField(default=False, db_index=True)
+    patrolled_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="patrolled_revisions",
+        verbose_name="Patrolled by",
+    )
+    patrolled_by_name = models.CharField(max_length=150, blank=True, default="")
+    patrolled_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         verbose_name = "Revision"

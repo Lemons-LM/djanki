@@ -7,34 +7,38 @@ from django.db import transaction
 
 from apps.core.models import SiteConfig
 from apps.user.exceptions import InvalidRegistration
-from apps.user.models import WikiUser
+from apps.user.models import Block, WikiUser
 
 DEFAULT_GROUP = "user"
 """Group every self-service account joins so it holds ``core.read`` by default."""
 
 MIN_PASSWORD_LENGTH = 8
-"""Shortest password accepted at registration.
+"""Shortest password accepted at registration and in the change-password form.
 
-Deliberately a policy of this service rather than of Django's validators: the
-wiki has no email round-trip, so the only defence is length.
+Deliberately a policy of this service rather than of Django's validators, so the
+browser and API accept the same minimum even when no email address is confirmed.
 """
 
 MAX_USERNAME_LENGTH = 150
 
 
 @transaction.atomic
-def register_user(*, username: str, password: str, email: str = "") -> WikiUser:
+def register_user(
+    *, username: str, password: str, email: str = "", ip: str | None = None
+) -> WikiUser:
     """Create an account when the site allows open registration.
 
     The new account joins the base ``user`` group, so it can read and edit right
     away instead of holding no permissions. The caller authenticates afterwards;
     this service never starts a session. Raises ``InvalidRegistration`` when
-    registration is closed, the username is taken, or the password is shorter
-    than ``MIN_PASSWORD_LENGTH``.
+    registration is closed, the username is taken, the address carries a
+    ``no-create`` block, or the password is shorter than ``MIN_PASSWORD_LENGTH``.
     """
     clean_username = username.strip()
     if not SiteConfig.get_solo().open_registration:
         raise InvalidRegistration("Registration is closed on this wiki.")
+    if ip and Block.blocks_account_creation_for_ip(ip):
+        raise InvalidRegistration("Account creation is blocked for this address.")
     if not clean_username:
         raise InvalidRegistration("Choose a username.")
     if len(clean_username) > MAX_USERNAME_LENGTH:

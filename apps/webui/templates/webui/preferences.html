@@ -1,0 +1,142 @@
+{% extends base_template|default:"webui/base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Preferences" %} — Djanki{% endblock %}
+{% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+
+{% block content %}
+<div class="page-column">
+  <header class="doc-head">
+    <h1 class="doc-title">{% translate "Preferences" %}</h1>
+    <p class="doc-subtitle">{% translate "How the wiki looks, how it emails you, and what it shows you first." %}</p>
+  </header>
+
+  <nav class="tabs" aria-label="{% translate 'Preference sections' %}">
+    <a class="button {% if section == 'profile' %}button--primary{% endif %}" href="{% url 'wiki-preferences' %}?section=profile">{% translate "Profile" %}</a>
+    <a class="button {% if section == 'recent-changes' %}button--primary{% endif %}" href="{% url 'wiki-preferences' %}?section=recent-changes">{% translate "Recent changes" %}</a>
+    <a class="button {% if section == 'watchlist' %}button--primary{% endif %}" href="{% url 'wiki-preferences' %}?section=watchlist">{% translate "Watchlist" %}</a>
+    <a class="button {% if section == 'email' %}button--primary{% endif %}" href="{% url 'wiki-preferences' %}?section=email">{% translate "Email" %}</a>
+    <a class="button {% if section == 'password' %}button--primary{% endif %}" href="{% url 'wiki-preferences' %}?section=password">{% translate "Password" %}</a>
+  </nav>
+
+  <section class="preference-panel" aria-labelledby="member-of">
+    <h2 class="section-title" id="member-of">{% translate "Account" %}</h2>
+    <dl class="running-head">
+      <div class="running-head__pair"><dt>{% translate "Username" %}</dt><dd><a href="{% url 'wiki-contributions' username=user.username %}">{{ user.username }}</a></dd></div>
+      <div class="running-head__pair"><dt>{% translate "Member of groups" %}</dt><dd>{{ rights.groups|join:", "|default:"—" }}</dd></div>
+      <div class="running-head__pair"><dt>{% translate "Permissions" %}</dt><dd>{{ rights.permissions|length }}</dd></div>
+      <div class="running-head__pair"><dt>{% translate "Registered" %}</dt><dd>{{ user.date_joined|date:"j M Y" }}</dd></div>
+    </dl>
+  </section>
+
+  {% if section == 'profile' %}
+    <section class="preference-panel">
+      <h2 class="section-title">{% translate "Profile" %}</h2>
+      <form class="form" method="post">
+        {% csrf_token %}
+        <input type="hidden" name="section" value="profile">
+        {% if profile_form.non_field_errors %}<div class="notice notice--danger" role="alert">{{ profile_form.non_field_errors }}</div>{% endif %}
+        <div class="field">{{ profile_form.real_name.label_tag }}{{ profile_form.real_name }}{{ profile_form.real_name.errors }}</div>
+        <div class="field">{{ profile_form.signature.label_tag }}{{ profile_form.signature }}{{ profile_form.signature.errors }}<p class="field__hint">{{ profile_form.signature.help_text }}</p></div>
+        <div class="field">{{ profile_form.language.label_tag }}{{ profile_form.language }}{{ profile_form.language.errors }}</div>
+        <div class="field">
+          {{ profile_form.timezone.label_tag }}{{ profile_form.timezone }}{{ profile_form.timezone.errors }}
+          <datalist id="timezone-list">
+            <option value="UTC"></option><option value="Asia/Shanghai"></option><option value="Asia/Tokyo"></option>
+            <option value="Europe/London"></option><option value="Europe/Berlin"></option><option value="America/New_York"></option>
+            <option value="America/Los_Angeles"></option><option value="Australia/Sydney"></option>
+          </datalist>
+          <p class="field__hint">{{ profile_form.timezone.help_text }}</p>
+        </div>
+        <div class="form-actions"><button class="button button--primary" type="submit">{% translate "Save profile" %}</button></div>
+      </form>
+    </section>
+  {% elif section == 'recent-changes' %}
+    <section class="preference-panel">
+      <h2 class="section-title">{% translate "Recent changes" %}</h2>
+      <form class="form" method="post">
+        {% csrf_token %}
+        <input type="hidden" name="section" value="recent-changes">
+        {% if recent_changes_form.non_field_errors %}<div class="notice notice--danger" role="alert">{{ recent_changes_form.non_field_errors }}</div>{% endif %}
+        <div class="field">{{ recent_changes_form.days.label_tag }}{{ recent_changes_form.days }}{{ recent_changes_form.days.errors }}</div>
+        <div class="field">{{ recent_changes_form.limit.label_tag }}{{ recent_changes_form.limit }}{{ recent_changes_form.limit.errors }}</div>
+        <div class="field">{{ recent_changes_form.hide_minor }} {{ recent_changes_form.hide_minor.label_tag }}</div>
+        <div class="field">{{ recent_changes_form.hide_bots }} {{ recent_changes_form.hide_bots.label_tag }}</div>
+        <div class="field">{{ recent_changes_form.hide_anons }} {{ recent_changes_form.hide_anons.label_tag }}</div>
+        <div class="field">{{ recent_changes_form.hide_patrolled }} {{ recent_changes_form.hide_patrolled.label_tag }}</div>
+        <div class="field">{{ recent_changes_form.hide_myself }} {{ recent_changes_form.hide_myself.label_tag }}</div>
+        <div class="form-actions"><button class="button button--primary" type="submit">{% translate "Save defaults" %}</button></div>
+      </form>
+    </section>
+  {% elif section == 'watchlist' %}
+    <section class="preference-panel">
+      <h2 class="section-title">{% translate "Watchlist" %}</h2>
+      <form class="form" method="post">
+        {% csrf_token %}
+        <input type="hidden" name="section" value="watchlist">
+        <div class="field">{{ watchlist_form.days.label_tag }}{{ watchlist_form.days }}{{ watchlist_form.days.errors }}</div>
+        <div class="field">{{ watchlist_form.limit.label_tag }}{{ watchlist_form.limit }}{{ watchlist_form.limit.errors }}</div>
+        <div class="field">{{ watchlist_form.hide_minor }} {{ watchlist_form.hide_minor.label_tag }}</div>
+        <div class="field">{{ watchlist_form.hide_bots }} {{ watchlist_form.hide_bots.label_tag }}</div>
+        <div class="field">{{ watchlist_form.watch_on_edit }} {{ watchlist_form.watch_on_edit.label_tag }}</div>
+        <div class="field">{{ watchlist_form.watch_on_create }} {{ watchlist_form.watch_on_create.label_tag }}</div>
+        <div class="form-actions"><button class="button button--primary" type="submit">{% translate "Save watchlist defaults" %}</button></div>
+      </form>
+    </section>
+  {% elif section == 'email' %}
+    <section class="preference-panel">
+      <h2 class="section-title">{% translate "Email address" %}</h2>
+      <p class="muted">
+        {% if user.email %}
+          {{ user.email }}
+          {% if user.email_confirmed_at %}
+            <span class="chip">{% translate "confirmed" %}</span>
+          {% else %}
+            <span class="chip chip--danger">{% translate "not confirmed" %}</span>
+          {% endif %}
+        {% else %}
+          {% translate "No address set." %}
+        {% endif %}
+      </p>
+      {% if not email_available %}
+        <div class="notice notice--attention" role="status">{% translate "Email is disabled on this wiki." %}</div>
+      {% endif %}
+      <form class="form" method="post">
+        {% csrf_token %}
+        <input type="hidden" name="section" value="email">
+        <input type="hidden" name="action" value="address">
+        {% if email_address_form.non_field_errors %}<div class="notice notice--danger" role="alert">{{ email_address_form.non_field_errors }}</div>{% endif %}
+        <div class="field">{{ email_address_form.email.label_tag }}{{ email_address_form.email }}{{ email_address_form.email.errors }}<p class="field__hint">{% translate "Changing the address sends a confirmation link; the old address stays until you open it." %}</p></div>
+        <div class="form-actions"><button class="button button--primary" type="submit">{% translate "Send confirmation" %}</button></div>
+      </form>
+    </section>
+    <section class="preference-panel">
+      <h2 class="section-title">{% translate "Email options" %}</h2>
+      <form class="form" method="post">
+        {% csrf_token %}
+        <input type="hidden" name="section" value="email">
+        <input type="hidden" name="action" value="options">
+        <div class="field">{{ email_form.email_allow }} {{ email_form.email_allow.label_tag }}</div>
+        <div class="field">{{ email_form.email_allow_new_users }} {{ email_form.email_allow_new_users.label_tag }}</div>
+        <div class="form-actions"><button class="button button--primary" type="submit">{% translate "Save email options" %}</button></div>
+      </form>
+    </section>
+  {% else %}
+    <section class="preference-panel">
+      <h2 class="section-title">{% translate "Change password" %}</h2>
+      <form class="form" method="post">
+        {% csrf_token %}
+        <input type="hidden" name="section" value="password">
+        {% if password_form.non_field_errors %}<div class="notice notice--danger" role="alert">{{ password_form.non_field_errors }}</div>{% endif %}
+        <div class="field">{{ password_form.current_password.label_tag }}{{ password_form.current_password }}{{ password_form.current_password.errors }}</div>
+        <div class="field">{{ password_form.new_password.label_tag }}{{ password_form.new_password }}{{ password_form.new_password.errors }}</div>
+        <div class="field">{{ password_form.confirm_password.label_tag }}{{ password_form.confirm_password }}{{ password_form.confirm_password.errors }}</div>
+        <div class="form-actions">
+          <button class="button button--primary" type="submit">{% translate "Change password" %}</button>
+          <a class="button button--link" href="{% url 'wiki-password-reset' %}">{% translate "Forgot your password?" %}</a>
+        </div>
+      </form>
+    </section>
+  {% endif %}
+</div>
+{% endblock %}

@@ -54,7 +54,8 @@
 
         <div class="account">
           {% if user.is_authenticated %}
-            <span class="account__name">{{ user.get_username }}</span>
+            <a class="account__name" href="{% url 'wiki-contributions' username=user.username %}">{{ user.get_username }}</a>
+            <a class="account__link" href="{% url 'wiki-preferences' %}">{% translate "Preferences" %}</a>
             <form class="account__form" method="post" action="{% url 'wiki-logout' %}">
               {% csrf_token %}
               <button class="button button--link account__button" type="submit">{% translate "Sign out" %}</button>
@@ -84,6 +85,13 @@
       </aside>
 
       <main class="main" id="content">
+        {% if messages %}
+          {% for message in messages %}
+            <div class="notice {% if message.tags == 'error' %}notice--danger{% elif message.tags == 'warning' %}notice--attention{% else %}notice--success{% endif %}" role="status">
+              {{ message }}
+            </div>
+          {% endfor %}
+        {% endif %}
         {% block content %}{% endblock %}
       </main>
     </div>

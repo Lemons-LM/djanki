@@ -11,6 +11,7 @@ from django.utils.translation import gettext as _
 
 from apps.core.models import SiteConfig
 from apps.user.exceptions import InvalidRegistration
+from apps.user.middleware import client_ip
 from apps.user.services.accounts import MIN_PASSWORD_LENGTH, register_user
 from apps.webui.forms import LoginForm, RegisterForm
 
@@ -84,6 +85,7 @@ def register_view(request: HttpRequest) -> HttpResponse:
                 username=form.cleaned_data["username"],
                 password=form.cleaned_data["password"],
                 email=form.cleaned_data.get("email", ""),
+                ip=client_ip(request),
             )
         except InvalidRegistration as exc:
             form.add_error(None, exc.message)

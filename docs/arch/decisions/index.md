@@ -24,3 +24,4 @@ Each ADR follows the same structure: status, context, decision, consequences, re
 - [0015: Markdown as the native content language](0015-markdown-native-content-language.md)
 - [0016: Link-graph projections and special pages](0016-link-graph-projections.md)
 - [0017: History API navigation over server-rendered pages](0017-history-api-navigation.md)
+- [0018: User preferences, grant history and revision patrol](0018-user-preferences-grants-and-patrol.md)

@@ -29,6 +29,8 @@ GROUP_PERMISSIONS = {
         "core.move_page",
         "core.delete_page",
         "core.protect_page",
+        "core.patrol_revision",
+        "core.autopatrol_revision",
         "core.import_data",
         "core.export_data",
         "user.block_user",
@@ -42,6 +44,7 @@ GROUP_PERMISSIONS = {
     "bot": [
         "core.read",
         "core.edit_page",
+        "core.autopatrol_revision",
         "user.bot",
     ],
     "suppress": [

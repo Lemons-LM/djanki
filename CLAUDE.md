@@ -11,7 +11,7 @@ Djanki is a MediaWiki rewrite in Django (Python >=3.12, Django >=6.0.3, GPL-3.0)
 3. MediaWiki tools/functions should remain usable on Djanki.
 4. RESTful API instead of `api.php?action=...`.
 
-The core write path (native Markdown content model, wikitext compatibility), `user`, the REST API, the MediaWiki compatibility adapter, server-rendered web UI including the `/special/` suite, revision-synchronized search, file upload/download, operation log, extension hooks, template transclusion, paragraph locks/merge proposals, the link-graph/external-link projections, the transactional outbox and the Rust parse-v1/markdown-parser/render-v1/markdown-v1/search-v1 services are implemented. The current release scope is complete; `docs/todo.md` lists deferred future goals such as Scribunto/Lua and full MediaWiki parity.
+The core write path (native Markdown content model, wikitext compatibility), `user`, the REST API, the MediaWiki compatibility adapter, server-rendered web UI including the `/special/` suite, revision-synchronized search, file upload/download, operation log, extension hooks, template transclusion, paragraph locks/merge proposals, the link-graph/external-link projections, the transactional outbox and the Rust parse-v1/markdown-parser/render-v1/markdown-v1/search-v1 services are implemented. The current release scope is complete; `docs/todo.md` lists deferred future goals such as Scribunto/Lua and full MediaWiki parity. The user & user-rights module (preferences, password reset/email confirmation, `Special:UserRights`, group grants with expiry, autoconfirmed promotion, patrol, block/unblock forms, contributions, and recent-changes filters/feeds) is implemented; see `docs/arch/mw-feature-survey.md` and ADR 0018.
 
 ## Commands
 
@@ -57,7 +57,7 @@ DJANGO_DB_PATH=/tmp/djanki-fresh.sqlite3 uv run python manage.py shell -c \
   "from django.contrib.auth.models import Group; print({g.name: g.permissions.count() for g in Group.objects.all()})"
 ```
 
-Expected group counts: `user: 3`, `autoconfirmed: 5`, `sysop: 9`, `interface-admin: 3`, `bot: 3`, `suppress: 2`, `bureaucrat: 2`.
+Expected group counts: `user: 3`, `autoconfirmed: 5`, `sysop: 11`, `interface-admin: 3`, `bot: 4`, `suppress: 2`, `bureaucrat: 2`.
 
 ## Settings
 
@@ -85,7 +85,7 @@ Domain responsibilities (from `docs/arch/apps.md`):
 | App | Responsibility |
 | --- | --- |
 | `core` | Pages, revisions, slots, titles, redirects, protection, permissions, services |
-| `user` | Users, groups, permissions, block history, login/logout, watchlist |
+| `user` | Users, groups, permissions, preferences, group grants/expiry, block history, login/logout, email flows, watchlist |
 | `api` | DRF REST API and the MediaWiki `query/edit/move` compatibility adapter |
 | `webui` | Server-rendered read/edit/history/revision/recent-changes/search/file-description/watchlist/paragraph-review routes, sign-in/registration, canonicalization, template expansion, content-model rendering (Markdown or wikitext), the design system (`static/webui/`) and History API fragment navigation (ADR 0017) |
 | `parser` | Rust parse-v1/render-v1/markdown-v1 service with a Python fallback; native Markdown + wikitext compatibility |
@@ -163,7 +163,7 @@ Permissions are attached to the model they govern:
 | Model | Permissions |
 | --- | --- |
 | `core.SiteConfig` | `read`, `edit_interface`, `edit_content_model`, `import_data`, `export_data` |
-| `core.Page` | `edit_page`, `move_page`, `protect_page`, `suppress_page` |
+| `core.Page` | `edit_page`, `move_page`, `protect_page`, `suppress_page`, `patrol_revision`, `autopatrol_revision` |
 | `file.File` | `upload_file`, `move_file` |
 | `user.WikiUser` | `block_user`, `unblock_user`, `change_user_rights`, `send_email`, `bot` |
 

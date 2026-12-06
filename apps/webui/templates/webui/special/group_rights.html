@@ -1,0 +1,44 @@
+{% extends "webui/special/base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Group rights" %} — Djanki{% endblock %}
+
+{% block special %}
+  <header class="doc-head">
+    <h1 class="doc-title">{% translate "Group rights" %}</h1>
+    <p class="doc-subtitle">{% translate "Which permissions each group carries." %}</p>
+  </header>
+
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th scope="col">{% translate "Group" %}</th>
+          <th scope="col">{% translate "Members" %}</th>
+          <th scope="col">{% translate "Permissions" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          <tr>
+            <td>
+              <strong>{{ row.label }}</strong>
+              {% if row.implicit %}<span class="chip">{% translate "implicit" %}</span>{% endif %}
+              <span class="faint">{{ row.name }}</span>
+              {% if row.description %}<p class="field__hint">{{ row.description }}</p>{% endif %}
+            </td>
+            <td class="is-numeric">{{ row.members }}</td>
+            <td>
+              {% if row.permissions %}
+                {% for permission in row.permissions %}<code>{{ permission }}</code>{% if not forloop.last %}, {% endif %}{% endfor %}
+              {% else %}
+                <span class="faint">{% translate "No permissions" %}</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted">{{ everyone.description }}</p>
+{% endblock %}

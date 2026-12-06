@@ -1,7 +1,16 @@
-"""Forms for server-rendered wiki page actions."""
+"""Forms for server-rendered wiki page actions and account management."""
+
+from __future__ import annotations
+
+from typing import cast
 
 from django import forms
+from django.conf import settings
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+
+from apps.user.services.accounts import MIN_PASSWORD_LENGTH
+from apps.user.services.rights import assignable_group_options
 
 
 class EditPageForm(forms.Form):
@@ -89,4 +98,295 @@ class RegisterForm(forms.Form):
         label=_("Password"),
         strip=False,
         widget=forms.PasswordInput(attrs={"class": "input", "autocomplete": "new-password"}),
+    )
+
+
+def language_choices() -> list[tuple[str, str]]:
+    """Return the interface-language choices plus a site-default entry."""
+    return [("", str(_("Site default")))] + [
+        (code, str(label)) for code, label in settings.LANGUAGES
+    ]
+
+
+class PreferencesProfileForm(forms.Form):
+    """Collect the public profile, language and timezone."""
+
+    real_name = forms.CharField(
+        label=_("Real name (optional)"),
+        required=False,
+        max_length=100,
+        widget=forms.TextInput(attrs={"class": "input", "autocomplete": "name"}),
+    )
+    signature = forms.CharField(
+        label=_("Signature"),
+        required=False,
+        max_length=255,
+        help_text=_("Shown when you sign a talk-page message; leave blank for your username."),
+        widget=forms.TextInput(attrs={"class": "input"}),
+    )
+    language = forms.ChoiceField(
+        label=_("Interface language"),
+        required=False,
+        widget=forms.Select(attrs={"class": "input"}),
+    )
+    timezone = forms.CharField(
+        label=_("Timezone"),
+        required=False,
+        max_length=64,
+        help_text=_("An IANA name such as Asia/Shanghai or Europe/Berlin."),
+        widget=forms.TextInput(
+            attrs={"class": "input", "placeholder": "Asia/Shanghai", "list": "timezone-list"}
+        ),
+    )
+
+    def __init__(self, *args, **kwargs):
+        """Populate the language choices at request time."""
+        super().__init__(*args, **kwargs)
+        cast(forms.ChoiceField, self.fields["language"]).choices = language_choices()
+
+
+class PreferencesRecentChangesForm(forms.Form):
+    """Default filters for Special:RecentChanges."""
+
+    days = forms.IntegerField(
+        label=_("Days to show"),
+        min_value=1,
+        max_value=3650,
+        widget=forms.NumberInput(attrs={"class": "input", "min": 1, "max": 3650}),
+    )
+    limit = forms.IntegerField(
+        label=_("Rows to show"),
+        min_value=1,
+        max_value=500,
+        widget=forms.NumberInput(attrs={"class": "input", "min": 1, "max": 500}),
+    )
+    hide_minor = forms.BooleanField(label=_("Hide minor edits"), required=False)
+    hide_bots = forms.BooleanField(label=_("Hide bot edits"), required=False)
+    hide_anons = forms.BooleanField(label=_("Hide anonymous edits"), required=False)
+    hide_patrolled = forms.BooleanField(label=_("Hide patrolled edits"), required=False)
+    hide_myself = forms.BooleanField(label=_("Hide my own edits"), required=False)
+
+
+class PreferencesWatchlistForm(forms.Form):
+    """Display and watch-on-change defaults for the watchlist."""
+
+    days = forms.IntegerField(
+        label=_("Days to show"),
+        min_value=1,
+        max_value=3650,
+        widget=forms.NumberInput(attrs={"class": "input", "min": 1, "max": 3650}),
+    )
+    limit = forms.IntegerField(
+        label=_("Rows to show"),
+        min_value=1,
+        max_value=500,
+        widget=forms.NumberInput(attrs={"class": "input", "min": 1, "max": 500}),
+    )
+    hide_minor = forms.BooleanField(label=_("Hide minor edits"), required=False)
+    hide_bots = forms.BooleanField(label=_("Hide bot edits"), required=False)
+    watch_on_edit = forms.BooleanField(label=_("Watch pages I edit"), required=False)
+    watch_on_create = forms.BooleanField(label=_("Watch pages I create"), required=False)
+
+
+class PreferencesEmailForm(forms.Form):
+    """Email opt-in switches."""
+
+    email_allow = forms.BooleanField(
+        label=_("Allow other users to email me"),
+        required=False,
+    )
+    email_allow_new_users = forms.BooleanField(
+        label=_("Allow email from brand-new users"),
+        required=False,
+    )
+
+
+class EmailAddressForm(forms.Form):
+    """Set a new email address; the change needs confirmation by email."""
+
+    email = forms.EmailField(
+        label=_("Email address"),
+        required=False,
+        widget=forms.EmailInput(attrs={"class": "input", "autocomplete": "email"}),
+    )
+
+
+class ChangePasswordForm(forms.Form):
+    """Change the signed-in user's password with the current one as proof."""
+
+    current_password = forms.CharField(
+        label=_("Current password"),
+        strip=False,
+        widget=forms.PasswordInput(attrs={"class": "input", "autocomplete": "current-password"}),
+    )
+    new_password = forms.CharField(
+        label=_("New password"),
+        strip=False,
+        min_length=MIN_PASSWORD_LENGTH,
+        widget=forms.PasswordInput(attrs={"class": "input", "autocomplete": "new-password"}),
+    )
+    confirm_password = forms.CharField(
+        label=_("Repeat new password"),
+        strip=False,
+        widget=forms.PasswordInput(attrs={"class": "input", "autocomplete": "new-password"}),
+    )
+
+    def clean(self):
+        """Reject mismatched passwords."""
+        cleaned = super().clean() or {}
+        if cleaned.get("new_password") != cleaned.get("confirm_password"):
+            raise forms.ValidationError(_("The two new passwords do not match."))
+        return cleaned
+
+
+class PasswordResetRequestForm(forms.Form):
+    """Ask for a reset link by username or address."""
+
+    identifier = forms.CharField(
+        label=_("Username or email address"),
+        max_length=254,
+        widget=forms.TextInput(attrs={"class": "input", "autocomplete": "username"}),
+    )
+
+
+class SetPasswordForm(forms.Form):
+    """Choose a new password from a reset link."""
+
+    new_password = forms.CharField(
+        label=_("New password"),
+        strip=False,
+        min_length=MIN_PASSWORD_LENGTH,
+        widget=forms.PasswordInput(attrs={"class": "input", "autocomplete": "new-password"}),
+    )
+    confirm_password = forms.CharField(
+        label=_("Repeat new password"),
+        strip=False,
+        widget=forms.PasswordInput(attrs={"class": "input", "autocomplete": "new-password"}),
+    )
+
+    def clean(self):
+        """Reject mismatched passwords."""
+        cleaned = super().clean() or {}
+        if cleaned.get("new_password") != cleaned.get("confirm_password"):
+            raise forms.ValidationError(_("The two new passwords do not match."))
+        return cleaned
+
+
+class EmailUserForm(forms.Form):
+    """Compose a wiki-mediated email."""
+
+    subject = forms.CharField(
+        label=_("Subject"),
+        max_length=200,
+        widget=forms.TextInput(attrs={"class": "input"}),
+    )
+    body = forms.CharField(
+        label=_("Message"),
+        max_length=5000,
+        widget=forms.Textarea(attrs={"class": "textarea", "rows": 8}),
+    )
+
+
+class UserRightsForm(forms.Form):
+    """Add and remove groups for one account."""
+
+    user = forms.CharField(
+        label=_("Username"),
+        max_length=150,
+        widget=forms.TextInput(attrs={"class": "input", "autocomplete": "off"}),
+    )
+    add = forms.MultipleChoiceField(
+        label=_("Add groups"),
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+    )
+    remove = forms.MultipleChoiceField(
+        label=_("Remove groups"),
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+    )
+    reason = forms.CharField(
+        label=_("Reason"),
+        required=False,
+        max_length=255,
+        widget=forms.TextInput(attrs={"class": "input"}),
+    )
+    expires = forms.DateTimeField(
+        label=_("Expiry (optional)"),
+        required=False,
+        help_text=_("Leave blank for an indefinite grant."),
+        widget=forms.DateTimeInput(attrs={"class": "input", "type": "datetime-local"}),
+    )
+
+    def __init__(self, *args, **kwargs):
+        """Populate the assignable group choices."""
+        super().__init__(*args, **kwargs)
+        choices = [(option["name"], option["label"]) for option in assignable_group_options()]
+        cast(forms.MultipleChoiceField, self.fields["add"]).choices = choices
+        cast(forms.MultipleChoiceField, self.fields["remove"]).choices = choices
+
+    def clean_expires(self):
+        """Reject an expiry in the past."""
+        expires = self.cleaned_data.get("expires")
+        if expires is not None and expires <= timezone.now():
+            raise forms.ValidationError(_("The expiry must be in the future."))
+        return expires
+
+    def clean(self):
+        """Reject a group selected for both addition and removal."""
+        cleaned = super().clean() or {}
+        overlap = set(cleaned.get("add") or ()) & set(cleaned.get("remove") or ())
+        if overlap:
+            raise forms.ValidationError(_("A group cannot be added and removed at the same time."))
+        return cleaned
+
+
+class BlockForm(forms.Form):
+    """Place a block on a user, IP address or CIDR range."""
+
+    target = forms.CharField(
+        label=_("User, IP address or range"),
+        max_length=150,
+        widget=forms.TextInput(attrs={"class": "input", "autocomplete": "off"}),
+    )
+    reason = forms.CharField(
+        label=_("Reason"),
+        required=False,
+        max_length=500,
+        widget=forms.TextInput(attrs={"class": "input"}),
+    )
+    expires = forms.DateTimeField(
+        label=_("Expiry (optional)"),
+        required=False,
+        widget=forms.DateTimeInput(attrs={"class": "input", "type": "datetime-local"}),
+    )
+    autoblock = forms.BooleanField(label=_("Autoblock the last used IP"), required=False)
+    no_create = forms.BooleanField(label=_("Prevent account creation"), required=False)
+    soft = forms.BooleanField(
+        label=_("Soft block (reject writes, allow reads)"),
+        required=False,
+        help_text=_("Only applies to IP and range targets."),
+    )
+
+    def clean_expires(self):
+        """Reject an expiry in the past."""
+        expires = self.cleaned_data.get("expires")
+        if expires is not None and expires <= timezone.now():
+            raise forms.ValidationError(_("The expiry must be in the future."))
+        return expires
+
+
+class UnblockForm(forms.Form):
+    """Lift every active block for a user, IP address or range."""
+
+    target = forms.CharField(
+        label=_("User, IP address or range"),
+        max_length=150,
+        widget=forms.TextInput(attrs={"class": "input", "autocomplete": "off"}),
+    )
+    reason = forms.CharField(
+        label=_("Reason"),
+        required=False,
+        max_length=500,
+        widget=forms.TextInput(attrs={"class": "input"}),
     )

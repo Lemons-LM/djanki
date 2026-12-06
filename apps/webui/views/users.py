@@ -1,0 +1,530 @@
+"""Account self-service, contributions and wiki-mediated email."""
+
+from __future__ import annotations
+
+import ipaddress
+from typing import Any
+from urllib.parse import urljoin
+
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth import update_session_auth_hash
+from django.contrib.auth.tokens import default_token_generator
+from django.core.paginator import Paginator
+from django.http import (
+    Http404,
+    HttpRequest,
+    HttpResponse,
+    HttpResponseForbidden,
+    HttpResponseNotAllowed,
+    HttpResponseRedirect,
+)
+from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.encoding import force_bytes, force_str
+from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
+from django.utils.translation import gettext as _
+from django.views.decorators.http import require_GET
+from zoneinfo import ZoneInfo
+
+from apps.core.models.revision import Revision
+from apps.core.namespaces import is_known_namespace, namespace_registry, namespaces_info
+from apps.core.permissions import can, can_review_suppressed
+from apps.core.selectors import active_primary_bindings_prefetch, visible_pages
+from apps.user.exceptions import (
+    EmailUnavailable,
+    InvalidEmailToken,
+    InvalidPreferences,
+)
+from apps.user.models import UserPreferences, WikiUser
+from apps.user.services.email import (
+    confirm_email,
+    email_available,
+    send_email_confirmation,
+    send_password_reset,
+    send_user_email,
+)
+from apps.user.services.preferences import (
+    get_preferences,
+    update_preferences,
+)
+from apps.user.services.rights import user_rights_state
+from apps.webui.forms import (
+    ChangePasswordForm,
+    EmailAddressForm,
+    EmailUserForm,
+    PasswordResetRequestForm,
+    PreferencesEmailForm,
+    PreferencesProfileForm,
+    PreferencesRecentChangesForm,
+    PreferencesWatchlistForm,
+    SetPasswordForm,
+)
+
+PREFERENCES_SECTIONS = ("profile", "recent-changes", "watchlist", "email", "password")
+
+
+def _login_redirect(request: HttpRequest) -> HttpResponse:
+    """Send an anonymous reader to the sign-in page with a safe next target."""
+    target = reverse("wiki-login")
+    return HttpResponseRedirect(f"{target}?next={request.get_full_path()}")
+
+
+def _absolute(request: HttpRequest, name: str, **kwargs) -> str:
+    """Return an absolute URL, honoring ``DJANKI_SITE_URL`` outside a request."""
+    path = reverse(name, kwargs=kwargs)
+    configured = getattr(settings, "DJANKI_SITE_URL", "")
+    if configured:
+        return urljoin(configured.rstrip("/") + "/", path.lstrip("/"))
+    return request.build_absolute_uri(path)
+
+
+def _apply_session_preferences(request: HttpRequest, preferences: UserPreferences) -> None:
+    """Copy language and timezone preferences into the session."""
+    if preferences.language:
+        request.session["_language"] = preferences.language
+    else:
+        request.session.pop("_language", None)
+    if preferences.timezone:
+        request.session["djanki_timezone"] = preferences.timezone
+        timezone.activate(ZoneInfo(preferences.timezone))
+    else:
+        request.session.pop("djanki_timezone", None)
+        timezone.deactivate()
+
+
+def _profile_forms(preferences: UserPreferences) -> dict[str, object]:
+    """Build the five preference-section forms from stored values."""
+    return {
+        "profile_form": PreferencesProfileForm(
+            initial={
+                "real_name": preferences.user.real_name,
+                "signature": preferences.signature,
+                "language": preferences.language,
+                "timezone": preferences.timezone,
+            }
+        ),
+        "recent_changes_form": PreferencesRecentChangesForm(
+            initial={
+                "days": preferences.rc_days,
+                "limit": preferences.rc_limit,
+                "hide_minor": preferences.rc_hide_minor,
+                "hide_bots": preferences.rc_hide_bots,
+                "hide_anons": preferences.rc_hide_anons,
+                "hide_patrolled": preferences.rc_hide_patrolled,
+                "hide_myself": preferences.rc_hide_myself,
+            }
+        ),
+        "watchlist_form": PreferencesWatchlistForm(
+            initial={
+                "days": preferences.watchlist_days,
+                "limit": preferences.watchlist_limit,
+                "hide_minor": preferences.watchlist_hide_minor,
+                "hide_bots": preferences.watchlist_hide_bots,
+                "watch_on_edit": preferences.watch_on_edit,
+                "watch_on_create": preferences.watch_on_create,
+            }
+        ),
+        "email_form": PreferencesEmailForm(
+            initial={
+                "email_allow": preferences.email_allow,
+                "email_allow_new_users": preferences.email_allow_new_users,
+            }
+        ),
+        "email_address_form": EmailAddressForm(initial={"email": preferences.user.email}),
+        "password_form": ChangePasswordForm(),
+    }
+
+
+def preferences_view(request: HttpRequest) -> HttpResponse:
+    """Render and save the signed-in user's preferences."""
+    if not request.user.is_authenticated:
+        return _login_redirect(request)
+    if request.method not in ("GET", "POST"):
+        return HttpResponseNotAllowed(["GET", "POST"])
+
+    section = request.POST.get("section") or request.GET.get("section") or "profile"
+    if section not in PREFERENCES_SECTIONS:
+        section = "profile"
+    user = request.user
+    preferences = get_preferences(user)
+    context = _profile_forms(preferences)
+    context.update(
+        {
+            "section": section,
+            "sections": PREFERENCES_SECTIONS,
+            "preferences": preferences,
+            "rights": user_rights_state(user),
+            "email_available": email_available(),
+            "confirmation_pending": bool(user.email and user.email_confirmed_at is None),
+        }
+    )
+
+    if request.method == "POST":
+        form = _handle_preferences_post(request, section, user, preferences)
+        if isinstance(form, HttpResponse):
+            return form
+        if section == "email":
+            key = "email_address_form" if request.POST.get("action") == "address" else "email_form"
+        else:
+            key = f"{section.replace('-', '_')}_form"
+        context[key] = form
+        if not form.is_valid():
+            context["section"] = section
+
+    return render(request, "webui/preferences.html", context)
+
+
+def _handle_preferences_post(request, section, user, preferences) -> Any:
+    """Dispatch one preference-section save.
+
+    Returns either an ``HttpResponse`` (success/redirect) or the bound form with
+    errors for re-rendering.
+    """
+    form: Any
+    if section == "profile":
+        form = PreferencesProfileForm(request.POST)
+        if form.is_valid():
+            user.real_name = form.cleaned_data["real_name"].strip()
+            user.save(update_fields=["real_name"])
+            try:
+                update_preferences(
+                    user,
+                    signature=form.cleaned_data["signature"],
+                    language=form.cleaned_data["language"],
+                    timezone=form.cleaned_data["timezone"],
+                )
+            except InvalidPreferences as exc:
+                form.add_error(None, exc.message)
+                return form
+            _apply_session_preferences(request, get_preferences(user))
+            messages.success(request, _("Your profile was saved."))
+            return redirect(f"{reverse('wiki-preferences')}?section=profile")
+        return form
+
+    if section == "recent-changes":
+        form = PreferencesRecentChangesForm(request.POST)
+        if form.is_valid():
+            update_preferences(
+                user,
+                rc_days=form.cleaned_data["days"],
+                rc_limit=form.cleaned_data["limit"],
+                rc_hide_minor=form.cleaned_data["hide_minor"],
+                rc_hide_bots=form.cleaned_data["hide_bots"],
+                rc_hide_anons=form.cleaned_data["hide_anons"],
+                rc_hide_patrolled=form.cleaned_data["hide_patrolled"],
+                rc_hide_myself=form.cleaned_data["hide_myself"],
+            )
+            messages.success(request, _("Your recent-changes defaults were saved."))
+            return redirect(f"{reverse('wiki-preferences')}?section=recent-changes")
+        return form
+
+    if section == "watchlist":
+        form = PreferencesWatchlistForm(request.POST)
+        if form.is_valid():
+            update_preferences(
+                user,
+                watchlist_days=form.cleaned_data["days"],
+                watchlist_limit=form.cleaned_data["limit"],
+                watchlist_hide_minor=form.cleaned_data["hide_minor"],
+                watchlist_hide_bots=form.cleaned_data["hide_bots"],
+                watch_on_edit=form.cleaned_data["watch_on_edit"],
+                watch_on_create=form.cleaned_data["watch_on_create"],
+            )
+            messages.success(request, _("Your watchlist defaults were saved."))
+            return redirect(f"{reverse('wiki-preferences')}?section=watchlist")
+        return form
+
+    if section == "email":
+        if request.POST.get("action") == "address":
+            form = EmailAddressForm(request.POST)
+            if form.is_valid():
+                return _save_email_address(request, user, form)
+            return form
+        form = PreferencesEmailForm(request.POST)
+        if form.is_valid():
+            update_preferences(
+                user,
+                email_allow=form.cleaned_data["email_allow"],
+                email_allow_new_users=form.cleaned_data["email_allow_new_users"],
+            )
+            messages.success(request, _("Your email options were saved."))
+            return redirect(f"{reverse('wiki-preferences')}?section=email")
+        return form
+
+    form = ChangePasswordForm(request.POST)
+    if form.is_valid():
+        if not user.check_password(form.cleaned_data["current_password"]):
+            form.add_error("current_password", _("That is not your current password."))
+            return form
+        user.set_password(form.cleaned_data["new_password"])
+        user.save(update_fields=["password"])
+        update_session_auth_hash(request, user)
+        messages.success(request, _("Your password was changed."))
+        return redirect(f"{reverse('wiki-preferences')}?section=password")
+    return form
+
+
+def _save_email_address(request, user, form: EmailAddressForm):
+    """Start an email-address change, or remove the address when cleared."""
+    address = (form.cleaned_data["email"] or "").strip()
+    if not address:
+        user.email = ""
+        user.email_confirmed_at = None
+        user.save(update_fields=["email", "email_confirmed_at"])
+        messages.success(request, _("Your email address was removed."))
+        return redirect(f"{reverse('wiki-preferences')}?section=email")
+
+    if address.casefold() == (user.email or "").casefold() and user.email_confirmed_at:
+        messages.info(request, _("That address is already confirmed."))
+        return redirect(f"{reverse('wiki-preferences')}?section=email")
+    if not email_available():
+        form.add_error(None, _("Email is not enabled on this wiki."))
+        return form
+    try:
+        send_email_confirmation(
+            user=user,
+            new_email=address,
+            confirm_url=_absolute(request, "wiki-confirm-email", token=""),
+        )
+    except EmailUnavailable as exc:
+        form.add_error(None, exc.message)
+        return form
+    messages.success(
+        request,
+        _("A confirmation link was sent. Your address changes when you open it."),
+    )
+    return redirect(f"{reverse('wiki-preferences')}?section=email")
+
+
+def password_reset_request_view(request: HttpRequest) -> HttpResponse:
+    """Send a password-reset link without revealing whether an account exists."""
+    if request.method not in ("GET", "POST"):
+        return HttpResponseNotAllowed(["GET", "POST"])
+    form = PasswordResetRequestForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        identifier = form.cleaned_data["identifier"].strip()
+        users = list(WikiUser.objects.filter(username__iexact=identifier, is_deleted=False))
+        if not users:
+            users = list(WikiUser.objects.filter(email__iexact=identifier, is_deleted=False))
+        for user in users:
+            if not user.is_active or not user.email:
+                continue
+            uid = urlsafe_base64_encode(force_bytes(user.pk))
+            token = default_token_generator.make_token(user)
+            try:
+                send_password_reset(
+                    user=user,
+                    reset_url=_absolute(
+                        request,
+                        "wiki-password-reset-confirm",
+                        uidb64=uid,
+                        token=token,
+                    ),
+                )
+            except EmailUnavailable:
+                pass
+        return render(request, "webui/password_reset_done.html")
+    return render(request, "webui/password_reset.html", {"form": form})
+
+
+def password_reset_confirm_view(request: HttpRequest, uidb64: str, token: str) -> HttpResponse:
+    """Validate a reset link and set a new password."""
+    if request.method not in ("GET", "POST"):
+        return HttpResponseNotAllowed(["GET", "POST"])
+    user = _user_from_uid(uidb64)
+    valid = user is not None and default_token_generator.check_token(user, token)
+    if not valid:
+        return render(
+            request,
+            "webui/password_reset_confirm.html",
+            {"valid": False},
+            status=400,
+        )
+
+    form = SetPasswordForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        assert user is not None
+        user.set_password(form.cleaned_data["new_password"])
+        user.save(update_fields=["password"])
+        messages.success(request, _("Your password was changed. You can sign in now."))
+        return redirect(reverse("wiki-login"))
+    return render(
+        request,
+        "webui/password_reset_confirm.html",
+        {"valid": True, "form": form},
+    )
+
+
+def _user_from_uid(uidb64: str) -> WikiUser | None:
+    """Decode a uidb64 value into an active, non-deleted user."""
+    try:
+        user_id = force_str(urlsafe_base64_decode(uidb64))
+        user = WikiUser.objects.get(pk=user_id)
+    except (TypeError, ValueError, OverflowError, WikiUser.DoesNotExist):
+        return None
+    if user.is_deleted or not user.is_active:
+        return None
+    return user
+
+
+def confirm_email_view(request: HttpRequest, token: str) -> HttpResponse:
+    """Consume an email-confirmation token and report the result."""
+    try:
+        user = confirm_email(token)
+    except InvalidEmailToken:
+        return render(request, "webui/email_confirm.html", {"confirmed": False}, status=400)
+    if request.user.is_authenticated and request.user.pk == user.pk:
+        messages.success(request, _("Your email address is confirmed."))
+        return redirect(f"{reverse('wiki-preferences')}?section=email")
+    messages.success(request, _("This email address is confirmed. Sign in to continue."))
+    return redirect(reverse("wiki-login"))
+
+
+def email_user_view(request: HttpRequest, username: str) -> HttpResponse:
+    """Send one wiki-mediated email to another account."""
+    if not request.user.is_authenticated:
+        return _login_redirect(request)
+    target = WikiUser.objects.filter(username__iexact=username, is_deleted=False).first()
+    if target is None:
+        raise Http404
+    if not can(request.user, "send_email"):
+        return HttpResponseForbidden("You may not send email.")
+    if request.method not in ("GET", "POST"):
+        return HttpResponseNotAllowed(["GET", "POST"])
+
+    form = EmailUserForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            send_user_email(
+                sender=request.user,
+                target=target,
+                subject=form.cleaned_data["subject"],
+                body=form.cleaned_data["body"],
+            )
+        except EmailUnavailable as exc:
+            form.add_error(None, exc.message)
+        else:
+            messages.success(request, _("Your message was sent."))
+            return redirect(reverse("wiki-contributions", kwargs={"username": target.username}))
+
+    return render(
+        request,
+        "webui/email_user.html",
+        {"form": form, "target": target, "email_available": email_available()},
+    )
+
+
+def _page_url(page) -> str | None:
+    """Return the canonical page URL, or ``None`` when the page has no title."""
+    title = page.primary_title
+    if not title:
+        return None
+    name = namespace_registry().get(page.namespace, {}).get("name", "")
+    full = f"{name}:{title}" if name else title
+    return reverse("wiki-page", kwargs={"title": full})
+
+
+def _resolve_contributor(identifier: str):
+    """Return ``(user, author_ip)`` for a username or IP address, or ``(None, None)``."""
+    user = WikiUser.objects.filter(username__iexact=identifier).first()
+    if user is not None:
+        return user, None
+    try:
+        address = str(ipaddress.ip_address(identifier))
+    except ValueError:
+        return None, None
+    if Revision.objects.filter(author__isnull=True, author_ip=address).exists():
+        return None, address
+    return None, None
+
+
+def contributions_view(request: HttpRequest, username: str) -> HttpResponse:
+    """Render a user profile and their visible revisions."""
+    target_user, author_ip = _resolve_contributor(username)
+    if target_user is None and author_ip is None:
+        raise Http404
+
+    namespace = request.GET.get("namespace", "")
+    namespace_filter = int(namespace) if namespace.isdigit() else None
+    if namespace_filter is not None and not is_known_namespace(namespace_filter):
+        namespace_filter = None
+
+    revisions = Revision.objects.filter(
+        deleted=False,
+        page_id__in=visible_pages(request.user).values("pk"),
+    ).select_related("page", "author")
+    if target_user is not None:
+        revisions = revisions.filter(author=target_user)
+    else:
+        revisions = revisions.filter(author__isnull=True, author_ip=author_ip)
+    if namespace_filter is not None:
+        revisions = revisions.filter(page__namespace=namespace_filter)
+    if not can_review_suppressed(request.user):
+        revisions = revisions.filter(suppressed=False)
+    revisions = revisions.prefetch_related(
+        active_primary_bindings_prefetch("page__title_bindings")
+    ).order_by("-created_at", "-pk")
+
+    page_obj = Paginator(revisions, 50).get_page(request.GET.get("page"))
+    rows = [
+        {
+            "revision": revision,
+            "page_url": _page_url(revision.page),
+            "diff_url": reverse("wiki-page", kwargs={"title": _title_for_diff(revision.page)})
+            + f"?diff=prev&oldid={revision.pk}",
+        }
+        for revision in page_obj
+    ]
+
+    profile = None
+    if target_user is not None:
+        edit_count = Revision.objects.filter(author=target_user, deleted=False).count()
+        preferences = UserPreferences.objects.filter(user=target_user).first()
+        profile = {
+            "user": target_user,
+            "groups": list(target_user.groups.order_by("name").values_list("name", flat=True)),
+            "edit_count": edit_count,
+            "blocked": target_user.is_currently_blocked,
+            "joined": target_user.date_joined,
+            "email_allowed": bool(
+                target_user.email
+                and (preferences is None or preferences.email_allow)
+                and request.user.is_authenticated
+                and can(request.user, "send_email")
+            ),
+        }
+
+    return render(
+        request,
+        "webui/contributions.html",
+        {
+            "identifier": target_user.username if target_user is not None else author_ip,
+            "profile": profile,
+            "rows": rows,
+            "page_obj": page_obj,
+            "namespace": namespace_filter,
+            "namespaces": namespaces_info(),
+            "can_block": can(request.user, "block"),
+        },
+    )
+
+
+def _title_for_diff(page) -> str:
+    """Return the URL title used to link a page's diff."""
+    title = page.primary_title or f"Page {page.pk}"
+    name = namespace_registry().get(page.namespace, {}).get("name", "")
+    return f"{name}:{title}" if name else title
+
+
+@require_GET
+def user_page_view(request: HttpRequest, username: str) -> HttpResponse:
+    """Redirect ``/user/<name>`` to the canonical ``User:`` page."""
+    return HttpResponseRedirect(reverse("wiki-page", kwargs={"title": f"User:{username}"}))
+
+
+@require_GET
+def user_talk_view(request: HttpRequest, username: str) -> HttpResponse:
+    """Redirect ``/user/<name>/talk`` to the canonical ``User talk:`` page."""
+    return HttpResponseRedirect(reverse("wiki-page", kwargs={"title": f"User_talk:{username}"}))

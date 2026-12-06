@@ -31,9 +31,19 @@
 | `/paragraphs/{title}/edit` | `paragraphs.paragraph_edit_view` | 提交段落修改或删除 |
 | `/paragraphs/{title}/proposals/{id}/…` | `paragraphs.proposal_*` | 决定、应用或撤回合并提议 |
 | `/r/{revid-or-slug}` | `navigation.revision_view` | 渲染单个修订及其元数据 |
-| `/recent-changes/` | `navigation.recent_changes_view` | 整个 wiki 中最新可见的修订 |
+| `/recent-changes/` | `navigation.recent_changes_view` | 最新可见修订，支持 MediaWiki 风格筛选、字节变化与巡查状态 |
+| `/recent-changes/feed/` | `feeds.RecentChangesFeed` | 最新可见修订的 RSS |
+| `/patrol/{revision_id}` | `navigation.patrol_revision_view` | POST：标记修订为已巡查 |
+| `/preferences/` | `users.preferences_view` | 资料、最近更改、监视列表、邮件与密码分区 |
+| `/password-reset/` 等 | `users.password_reset_*` | 申请与完成密码重置 |
+| `/confirm-email/{token}` | `users.confirm_email_view` | 确认待定邮件地址 |
+| `/contributions/{username}` | `users.contributions_view` | 资料与分页贡献；也接受 IP |
+| `/user/{name}` / `/user/{name}/talk` | `users.user_page_view` / `user_talk_view` | 重定向到用户页/讨论页 |
+| `/user/{name}/email` | `users.email_user_view` | wiki 中介邮件 |
+| `/special/user-rights/` 等 | `special_users.*` | 用户权限、组权限、封禁与解封 |
 | `/search/` | `navigation.search_view` | 搜索表单和分页的当前修订结果 |
-| `/watchlist/` | `navigation.watchlist_view` | 已登录用户监视的页面 |
+| `/watchlist/` | `navigation.watchlist_view` | 已登录用户监视页面的最近更改 |
+| `/watchlist/pages/` | `navigation.watchlist_pages_view` | 监视页面的纯列表 |
 | `/upload/` | `pages.upload_view` | 上传文件并打开其描述页 |
 | `/wiki/Category:{name}` | `navigation.category_view` | 分类描述和可见成员页面 |
 | `/watch/{title}` | `pages.watch_view` | POST：在监视列表中添加/移除页面 |

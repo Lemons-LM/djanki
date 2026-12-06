@@ -35,6 +35,19 @@ MIME）、被链接最多的文件、未使用/被嵌入最多的模板、未使
 `/special/version/` 和 `/special/namespaces/` 是基于相同投影构建的定制视图；
 `/special/random/` 重定向到一个随机的可见页面。
 
+## 用户与权限页面
+
+| 路由 | 权限 | 行为 |
+| --- | --- | --- |
+| `/special/user-rights/` | `user.change_user_rights` | 载入账户，带原因与可选过期添加/移除用户组，并显示授权历史 |
+| `/special/group-rights/` | `core.read` | 带标签、描述与成员数的组 × 权限矩阵 |
+| `/special/block/` | `user.block_user` | 封禁用户名、IP 或 CIDR 范围，支持原因、过期、自动封禁、禁止创建与软封禁 |
+| `/special/unblock/` | `user.unblock_user` | 解除用户名、IP 或 CIDR 范围的生效封禁 |
+
+这些页面调用 `apps.user.services.rights` 与 `apps.user.services.blocks`，不增加新的写
+路径。`users` 列表接受 `prefix` 与 `group` 参数，`active-users`/`users` 行链接到
+`/contributions/<name>`。
+
 ## 维护操作
 
 `GET /special/maintenance/` 列出六项操作：重建标题绑定、分类绑定、链接绑定、文件使用

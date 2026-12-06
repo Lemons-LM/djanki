@@ -6,6 +6,12 @@ from rest_framework.test import APIClient
 from tests.factories import make_page, make_user
 
 
+@pytest.fixture(autouse=True)
+def _locmem_email(settings):
+    """Capture outgoing mail in ``django.core.mail.outbox`` during tests."""
+    settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+
+
 @pytest.fixture
 def user(db):
     """Return a superuser for service-level tests."""

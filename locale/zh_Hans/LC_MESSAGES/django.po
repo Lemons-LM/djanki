@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Djanki\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 19:10+0800\n"
+"POT-Creation-Date: 2026-12-06 12:00+0800\n"
 "PO-Revision-Date: 2026-12-05 19:10+0800\n"
 "Last-Translator: Djanki\n"
 "Language-Team: Simplified Chinese\n"
@@ -12,730 +12,2003 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-
+#: apps/api/errors.py:27
 msgid "Validation failed"
 msgstr "校验失败"
 
+#: apps/special/migrations/0001_initial.py:34
+#: apps/special/models/operation.py:12 apps/special/views/operations.py:22
 msgid "Event"
 msgstr "事件"
 
+#: apps/special/migrations/0001_initial.py:42
+#: apps/special/models/operation.py:13 apps/special/views/operations.py:19
 msgid "Target type"
 msgstr "目标类型"
 
+#: apps/special/migrations/0001_initial.py:51
+#: apps/special/models/operation.py:14 apps/special/views/operations.py:20
 msgid "Target ID"
 msgstr "目标 ID"
 
+#: apps/special/migrations/0001_initial.py:61
+#: apps/special/models/operation.py:16 apps/special/views/operations.py:21
 msgid "Target title"
 msgstr "目标标题"
 
+#: apps/special/migrations/0001_initial.py:70
+#: apps/special/models/operation.py:26
 msgid "Actor name"
 msgstr "操作者名称"
 
+#: apps/special/migrations/0001_initial.py:79
+#: apps/special/models/operation.py:27 apps/webui/forms.py:307
+#: apps/webui/forms.py:353 apps/webui/forms.py:388
+#: apps/webui/templates/webui/special/block.html:32
 msgid "Reason"
 msgstr "原因"
 
+#: apps/special/migrations/0001_initial.py:87
+#: apps/special/models/operation.py:28
 msgid "Details"
 msgstr "详情"
 
+#: apps/special/migrations/0001_initial.py:95
+#: apps/special/models/operation.py:29
 msgid "Created at"
 msgstr "创建时间"
 
+#: apps/special/migrations/0001_initial.py:106
+#: apps/special/models/operation.py:24
 msgid "Actor"
 msgstr "操作者"
 
+#: apps/special/migrations/0001_initial.py:111
+#: apps/special/models/operation.py:32 apps/special/tests.py:62
 msgid "Operation log"
 msgstr "操作日志"
 
+#: apps/special/migrations/0001_initial.py:112
+#: apps/special/models/operation.py:33
 msgid "Operation logs"
 msgstr "操作日志"
 
+#: apps/special/views/operations.py:23
 msgid "Since"
 msgstr "起始时间"
 
+#: apps/special/views/operations.py:24
 msgid "Until"
 msgstr "结束时间"
 
+#: apps/special/views/operations.py:31
 msgid "Must be at or after since"
 msgstr "必须不早于起始时间"
 
+#: apps/special/views/operations.py:67
 msgid "You may not read operation history"
 msgstr "你没有查看操作历史的权限"
 
+#: apps/webui/forms.py:18
 msgid "Page content"
 msgstr "页面内容"
 
+#: apps/webui/forms.py:32 apps/webui/templates/webui/paragraphs.html:78
 msgid "Edit summary"
 msgstr "编辑摘要"
 
+#: apps/webui/forms.py:38 apps/webui/templates/webui/paragraphs.html:84
 msgid "What did you change?"
 msgstr "你改了什么？"
 
+#: apps/webui/forms.py:49
 msgid "File"
 msgstr "文件"
 
+#: apps/webui/forms.py:53
 msgid "File name"
 msgstr "文件名"
 
+#: apps/webui/forms.py:59
 msgid "Comment"
 msgstr "备注"
 
+#: apps/webui/forms.py:70 apps/webui/forms.py:86 apps/webui/forms.py:292
+#: apps/webui/templates/webui/preferences.html:25
 msgid "Username"
 msgstr "用户名"
 
+#: apps/webui/forms.py:75 apps/webui/forms.py:96
+#: apps/webui/templates/webui/preferences.html:19
 msgid "Password"
 msgstr "密码"
 
+#: apps/webui/forms.py:91
 msgid "Email (optional)"
 msgstr "邮箱（可选）"
 
+#: apps/webui/forms.py:104
+msgid "Site default"
+msgstr "站点默认"
+
+#: apps/webui/forms.py:113
+#, fuzzy
+#| msgid "Email (optional)"
+msgid "Real name (optional)"
+msgstr "邮箱（可选）"
+
+#: apps/webui/forms.py:119
+msgid "Signature"
+msgstr "签名"
+
+#: apps/webui/forms.py:122
+msgid "Shown when you sign a talk-page message; leave blank for your username."
+msgstr "在讨论页留言签名时显示；留空则使用用户名。"
+
+#: apps/webui/forms.py:126
+msgid "Interface language"
+msgstr "界面语言"
+
+#: apps/webui/forms.py:131
+msgid "Timezone"
+msgstr "时区"
+
+#: apps/webui/forms.py:134
+msgid "An IANA name such as Asia/Shanghai or Europe/Berlin."
+msgstr "IANA 名称，例如 Asia/Shanghai 或 Europe/Berlin。"
+
+#: apps/webui/forms.py:150 apps/webui/forms.py:172
+msgid "Days to show"
+msgstr "显示天数"
+
+#: apps/webui/forms.py:156 apps/webui/forms.py:178
+msgid "Rows to show"
+msgstr "显示行数"
+
+#: apps/webui/forms.py:161 apps/webui/forms.py:183
+msgid "Hide minor edits"
+msgstr "隐藏小编辑"
+
+#: apps/webui/forms.py:162 apps/webui/forms.py:184
+msgid "Hide bot edits"
+msgstr "隐藏机器人编辑"
+
+#: apps/webui/forms.py:163
+msgid "Hide anonymous edits"
+msgstr "隐藏匿名编辑"
+
+#: apps/webui/forms.py:164
+msgid "Hide patrolled edits"
+msgstr "隐藏已巡查编辑"
+
+#: apps/webui/forms.py:165
+msgid "Hide my own edits"
+msgstr "隐藏我自己的编辑"
+
+#: apps/webui/forms.py:185
+#, fuzzy
+#| msgid "Search pages"
+msgid "Watch pages I edit"
+msgstr "搜索页面"
+
+#: apps/webui/forms.py:186
+msgid "Watch pages I create"
+msgstr "监视我创建的页面"
+
+#: apps/webui/forms.py:193
+msgid "Allow other users to email me"
+msgstr "允许其他用户给我发电子邮件"
+
+#: apps/webui/forms.py:197
+msgid "Allow email from brand-new users"
+msgstr "允许新用户给我发电子邮件"
+
+#: apps/webui/forms.py:206 apps/webui/templates/webui/preferences.html:88
+msgid "Email address"
+msgstr "电子邮件地址"
+
+#: apps/webui/forms.py:216
+msgid "Current password"
+msgstr "当前密码"
+
+#: apps/webui/forms.py:221 apps/webui/forms.py:254
+#, fuzzy
+#| msgid "Password"
+msgid "New password"
+msgstr "密码"
+
+#: apps/webui/forms.py:227 apps/webui/forms.py:260
+msgid "Repeat new password"
+msgstr "重复新密码"
+
+#: apps/webui/forms.py:236 apps/webui/forms.py:269
+#, fuzzy
+#| msgid "That username and password do not match."
+msgid "The two new passwords do not match."
+msgstr "用户名与密码不匹配。"
+
+#: apps/webui/forms.py:244
+msgid "Username or email address"
+msgstr "用户名或电子邮件地址"
+
+#: apps/webui/forms.py:277
+#, fuzzy
+#| msgid "Reject"
+msgid "Subject"
+msgstr "拒绝"
+
+#: apps/webui/forms.py:282
+msgid "Message"
+msgstr "消息"
+
+#: apps/webui/forms.py:297
+msgid "Add groups"
+msgstr "添加用户组"
+
+#: apps/webui/forms.py:302
+msgid "Remove groups"
+msgstr "移除用户组"
+
+#: apps/webui/forms.py:313 apps/webui/forms.py:359
+#, fuzzy
+#| msgid "Email (optional)"
+msgid "Expiry (optional)"
+msgstr "邮箱（可选）"
+
+#: apps/webui/forms.py:315
+msgid "Leave blank for an indefinite grant."
+msgstr "留空表示永久授予。"
+
+#: apps/webui/forms.py:330 apps/webui/forms.py:375
+msgid "The expiry must be in the future."
+msgstr "到期时间必须在未来。"
+
+#: apps/webui/forms.py:339
+msgid "A group cannot be added and removed at the same time."
+msgstr "同一用户组不能同时添加和移除。"
+
+#: apps/webui/forms.py:348 apps/webui/forms.py:383
+msgid "User, IP address or range"
+msgstr "用户、IP 地址或范围"
+
+#: apps/webui/forms.py:363
+msgid "Autoblock the last used IP"
+msgstr "自动封禁最近使用的 IP"
+
+#: apps/webui/forms.py:364
+msgid "Prevent account creation"
+msgstr "阻止创建账户"
+
+#: apps/webui/forms.py:366
+msgid "Soft block (reject writes, allow reads)"
+msgstr "软封禁（拒绝写入，允许阅读）"
+
+#: apps/webui/forms.py:368
+msgid "Only applies to IP and range targets."
+msgstr "仅适用于 IP 和范围目标。"
+
+#: apps/webui/templates/webui/_language_switch.html:11
 msgid "Language"
 msgstr "语言"
 
+#: apps/webui/templates/webui/_language_switch.html:18
+#: apps/webui/templates/webui/contributions.html:51
+#: apps/webui/templates/webui/paragraphs.html:124
+#: apps/webui/templates/webui/recent_changes.html:58
+#: apps/webui/templates/webui/watchlist.html:38
 msgid "Change"
 msgstr "切换"
 
+#: apps/webui/templates/webui/_pager.html:8
 msgid "Pagination"
 msgstr "分页"
 
+#: apps/webui/templates/webui/_pager.html:10
+#, python-format
 msgid "Page %(number)s of %(total)s"
 msgstr "第 %(number)s 页，共 %(total)s 页"
 
+#: apps/webui/templates/webui/_site_nav.html:8
 msgid "Site navigation"
 msgstr "站点导航"
 
+#: apps/webui/templates/webui/_site_nav.html:9
 msgid "Navigate"
 msgstr "浏览"
 
+#: apps/webui/templates/webui/_site_nav.html:13
+#: apps/webui/templates/webui/base.html:105
+#: apps/webui/templates/webui/preferences.html:16
+#: apps/webui/templates/webui/preferences.html:56
+#: apps/webui/templates/webui/recent_changes.html:4
+#: apps/webui/templates/webui/recent_changes.html:9
 msgid "Recent changes"
 msgstr "最近更改"
 
+#: apps/webui/templates/webui/_site_nav.html:18
+#: apps/webui/templates/webui/preferences.html:17
+#: apps/webui/templates/webui/preferences.html:73
+#: apps/webui/templates/webui/watchlist.html:4
+#: apps/webui/templates/webui/watchlist.html:9
 msgid "Watchlist"
 msgstr "监视列表"
 
+#: apps/webui/templates/webui/_site_nav.html:22
+msgid "My contributions"
+msgstr "我的贡献"
+
+#: apps/webui/templates/webui/_site_nav.html:26
+#: apps/webui/templates/webui/base.html:59
+#: apps/webui/templates/webui/preferences.html:4
+#: apps/webui/templates/webui/preferences.html:10
+msgid "Preferences"
+msgstr "偏好设置"
+
+#: apps/webui/templates/webui/_site_nav.html:31
+#: apps/webui/templates/webui/base.html:53
+#: apps/webui/templates/webui/base.html:106
+#: apps/webui/templates/webui/home.html:26
+#: apps/webui/templates/webui/search.html:4
+#: apps/webui/templates/webui/search.html:9
 msgid "Search"
 msgstr "搜索"
 
+#: apps/webui/templates/webui/_site_nav.html:35
+#: apps/webui/templates/webui/special/index.html:32
 msgid "Tools"
 msgstr "工具"
 
+#: apps/webui/templates/webui/_site_nav.html:39
+#: apps/webui/templates/webui/base.html:104
+#: apps/webui/templates/webui/home.html:72
+#: apps/webui/templates/webui/special/base.html:6
+#: apps/webui/templates/webui/special/index.html:4
+#: apps/webui/templates/webui/special/index.html:8
 msgid "Special pages"
 msgstr "特殊页面"
 
+#: apps/webui/templates/webui/_site_nav.html:44
+#: apps/webui/templates/webui/upload.html:45
 msgid "Upload"
 msgstr "上传"
 
+#: apps/webui/templates/webui/base.html:8
 msgid "A wiki engine where every page is a document with a history."
 msgstr "一个把每个页面都当作带修订历史的文档来对待的 Wiki 引擎。"
 
+#: apps/webui/templates/webui/base.html:34
 msgid "Skip to content"
 msgstr "跳到正文"
 
+#: apps/webui/templates/webui/base.html:42
+#: apps/webui/templates/webui/base.html:49
+#: apps/webui/templates/webui/home.html:16
+#: apps/webui/templates/webui/home.html:22
 msgid "Search pages"
 msgstr "搜索页面"
 
+#: apps/webui/templates/webui/base.html:62
 msgid "Sign out"
 msgstr "退出登录"
 
+#: apps/webui/templates/webui/base.html:65
+#: apps/webui/templates/webui/login.html:4
+#: apps/webui/templates/webui/login.html:5
+#: apps/webui/templates/webui/login.html:11
+#: apps/webui/templates/webui/login.html:36
 msgid "Sign in"
 msgstr "登录"
 
+#: apps/webui/templates/webui/base.html:71
 msgid "Menu"
 msgstr "菜单"
 
+#: apps/webui/templates/webui/base.html:102
 msgid "Djanki — a free wiki engine under GPL-3.0."
 msgstr "Djanki —— 以 GPL-3.0 发布的自由 Wiki 引擎。"
 
+#: apps/webui/templates/webui/category.html:10
 msgid "Category"
 msgstr "分类"
 
+#: apps/webui/templates/webui/category.html:12
 msgid "Edit category description"
 msgstr "编辑分类说明"
 
+#: apps/webui/templates/webui/category.html:13
+#: apps/webui/templates/webui/special/category_tree.html:4
+#: apps/webui/templates/webui/special/category_tree.html:8
+#: apps/webui/templates/webui/special/index.html:39
 msgid "Category tree"
 msgstr "分类树"
 
+#: apps/webui/templates/webui/category.html:18
+#: apps/webui/templates/webui/page.html:64
 msgid "Pages in this category"
 msgstr "本分类下的页面"
 
+#: apps/webui/templates/webui/category.html:19
+#: apps/webui/templates/webui/home.html:11
+#, python-format
 msgid "%(counter)s page"
 msgid_plural "%(counter)s pages"
 msgstr[0] "%(counter)s 个页面"
 
+#: apps/webui/templates/webui/category.html:32
 msgid "No pages in this category"
 msgstr "本分类下还没有页面"
 
+#: apps/webui/templates/webui/category.html:33
 msgid "A page joins a category by listing it in its categories property."
 msgstr "页面通过在自己的分类属性中列出分类来加入分类。"
 
-msgid "Changes to %(title)s"
-msgstr "%(title)s 的更改"
+#: apps/webui/templates/webui/contributions.html:4
+#, python-format
+msgid "Contributions of %(name)s"
+msgstr "%(name)s 的贡献"
 
-msgid "From revision %(old)s to revision %(new)s."
-msgstr "从修订 %(old)s 到修订 %(new)s。"
+#: apps/webui/templates/webui/contributions.html:10
+msgid "Contributions"
+msgstr "贡献"
 
-msgid "View the newer revision"
-msgstr "查看较新的修订"
+#: apps/webui/templates/webui/contributions.html:13
+#, fuzzy
+#| msgid "Username"
+msgid "User page"
+msgstr "用户名"
 
-msgid "View the older revision"
-msgstr "查看较旧的修订"
+#: apps/webui/templates/webui/contributions.html:14
+msgid "Talk"
+msgstr "讨论"
 
-msgid "No textual difference"
-msgstr "没有文本差异"
+#: apps/webui/templates/webui/contributions.html:15
+#: apps/webui/templates/webui/preferences.html:18
+msgid "Email"
+msgstr "电子邮件"
 
-msgid "The two revisions have the same text in this slot."
-msgstr "两个修订在这个槽位中的文本相同。"
+#: apps/webui/templates/webui/contributions.html:16
+#, fuzzy
+#| msgid "locked"
+msgid "Block"
+msgstr "已锁定"
 
-msgid "Editing %(title)s"
-msgstr "正在编辑 %(title)s"
+#: apps/webui/templates/webui/contributions.html:23
+msgid "Groups"
+msgstr "用户组"
 
-msgid "Back to the page"
-msgstr "返回页面"
+#: apps/webui/templates/webui/contributions.html:24
+#, fuzzy
+#| msgid "Edit"
+msgid "Edits"
+msgstr "编辑"
 
-msgid "Your changes were not saved"
-msgstr "你的修改没有保存"
+#: apps/webui/templates/webui/contributions.html:25
+#: apps/webui/templates/webui/preferences.html:28
+msgid "Registered"
+msgstr "注册时间"
 
-msgid "The whole page is replaced by what you save here."
-msgstr "保存后，整页内容会被这里的文本替换。"
+#: apps/webui/templates/webui/contributions.html:26
+#, fuzzy
+#| msgid "Statistics"
+msgid "Status"
+msgstr "统计"
 
-msgid "One line, shown in the history and in recent changes."
-msgstr "一句话，会显示在历史与最近更改中。"
+#: apps/webui/templates/webui/contributions.html:26
+#, fuzzy
+#| msgid "locked"
+msgid "blocked"
+msgstr "已锁定"
 
-msgid "Publish changes"
-msgstr "发布更改"
+#: apps/webui/templates/webui/contributions.html:32
+#: apps/webui/templates/webui/special/page_info.html:27
+msgid "Namespace"
+msgstr "命名空间"
 
-msgid "Cancel"
-msgstr "取消"
+#: apps/webui/templates/webui/contributions.html:34
+msgid "All"
+msgstr "全部"
 
-msgid "Editing revision %(rev)s"
-msgstr "正在编辑修订 %(rev)s"
+#: apps/webui/templates/webui/contributions.html:36
+#, fuzzy
+#| msgid "(main)"
+msgid "(Main)"
+msgstr "（主）"
 
-msgid "File description"
-msgstr "文件说明"
+#: apps/webui/templates/webui/contributions.html:40
+#: apps/webui/templates/webui/special/list.html:21
+msgid "Filter"
+msgstr "筛选"
 
-msgid "Download"
-msgstr "下载"
-
-msgid "File facts"
-msgstr "文件信息"
-
-msgid "Original name"
-msgstr "原始文件名"
-
-msgid "Size"
-msgstr "大小"
-
-msgid "Type"
-msgstr "类型"
-
-msgid "Versions"
-msgstr "版本数"
-
-msgid "Uploaded"
-msgstr "上传时间"
-
-msgid "Checksum"
-msgstr "校验和"
-
-msgid "Pages show this file by linking to it with its File: title."
-msgstr "页面通过链接到该文件的 File: 标题来展示它。"
-
-msgid "History of %(title)s"
-msgstr "%(title)s 的历史"
-
-msgid "Revision history"
-msgstr "修订历史"
-
-msgid "Paragraphs"
-msgstr "段落"
-
+#: apps/webui/templates/webui/contributions.html:48
+#: apps/webui/templates/webui/history.html:22
 msgid "Date"
 msgstr "日期"
 
-msgid "Editor"
-msgstr "编辑者"
+#: apps/webui/templates/webui/contributions.html:49
+#: apps/webui/templates/webui/recent_changes.html:59
+#: apps/webui/templates/webui/watchlist.html:39
+msgid "Page"
+msgstr "页面"
 
+#: apps/webui/templates/webui/contributions.html:50
+#: apps/webui/templates/webui/history.html:24
+#: apps/webui/templates/webui/recent_changes.html:62
+#: apps/webui/templates/webui/watchlist.html:42
 msgid "Summary"
 msgstr "摘要"
 
-msgid "Revision"
-msgstr "修订"
+#: apps/webui/templates/webui/contributions.html:58
+#: apps/webui/templates/webui/home.html:46
+msgid "Untitled"
+msgstr "无标题"
 
-msgid "Unknown"
-msgstr "未知"
-
+#: apps/webui/templates/webui/contributions.html:60
+#: apps/webui/templates/webui/history.html:43
+#: apps/webui/templates/webui/recent_changes.html:95
+#: apps/webui/templates/webui/watchlist.html:59
 msgid "No edit summary"
 msgstr "无编辑摘要"
 
+#: apps/webui/templates/webui/contributions.html:61
+#: apps/webui/templates/webui/history.html:44
+#: apps/webui/templates/webui/revision.html:54
 msgid "minor"
 msgstr "小编辑"
 
+#: apps/webui/templates/webui/contributions.html:62
+#: apps/webui/templates/webui/history.html:45
+#: apps/webui/templates/webui/revision.html:55
 msgid "bot"
 msgstr "机器人"
 
-msgid "suppressed"
-msgstr "已隐藏"
+#: apps/webui/templates/webui/contributions.html:63
+#: apps/webui/templates/webui/history.html:46
+#: apps/webui/templates/webui/revision.html:56
+msgid "patrolled"
+msgstr "已巡查"
 
-msgid "compare"
-msgstr "对比"
+#: apps/webui/templates/webui/contributions.html:66
+#: apps/webui/templates/webui/recent_changes.html:69
+#: apps/webui/templates/webui/watchlist.html:49
+msgid "diff"
+msgstr "差异"
 
+#: apps/webui/templates/webui/contributions.html:74
+#: apps/webui/templates/webui/history.html:59
+#: apps/webui/templates/webui/recent_changes.html:109
+#: apps/webui/templates/webui/special/list.html:51
+#: apps/webui/templates/webui/watchlist.html:65
 msgid "Newer"
 msgstr "较新"
 
+#: apps/webui/templates/webui/contributions.html:75
+#: apps/webui/templates/webui/history.html:60
+#: apps/webui/templates/webui/recent_changes.html:110
+#: apps/webui/templates/webui/special/list.html:52
+#: apps/webui/templates/webui/watchlist.html:66
 msgid "Older"
 msgstr "较旧"
 
+#: apps/webui/templates/webui/contributions.html:79
+msgid "No contributions"
+msgstr "没有贡献"
+
+#: apps/webui/templates/webui/contributions.html:80
+msgid "This account has not edited any page this wiki shows you."
+msgstr "此账户没有编辑过本 wiki 向你展示的任何页面。"
+
+#: apps/webui/templates/webui/diff.html:4
+#: apps/webui/templates/webui/diff.html:9
+#, python-format
+msgid "Changes to %(title)s"
+msgstr "%(title)s 的更改"
+
+#: apps/webui/templates/webui/diff.html:11
+#, python-format
+msgid "From revision %(old)s to revision %(new)s."
+msgstr "从修订 %(old)s 到修订 %(new)s。"
+
+#: apps/webui/templates/webui/diff.html:14
+msgid "View the newer revision"
+msgstr "查看较新的修订"
+
+#: apps/webui/templates/webui/diff.html:15
+msgid "View the older revision"
+msgstr "查看较旧的修订"
+
+#: apps/webui/templates/webui/diff.html:29
+msgid "No textual difference"
+msgstr "没有文本差异"
+
+#: apps/webui/templates/webui/diff.html:30
+msgid "The two revisions have the same text in this slot."
+msgstr "两个修订在这个槽位中的文本相同。"
+
+#: apps/webui/templates/webui/edit.html:4
+#: apps/webui/templates/webui/edit.html:9
+#, python-format
+msgid "Editing %(title)s"
+msgstr "正在编辑 %(title)s"
+
+#: apps/webui/templates/webui/edit.html:11
+#: apps/webui/templates/webui/history.html:12
+#: apps/webui/templates/webui/paragraphs.html:12
+#: apps/webui/templates/webui/revision.html:39
+msgid "Back to the page"
+msgstr "返回页面"
+
+#: apps/webui/templates/webui/edit.html:17
+msgid "Your changes were not saved"
+msgstr "你的修改没有保存"
+
+#: apps/webui/templates/webui/edit.html:30
+msgid "The whole page is replaced by what you save here."
+msgstr "保存后，整页内容会被这里的文本替换。"
+
+#: apps/webui/templates/webui/edit.html:37
+msgid "One line, shown in the history and in recent changes."
+msgstr "一句话，会显示在历史与最近更改中。"
+
+#: apps/webui/templates/webui/edit.html:41
+msgid "Publish changes"
+msgstr "发布更改"
+
+#: apps/webui/templates/webui/edit.html:42
+#: apps/webui/templates/webui/upload.html:46
+msgid "Cancel"
+msgstr "取消"
+
+#: apps/webui/templates/webui/edit.html:45
+#, python-format
+msgid "Editing revision %(rev)s"
+msgstr "正在编辑修订 %(rev)s"
+
+#: apps/webui/templates/webui/email_confirm.html:4
+#: apps/webui/templates/webui/email_confirm.html:10
+#, fuzzy
+#| msgid "Email (optional)"
+msgid "Email confirmation"
+msgstr "邮箱（可选）"
+
+#: apps/webui/templates/webui/email_confirm.html:13
+#: apps/webui/views/users.py:377
+msgid "Your email address is confirmed."
+msgstr "你的电子邮件地址已确认。"
+
+#: apps/webui/templates/webui/email_confirm.html:16
+msgid ""
+"That confirmation link is invalid or has expired. Request a new one from "
+"your preferences."
+msgstr ""
+
+#: apps/webui/templates/webui/email_confirm.html:19
+msgid "Back to preferences"
+msgstr "返回偏好设置"
+
+#: apps/webui/templates/webui/email_user.html:4
+#: apps/webui/templates/webui/email_user.html:10
+#, fuzzy, python-format
+#| msgid "Email (optional)"
+msgid "Email %(name)s"
+msgstr "邮箱（可选）"
+
+#: apps/webui/templates/webui/email_user.html:11
+msgid ""
+"The wiki sends this message; neither address is shown to the other side."
+msgstr ""
+
+#: apps/webui/templates/webui/email_user.html:15
+#: apps/webui/templates/webui/preferences.html:102
+msgid "Email is disabled on this wiki."
+msgstr "本 wiki 已禁用电子邮件。"
+
+#: apps/webui/templates/webui/email_user.html:23
+msgid "Send message"
+msgstr "发送消息"
+
+#: apps/webui/templates/webui/email_user.html:24
+msgid "Back to contributions"
+msgstr "返回贡献"
+
+#: apps/webui/templates/webui/file.html:10
+msgid "File description"
+msgstr "文件说明"
+
+#: apps/webui/templates/webui/file.html:12
+msgid "Download"
+msgstr "下载"
+
+#: apps/webui/templates/webui/file.html:17
+msgid "File facts"
+msgstr "文件信息"
+
+#: apps/webui/templates/webui/file.html:19
+msgid "Original name"
+msgstr "原始文件名"
+
+#: apps/webui/templates/webui/file.html:20
+msgid "Size"
+msgstr "大小"
+
+#: apps/webui/templates/webui/file.html:21
+msgid "Type"
+msgstr "类型"
+
+#: apps/webui/templates/webui/file.html:22
+msgid "Versions"
+msgstr "版本数"
+
+#: apps/webui/templates/webui/file.html:23
+msgid "Uploaded"
+msgstr "上传时间"
+
+#: apps/webui/templates/webui/file.html:25
+msgid "Checksum"
+msgstr "校验和"
+
+#: apps/webui/templates/webui/file.html:30
+msgid "Pages show this file by linking to it with its File: title."
+msgstr "页面通过链接到该文件的 File: 标题来展示它。"
+
+#: apps/webui/templates/webui/history.html:4
+#, python-format
+msgid "History of %(title)s"
+msgstr "%(title)s 的历史"
+
+#: apps/webui/templates/webui/history.html:10
+#: apps/webui/templates/webui/page.html:87
+msgid "Revision history"
+msgstr "修订历史"
+
+#: apps/webui/templates/webui/history.html:13
+#: apps/webui/templates/webui/page.html:41
+#: apps/webui/templates/webui/paragraphs.html:22
+msgid "Paragraphs"
+msgstr "段落"
+
+#: apps/webui/templates/webui/history.html:23
+#: apps/webui/templates/webui/recent_changes.html:61
+#: apps/webui/templates/webui/watchlist.html:41
+msgid "Editor"
+msgstr "编辑者"
+
+#: apps/webui/templates/webui/history.html:25
+#: apps/webui/templates/webui/revision.html:31
+msgid "Revision"
+msgstr "修订"
+
+#: apps/webui/templates/webui/history.html:39
+#: apps/webui/templates/webui/recent_changes.html:88
+#: apps/webui/templates/webui/revision.html:26
+msgid "talk"
+msgstr "讨论"
+
+#: apps/webui/templates/webui/history.html:40
+#: apps/webui/templates/webui/page.html:25
+#: apps/webui/templates/webui/recent_changes.html:91
+#: apps/webui/templates/webui/revision.html:27
+#: apps/webui/templates/webui/watchlist.html:58
+msgid "Unknown"
+msgstr "未知"
+
+#: apps/webui/templates/webui/history.html:46
+#: apps/webui/templates/webui/recent_changes.html:74
+#: apps/webui/templates/webui/revision.html:56
+msgid "unpatrolled"
+msgstr "未巡查"
+
+#: apps/webui/templates/webui/history.html:47
+#: apps/webui/templates/webui/revision.html:57
+msgid "suppressed"
+msgstr "已隐藏"
+
+#: apps/webui/templates/webui/history.html:50
+msgid "compare"
+msgstr "对比"
+
+#: apps/webui/templates/webui/history.html:64
 msgid "No revisions yet"
 msgstr "还没有修订"
 
+#: apps/webui/templates/webui/history.html:65
 msgid "This page has never been saved."
 msgstr "这个页面从未保存过。"
 
+#: apps/webui/templates/webui/home.html:12
+#, python-format
 msgid "%(counter)s save"
 msgid_plural "%(counter)s saves"
 msgstr[0] "%(counter)s 次保存"
 
+#: apps/webui/templates/webui/home.html:32
 msgid "Start here"
 msgstr "从这里开始"
 
+#: apps/webui/templates/webui/home.html:33
 msgid "The page this wiki wants you to read first."
 msgstr "这个 Wiki 希望你首先阅读的页面。"
 
+#: apps/webui/templates/webui/home.html:34
 msgid "Read the main page"
 msgstr "阅读首页正文"
 
+#: apps/webui/templates/webui/home.html:39
 msgid "Recently changed"
 msgstr "最近更改"
 
-msgid "Untitled"
-msgstr "无标题"
-
+#: apps/webui/templates/webui/home.html:57
+#: apps/webui/templates/webui/watchlist.html:13
 msgid "All recent changes"
 msgstr "全部最近更改"
 
+#: apps/webui/templates/webui/home.html:60
 msgid "Nothing has been written yet"
 msgstr "还没有任何内容"
 
+#: apps/webui/templates/webui/home.html:61
 msgid "The first save on this wiki will appear here."
 msgstr "这个 Wiki 的第一次保存会出现在这里。"
 
+#: apps/webui/templates/webui/home.html:67
 msgid "Browse"
 msgstr "浏览"
 
+#: apps/webui/templates/webui/home.html:69
 msgid "All pages"
 msgstr "所有页面"
 
+#: apps/webui/templates/webui/home.html:70
 msgid "New pages"
 msgstr "新页面"
 
+#: apps/webui/templates/webui/home.html:71
+#: apps/webui/templates/webui/special/index.html:43
 msgid "Random page"
 msgstr "随机页面"
 
+#: apps/webui/templates/webui/login.html:12
 msgid "Every save is signed. Signing in puts your name on yours."
 msgstr "每次保存都会署名。登录后，你的保存会写上你的名字。"
 
+#: apps/webui/templates/webui/login.html:17
 msgid "Could not sign you in"
 msgstr "无法登录"
 
+#: apps/webui/templates/webui/login.html:37
+#: apps/webui/templates/webui/register.html:4
+#: apps/webui/templates/webui/register.html:5
+#: apps/webui/templates/webui/register.html:11
 msgid "Create an account"
 msgstr "创建账号"
 
+#: apps/webui/templates/webui/missing.html:4
+#, python-format
 msgid "%(title)s (page does not exist)"
 msgstr "%(title)s（页面不存在）"
 
+#: apps/webui/templates/webui/missing.html:10
 msgid "This page does not exist yet."
 msgstr "这个页面还不存在。"
 
+#: apps/webui/templates/webui/missing.html:12
 msgid "Create this page"
 msgstr "创建这个页面"
 
+#: apps/webui/templates/webui/missing.html:13
 msgid "Search for this title"
 msgstr "搜索这个标题"
 
+#: apps/webui/templates/webui/missing.html:18
 msgid "You are looking at a gap in the wiki"
 msgstr "你看到的是一处 Wiki 空缺"
 
-msgid "Any link to this title leads here. Writing the first revision turns it into a page that every later link will reach."
-msgstr "指向这个标题的链接都会到这里。写下第一个修订，它就会变成之后所有链接都能到达的页面。"
+#: apps/webui/templates/webui/missing.html:19
+msgid ""
+"Any link to this title leads here. Writing the first revision turns it into "
+"a page that every later link will reach."
+msgstr ""
+"指向这个标题的链接都会到这里。写下第一个修订，它就会变成之后所有链接都能到达"
+"的页面。"
 
+#: apps/webui/templates/webui/page.html:20
 msgid "Last edited"
 msgstr "最后编辑"
 
+#: apps/webui/templates/webui/page.html:24
+#: apps/webui/templates/webui/revision.html:22
+#: apps/webui/templates/webui/special/block.html:32
+#: apps/webui/templates/webui/special/user_rights.html:49
 msgid "By"
 msgstr "编辑者"
 
+#: apps/webui/templates/webui/page.html:29
+#: apps/webui/templates/webui/special/page_info.html:28
+#: apps/webui/templates/webui/special/statistics.html:14
 msgid "Revisions"
 msgstr "修订数"
 
+#: apps/webui/templates/webui/page.html:38
 msgid "Edit"
 msgstr "编辑"
 
+#: apps/webui/templates/webui/page.html:40
+#: apps/webui/templates/webui/paragraphs.html:13
+#: apps/webui/templates/webui/revision.html:40
 msgid "History"
 msgstr "历史"
 
+#: apps/webui/templates/webui/page.html:46
 msgid "Unwatch"
 msgstr "取消监视"
 
+#: apps/webui/templates/webui/page.html:46
 msgid "Watch"
 msgstr "监视"
 
+#: apps/webui/templates/webui/page.html:53
+#: apps/webui/templates/webui/page.html:54
+#: apps/webui/templates/webui/page.html:77
+#: apps/webui/templates/webui/page.html:78
 msgid "On this page"
 msgstr "本页目录"
 
+#: apps/webui/templates/webui/page.html:84
+#, python-format
 msgid "Revision %(rev)s"
 msgstr "修订 %(rev)s"
 
+#: apps/webui/templates/webui/page.html:86
 msgid "Permanent link"
 msgstr "永久链接"
 
+#: apps/webui/templates/webui/page.html:88
+#: apps/webui/templates/webui/special/index.html:35
+#: apps/webui/templates/webui/special/page_info.html:4
+#: apps/webui/templates/webui/special/page_info.html:8
 msgid "Page information"
 msgstr "页面信息"
 
+#: apps/webui/templates/webui/paragraphs.html:4
+#, python-format
 msgid "Paragraphs of %(name)s"
 msgstr "%(name)s 的段落"
 
+#: apps/webui/templates/webui/paragraphs.html:10
 msgid "Paragraph review"
 msgstr "段落审阅"
 
-msgid "Each paragraph is edited against base revision %(rev)s. A lock is exclusive and expires on its own."
+#: apps/webui/templates/webui/paragraphs.html:18
+#, python-format
+msgid ""
+"Each paragraph is edited against base revision %(rev)s. A lock is exclusive "
+"and expires on its own."
 msgstr "每个段落都基于修订 %(rev)s 编辑。锁是排他的，并会自动过期。"
 
+#: apps/webui/templates/webui/paragraphs.html:30
 msgid "locked"
 msgstr "已锁定"
 
+#: apps/webui/templates/webui/paragraphs.html:41
+#, python-format
 msgid "Locked by %(who)s until %(until)s"
 msgstr "由 %(who)s 锁定，直到 %(until)s"
 
+#: apps/webui/templates/webui/paragraphs.html:51
 msgid "Release the lock"
 msgstr "释放锁"
 
+#: apps/webui/templates/webui/paragraphs.html:59
 msgid "Lock this paragraph"
 msgstr "锁定此段落"
 
+#: apps/webui/templates/webui/paragraphs.html:69
 msgid "Paragraph text"
 msgstr "段落文本"
 
+#: apps/webui/templates/webui/paragraphs.html:89
 msgid "Apply the stale-base merge immediately when it is conflict-free"
 msgstr "当无冲突时立即应用基于旧版本的合并"
 
+#: apps/webui/templates/webui/paragraphs.html:92
 msgid "Save paragraph"
 msgstr "保存段落"
 
+#: apps/webui/templates/webui/paragraphs.html:93
 msgid "Delete paragraph"
 msgstr "删除段落"
 
+#: apps/webui/templates/webui/paragraphs.html:101
 msgid "This revision has no paragraphs"
 msgstr "这个修订没有段落"
 
+#: apps/webui/templates/webui/paragraphs.html:102
 msgid "Paragraph tools appear once the page has text."
 msgstr "页面有文本后，段落工具才会出现。"
 
+#: apps/webui/templates/webui/paragraphs.html:108
 msgid "Pending merge proposals"
 msgstr "待处理的合并提案"
 
+#: apps/webui/templates/webui/paragraphs.html:113
+#, python-format
 msgid "Proposal %(id)s"
 msgstr "提案 %(id)s"
 
-msgid "Proposed by %(who)s, based on revision %(base)s, targeting revision %(target)s."
+#: apps/webui/templates/webui/paragraphs.html:116
+#, python-format
+msgid ""
+"Proposed by %(who)s, based on revision %(base)s, targeting revision "
+"%(target)s."
 msgstr "由 %(who)s 提出，基于修订 %(base)s，目标修订 %(target)s。"
 
+#: apps/webui/templates/webui/paragraphs.html:123
 msgid "Paragraph"
 msgstr "段落"
 
+#: apps/webui/templates/webui/paragraphs.html:125
 msgid "Conflict"
 msgstr "冲突"
 
+#: apps/webui/templates/webui/paragraphs.html:126
 msgid "Base"
 msgstr "原文"
 
+#: apps/webui/templates/webui/paragraphs.html:127
 msgid "Proposed"
 msgstr "提案文本"
 
+#: apps/webui/templates/webui/paragraphs.html:128
+#: apps/webui/templates/webui/paragraphs.html:152
 msgid "Decision"
 msgstr "决定"
 
+#: apps/webui/templates/webui/paragraphs.html:129
 msgid "Review"
 msgstr "审阅"
 
+#: apps/webui/templates/webui/paragraphs.html:139
 msgid "conflict"
 msgstr "有冲突"
 
+#: apps/webui/templates/webui/paragraphs.html:141
 msgid "clean"
 msgstr "无冲突"
 
+#: apps/webui/templates/webui/paragraphs.html:154
 msgid "Adopt"
 msgstr "采纳"
 
+#: apps/webui/templates/webui/paragraphs.html:155
 msgid "Reject"
 msgstr "拒绝"
 
+#: apps/webui/templates/webui/paragraphs.html:157
 msgid "Record"
 msgstr "记录"
 
+#: apps/webui/templates/webui/paragraphs.html:170
 msgid "Apply adopted paragraphs"
 msgstr "应用已采纳的段落"
 
+#: apps/webui/templates/webui/paragraphs.html:176
 msgid "Withdraw proposal"
 msgstr "撤回提案"
 
+#: apps/webui/templates/webui/paragraphs.html:182
 msgid "No pending proposals"
 msgstr "没有待处理的提案"
 
-msgid "A merge proposal appears here when a paragraph edit is made against an older revision."
+#: apps/webui/templates/webui/paragraphs.html:183
+msgid ""
+"A merge proposal appears here when a paragraph edit is made against an older "
+"revision."
 msgstr "当段落编辑基于较旧的修订时，合并提案会出现在这里。"
 
+#: apps/webui/templates/webui/password_reset.html:4
+#: apps/webui/templates/webui/password_reset.html:10
+msgid "Reset your password"
+msgstr "重置密码"
+
+#: apps/webui/templates/webui/password_reset.html:11
+msgid "Enter your username or the email address on the account."
+msgstr "输入你的用户名或账户上的电子邮件地址。"
+
+#: apps/webui/templates/webui/password_reset.html:17
+#, fuzzy
+#| msgid "Permanent link"
+msgid "Send reset link"
+msgstr "永久链接"
+
+#: apps/webui/templates/webui/password_reset.html:18
+#: apps/webui/templates/webui/password_reset_done.html:15
+msgid "Back to sign in"
+msgstr "返回登录"
+
+#: apps/webui/templates/webui/password_reset_confirm.html:4
+#: apps/webui/templates/webui/password_reset_confirm.html:11
+msgid "Choose a new password"
+msgstr "选择新密码"
+
+#: apps/webui/templates/webui/password_reset_confirm.html:18
+#, fuzzy
+#| msgid "Password"
+msgid "Set password"
+msgstr "密码"
+
+#: apps/webui/templates/webui/password_reset_confirm.html:22
+msgid "That link is no longer valid"
+msgstr "该链接已失效"
+
+#: apps/webui/templates/webui/password_reset_confirm.html:25
+msgid ""
+"The reset link is malformed, expired or already used. Request a new one."
+msgstr ""
+
+#: apps/webui/templates/webui/password_reset_confirm.html:27
+msgid "Request a new link"
+msgstr "请求新链接"
+
+#: apps/webui/templates/webui/password_reset_done.html:4
+#: apps/webui/templates/webui/password_reset_done.html:10
+msgid "Check your email"
+msgstr "检查你的电子邮件"
+
+#: apps/webui/templates/webui/password_reset_done.html:13
+msgid ""
+"If that account has an email address, a reset link is on its way. The link "
+"expires after a while."
+msgstr ""
+
+#: apps/webui/templates/webui/preferences.html:11
+msgid "How the wiki looks, how it emails you, and what it shows you first."
+msgstr "设置 wiki 的外观、邮件通知方式，以及优先展示的内容。"
+
+#: apps/webui/templates/webui/preferences.html:14
+msgid "Preference sections"
+msgstr "偏好设置分区"
+
+#: apps/webui/templates/webui/preferences.html:15
+#: apps/webui/templates/webui/preferences.html:34
+msgid "Profile"
+msgstr "个人资料"
+
+#: apps/webui/templates/webui/preferences.html:23
+msgid "Account"
+msgstr "账户"
+
+#: apps/webui/templates/webui/preferences.html:26
+msgid "Member of groups"
+msgstr "所属用户组"
+
+#: apps/webui/templates/webui/preferences.html:27
+#: apps/webui/templates/webui/special/group_rights.html:18
+#, fuzzy
+#| msgid "Versions"
+msgid "Permissions"
+msgstr "版本数"
+
+#: apps/webui/templates/webui/preferences.html:51
+msgid "Save profile"
+msgstr "保存个人资料"
+
+#: apps/webui/templates/webui/preferences.html:68
+msgid "Save defaults"
+msgstr "保存默认值"
+
+#: apps/webui/templates/webui/preferences.html:83
+msgid "Save watchlist defaults"
+msgstr "保存监视列表默认值"
+
+#: apps/webui/templates/webui/preferences.html:93
+msgid "confirmed"
+msgstr "已确认"
+
+#: apps/webui/templates/webui/preferences.html:95
+msgid "not confirmed"
+msgstr "未确认"
+
+#: apps/webui/templates/webui/preferences.html:98
+msgid "No address set."
+msgstr "尚未设置地址。"
+
+#: apps/webui/templates/webui/preferences.html:109
+msgid ""
+"Changing the address sends a confirmation link; the old address stays until "
+"you open it."
+msgstr ""
+
+#: apps/webui/templates/webui/preferences.html:110
+#, fuzzy
+#| msgid "Page information"
+msgid "Send confirmation"
+msgstr "页面信息"
+
+#: apps/webui/templates/webui/preferences.html:114
+#, fuzzy
+#| msgid "Email (optional)"
+msgid "Email options"
+msgstr "邮箱（可选）"
+
+#: apps/webui/templates/webui/preferences.html:121
+#, fuzzy
+#| msgid "Email (optional)"
+msgid "Save email options"
+msgstr "邮箱（可选）"
+
+#: apps/webui/templates/webui/preferences.html:126
+#: apps/webui/templates/webui/preferences.html:135
+#, fuzzy
+#| msgid "Password"
+msgid "Change password"
+msgstr "密码"
+
+#: apps/webui/templates/webui/preferences.html:136
+msgid "Forgot your password?"
+msgstr "忘记密码？"
+
+#: apps/webui/templates/webui/recent_changes.html:10
 msgid "Every save across the wiki, newest first."
 msgstr "全站每一次保存，最新的在前。"
 
-msgid "Page"
-msgstr "页面"
+#: apps/webui/templates/webui/recent_changes.html:12
+msgid "RSS feed"
+msgstr "RSS 订阅"
 
-msgid "No changes yet"
-msgstr "还没有更改"
+#: apps/webui/templates/webui/recent_changes.html:14
+msgid "Changes since my last visit"
+msgstr "自上次访问以来的更改"
 
-msgid "When someone saves a page, the save appears here."
-msgstr "有人保存页面时，那次保存会出现在这里。"
+#: apps/webui/templates/webui/recent_changes.html:22
+#: apps/webui/templates/webui/watchlist.html:20
+msgid "Days"
+msgstr "天数"
 
-msgid "An account lets you edit, keep a watchlist, and have your name attached to what you write."
+#: apps/webui/templates/webui/recent_changes.html:26
+#: apps/webui/templates/webui/watchlist.html:24
+msgid "Rows"
+msgstr "行数"
+
+#: apps/webui/templates/webui/recent_changes.html:30
+#: apps/webui/templates/webui/special/index.html:51
+#: apps/webui/templates/webui/special/namespaces.html:4
+#: apps/webui/templates/webui/special/namespaces.html:8
+msgid "Namespaces"
+msgstr "命名空间"
+
+#: apps/webui/templates/webui/recent_changes.html:34
+#, fuzzy
+#| msgid "Users"
+msgid "User"
+msgstr "用户"
+
+#: apps/webui/templates/webui/recent_changes.html:39
+#: apps/webui/templates/webui/watchlist.html:27
+#, fuzzy
+#| msgid "minor"
+msgid "Hide minor"
+msgstr "小编辑"
+
+#: apps/webui/templates/webui/recent_changes.html:40
+#: apps/webui/templates/webui/watchlist.html:28
+msgid "Hide bots"
+msgstr "隐藏机器人"
+
+#: apps/webui/templates/webui/recent_changes.html:41
+msgid "Hide anonymous"
+msgstr "隐藏匿名"
+
+#: apps/webui/templates/webui/recent_changes.html:42
+msgid "Hide signed-in"
+msgstr "隐藏已登录"
+
+#: apps/webui/templates/webui/recent_changes.html:43
+msgid "Hide mine"
+msgstr "隐藏我的"
+
+#: apps/webui/templates/webui/recent_changes.html:44
+msgid "Hide patrolled"
+msgstr "隐藏已巡查"
+
+#: apps/webui/templates/webui/recent_changes.html:45
+#: apps/webui/templates/webui/watchlist.html:29
+msgid "Apply filters"
+msgstr "应用筛选"
+
+#: apps/webui/templates/webui/recent_changes.html:50
+msgid "Showing only changes since your last visit."
+msgstr "仅显示自上次访问以来的更改。"
+
+#: apps/webui/templates/webui/recent_changes.html:60
+#: apps/webui/templates/webui/watchlist.html:40
+msgid "Bytes"
+msgstr "字节"
+
+#: apps/webui/templates/webui/recent_changes.html:70
+#: apps/webui/templates/webui/watchlist.html:50
+msgid "hist"
+msgstr "历史"
+
+#: apps/webui/templates/webui/recent_changes.html:71
+#: apps/webui/templates/webui/watchlist.html:51
+msgid "new"
+msgstr "新"
+
+#: apps/webui/templates/webui/recent_changes.html:72
+#: apps/webui/templates/webui/watchlist.html:52
+msgid "m"
+msgstr "小"
+
+#: apps/webui/templates/webui/recent_changes.html:73
+#: apps/webui/templates/webui/watchlist.html:53
+msgid "b"
+msgstr "机"
+
+#: apps/webui/templates/webui/recent_changes.html:100
+msgid "mark patrolled"
+msgstr "标记为已巡查"
+
+#: apps/webui/templates/webui/recent_changes.html:114
+msgid "No changes match these filters"
+msgstr "没有符合这些筛选的更改"
+
+#: apps/webui/templates/webui/recent_changes.html:115
+msgid "Widen the time window or clear a filter."
+msgstr "扩大时间范围或清除筛选条件。"
+
+#: apps/webui/templates/webui/register.html:13
+msgid ""
+"An account lets you edit, keep a watchlist, and have your name attached to "
+"what you write."
 msgstr "账号让你可以编辑、维护监视列表，并让你写的内容署上你的名字。"
 
+#: apps/webui/templates/webui/register.html:19
 msgid "Registration is closed"
 msgstr "注册已关闭"
 
-msgid "This wiki is not accepting new accounts right now. Ask an administrator to create one for you."
+#: apps/webui/templates/webui/register.html:20
+msgid ""
+"This wiki is not accepting new accounts right now. Ask an administrator to "
+"create one for you."
 msgstr "这个 Wiki 目前不接受新账号。请联系管理员为你创建一个。"
 
+#: apps/webui/templates/webui/register.html:25
 msgid "The account was not created"
 msgstr "账号没有创建"
 
+#: apps/webui/templates/webui/register.html:47
+#, python-format
 msgid "At least %(counter)s character."
 msgid_plural "At least %(counter)s characters."
 msgstr[0] "至少 %(counter)s 个字符。"
 
+#: apps/webui/templates/webui/register.html:51
 msgid "Create account"
 msgstr "创建账号"
 
+#: apps/webui/templates/webui/register.html:52
 msgid "I already have one"
 msgstr "我已有账号"
 
+#: apps/webui/templates/webui/revision.html:4
+#, python-format
 msgid "Revision %(rev)s of %(title)s"
 msgstr "%(title)s 的修订 %(rev)s"
 
+#: apps/webui/templates/webui/revision.html:11
 msgid "This is an old revision of this page."
 msgstr "这是此页面的一个旧修订。"
 
-msgid "It may differ substantially from the current page, and links shown here reflect the text as it was saved."
+#: apps/webui/templates/webui/revision.html:12
+msgid ""
+"It may differ substantially from the current page, and links shown here "
+"reflect the text as it was saved."
 msgstr "它可能与当前页面差别很大，此处的链接反映的是保存时的文本。"
 
+#: apps/webui/templates/webui/revision.html:18
 msgid "Saved"
 msgstr "保存于"
 
+#: apps/webui/templates/webui/revision.html:53
 msgid "Compare with the previous revision"
 msgstr "与上一个修订对比"
 
+#: apps/webui/templates/webui/search.html:12
+#, python-format
 msgid "%(counter)s page matches “%(term)s”"
 msgid_plural "%(counter)s pages match “%(term)s”"
 msgstr[0] "有 %(counter)s 个页面匹配“%(term)s”"
 
+#: apps/webui/templates/webui/search.html:15
 msgid "Type in the search field above to look through page titles and text."
 msgstr "在上方搜索框中输入内容，即可检索页面标题与正文。"
 
+#: apps/webui/templates/webui/search.html:31
+#: apps/webui/templates/webui/watchlist_pages.html:24
 msgid "Previous"
 msgstr "上一页"
 
+#: apps/webui/templates/webui/search.html:32
+#: apps/webui/templates/webui/watchlist_pages.html:25
 msgid "Next"
 msgstr "下一页"
 
+#: apps/webui/templates/webui/search.html:37
+#, python-format
 msgid "Nothing matches “%(query)s”"
 msgstr "没有匹配“%(query)s”的结果"
 
+#: apps/webui/templates/webui/search.html:38
 msgid "Check the spelling, try fewer words, or start the page yourself."
 msgstr "检查一下拼写，少用几个词，或者由你来创建这个页面。"
 
+#: apps/webui/templates/webui/search.html:40
+#, python-format
 msgid "Create “%(query)s”"
 msgstr "创建“%(query)s”"
 
+#: apps/webui/templates/webui/special/action.html:4
+#: apps/webui/templates/webui/special/action.html:8
+#: apps/webui/templates/webui/special/index.html:81
 msgid "Maintenance actions"
 msgstr "维护操作"
 
-msgid "Operations that rebuild projections or report on drift. Every action can be checked before it is run."
+#: apps/webui/templates/webui/special/action.html:9
+msgid ""
+"Operations that rebuild projections or report on drift. Every action can be "
+"checked before it is run."
 msgstr "重建投影或报告漂移的操作。每个操作都可以先检查再运行。"
 
+#: apps/webui/templates/webui/special/action.html:15
+#, python-format
 msgid "Result: %(label)s"
 msgstr "结果：%(label)s"
 
+#: apps/webui/templates/webui/special/action.html:15
 msgid "check only"
 msgstr "仅检查"
 
+#: apps/webui/templates/webui/special/action.html:32
 msgid "Check first"
 msgstr "先检查"
 
+#: apps/webui/templates/webui/special/action.html:37
 msgid "I understand this changes stored projections."
 msgstr "我明白这会修改已存储的投影。"
 
+#: apps/webui/templates/webui/special/action.html:40
 msgid "Run"
 msgstr "运行"
 
+#: apps/webui/templates/webui/special/action.html:45
 msgid "No maintenance actions are registered"
 msgstr "没有注册维护操作"
 
+#: apps/webui/templates/webui/special/action.html:46
 msgid "Actions are declared by the apps that own the projections they rebuild."
 msgstr "操作由拥有对应投影的应用声明。"
 
-msgid "Categories nested the way they nest each other."
-msgstr "按分类之间实际的嵌套关系展开。"
+#: apps/webui/templates/webui/special/block.html:4
+#: apps/webui/templates/webui/special/block.html:8
+#: apps/webui/templates/webui/special/index.html:70
+msgid "Block a user"
+msgstr "封禁用户"
 
-msgid "No categories."
-msgstr "没有分类。"
+#: apps/webui/templates/webui/special/block.html:9
+msgid ""
+"Users, IP addresses and CIDR ranges. Blocks are recorded in the operation "
+"log."
+msgstr ""
 
-msgid "Reports and maintenance actions that look at the whole wiki, not at one page."
-msgstr "面向整个 Wiki 而非单个页面的报告与维护操作。"
+#: apps/webui/templates/webui/special/block.html:17
+msgid "Leave blank for an indefinite block."
+msgstr "留空表示永久封禁。"
 
-msgid "No listings are registered"
-msgstr "没有注册列表"
+#: apps/webui/templates/webui/special/block.html:22
+#, fuzzy
+#| msgid "Active blocks"
+msgid "Place block"
+msgstr "生效中的封禁"
 
-msgid "Special page listings are declared by installed apps."
-msgstr "特殊页面列表由已安装的应用声明。"
-
-msgid "Facts about one page: size, categories, templates, links."
-msgstr "关于单个页面的事实：大小、分类、模板、链接。"
-
-msgid "Categories nested by their own membership."
-msgstr "按成员关系嵌套的分类。"
-
-msgid "Somewhere to start when you have no title in mind."
-msgstr "没有想好标题时的起点。"
-
-msgid "Statistics"
-msgstr "统计"
-
-msgid "How much there is: pages, revisions, files, users."
-msgstr "有多少内容：页面、修订、文件、用户。"
-
-msgid "Namespaces"
-msgstr "命名空间"
-
-msgid "The identifier, name and case rule of each namespace."
-msgstr "每个命名空间的编号、名称与大小写规则。"
-
-msgid "Version"
-msgstr "版本"
-
-msgid "Which Djanki, Django and Python are running."
-msgstr "正在运行的是哪个 Djanki、Django 与 Python。"
-
-msgid "Filter"
-msgstr "筛选"
-
-msgid "Each namespace separates one kind of page from another. The case rule decides when two titles are the same title."
-msgstr "每个命名空间把一类页面与其他页面分开。大小写规则决定两个标题何时是同一个标题。"
-
-msgid "ID"
-msgstr "编号"
-
-msgid "Name"
-msgstr "名称"
-
-msgid "Case"
-msgstr "大小写"
-
-msgid "(main)"
-msgstr "（主）"
-
-msgid "Facts about a single page, including what it includes and what points at it."
-msgstr "单个页面的事实，包括它引用了什么、什么指向它。"
-
-msgid "Title"
-msgstr "标题"
-
-msgid "Show"
-msgstr "查看"
-
-msgid "Page ID"
-msgstr "页面 ID"
-
-msgid "Namespace"
-msgstr "命名空间"
-
-msgid "Main-slot size"
-msgstr "主槽位大小"
-
-msgid "Protection"
-msgstr "保护状态"
-
-msgid "none"
-msgstr "无"
-
-msgid "Categories"
-msgstr "分类"
-
-msgid "Templates"
-msgstr "模板"
-
-msgid "Files"
-msgstr "文件"
-
-msgid "Outbound links"
-msgstr "出站链接"
-
-msgid "Inbound links"
-msgstr "入站链接"
-
-msgid "Counts of the things this wiki holds."
-msgstr "这个 Wiki 所拥有内容的数量。"
-
-msgid "Pages"
-msgstr "页面"
-
-msgid "Users"
-msgstr "用户"
-
+#: apps/webui/templates/webui/special/block.html:23
+#: apps/webui/templates/webui/special/statistics.html:17
+#: apps/webui/templates/webui/special/unblock.html:19
 msgid "Active blocks"
 msgstr "生效中的封禁"
 
+#: apps/webui/templates/webui/special/block.html:29
+#, fuzzy
+#| msgid "Active blocks"
+msgid "Active blocks for this target"
+msgstr "生效中的封禁"
+
+#: apps/webui/templates/webui/special/block.html:32
+#, fuzzy
+#| msgid "Target ID"
+msgid "Target"
+msgstr "目标 ID"
+
+#: apps/webui/templates/webui/special/block.html:32
+#: apps/webui/templates/webui/special/user_rights.html:49
+msgid "Expiry"
+msgstr "到期"
+
+#: apps/webui/templates/webui/special/block.html:32
+msgid "Remove"
+msgstr "移除"
+
+#: apps/webui/templates/webui/special/block.html:39
+#: apps/webui/templates/webui/special/user_rights.html:56
+msgid "indefinite"
+msgstr "永久"
+
+#: apps/webui/templates/webui/special/block.html:40
+#: apps/webui/templates/webui/special/index.html:76
+#: apps/webui/templates/webui/special/unblock.html:4
+#: apps/webui/templates/webui/special/unblock.html:8
+#, fuzzy
+#| msgid "locked"
+msgid "Unblock"
+msgstr "已锁定"
+
+#: apps/webui/templates/webui/special/category_tree.html:9
+msgid "Categories nested the way they nest each other."
+msgstr "按分类之间实际的嵌套关系展开。"
+
+#: apps/webui/templates/webui/special/category_tree.html:16
+msgid "No categories."
+msgstr "没有分类。"
+
+#: apps/webui/templates/webui/special/group_rights.html:4
+#: apps/webui/templates/webui/special/group_rights.html:8
+#: apps/webui/templates/webui/special/index.html:59
+msgid "Group rights"
+msgstr "用户组权限"
+
+#: apps/webui/templates/webui/special/group_rights.html:9
+#: apps/webui/templates/webui/special/index.html:60
+msgid "Which permissions each group carries."
+msgstr "每个用户组拥有的权限。"
+
+#: apps/webui/templates/webui/special/group_rights.html:16
+#: apps/webui/templates/webui/special/user_rights.html:49
+msgid "Group"
+msgstr "用户组"
+
+#: apps/webui/templates/webui/special/group_rights.html:17
+msgid "Members"
+msgstr "成员"
+
+#: apps/webui/templates/webui/special/group_rights.html:26
+msgid "implicit"
+msgstr "隐式"
+
+#: apps/webui/templates/webui/special/group_rights.html:35
+#, fuzzy
+#| msgid "No revisions yet"
+msgid "No permissions"
+msgstr "还没有修订"
+
+#: apps/webui/templates/webui/special/index.html:9
+msgid ""
+"Reports and maintenance actions that look at the whole wiki, not at one page."
+msgstr "面向整个 Wiki 而非单个页面的报告与维护操作。"
+
+#: apps/webui/templates/webui/special/index.html:26
+msgid "No listings are registered"
+msgstr "没有注册列表"
+
+#: apps/webui/templates/webui/special/index.html:27
+msgid "Special page listings are declared by installed apps."
+msgstr "特殊页面列表由已安装的应用声明。"
+
+#: apps/webui/templates/webui/special/index.html:36
+msgid "Facts about one page: size, categories, templates, links."
+msgstr "关于单个页面的事实：大小、分类、模板、链接。"
+
+#: apps/webui/templates/webui/special/index.html:40
+msgid "Categories nested by their own membership."
+msgstr "按成员关系嵌套的分类。"
+
+#: apps/webui/templates/webui/special/index.html:44
+msgid "Somewhere to start when you have no title in mind."
+msgstr "没有想好标题时的起点。"
+
+#: apps/webui/templates/webui/special/index.html:47
+#: apps/webui/templates/webui/special/statistics.html:4
+#: apps/webui/templates/webui/special/statistics.html:8
+msgid "Statistics"
+msgstr "统计"
+
+#: apps/webui/templates/webui/special/index.html:48
+msgid "How much there is: pages, revisions, files, users."
+msgstr "有多少内容：页面、修订、文件、用户。"
+
+#: apps/webui/templates/webui/special/index.html:52
+msgid "The identifier, name and case rule of each namespace."
+msgstr "每个命名空间的编号、名称与大小写规则。"
+
+#: apps/webui/templates/webui/special/index.html:55
+#: apps/webui/templates/webui/special/version.html:4
+#: apps/webui/templates/webui/special/version.html:8
+msgid "Version"
+msgstr "版本"
+
+#: apps/webui/templates/webui/special/index.html:56
+msgid "Which Djanki, Django and Python are running."
+msgstr "正在运行的是哪个 Djanki、Django 与 Python。"
+
+#: apps/webui/templates/webui/special/index.html:64
+#: apps/webui/templates/webui/special/user_rights.html:4
+#: apps/webui/templates/webui/special/user_rights.html:8
+#, fuzzy
+#| msgid "Users"
+msgid "User rights"
+msgstr "用户"
+
+#: apps/webui/templates/webui/special/index.html:65
+msgid "Add or remove groups for an account."
+msgstr "为账户添加或移除用户组。"
+
+#: apps/webui/templates/webui/special/index.html:71
+msgid "Block a username, IP address or range."
+msgstr "封禁用户名、IP 地址或范围。"
+
+#: apps/webui/templates/webui/special/index.html:77
+msgid "Lift active blocks for a target."
+msgstr "解除目标的生效封禁。"
+
+#: apps/webui/templates/webui/special/namespaces.html:9
+msgid ""
+"Each namespace separates one kind of page from another. The case rule "
+"decides when two titles are the same title."
+msgstr ""
+"每个命名空间把一类页面与其他页面分开。大小写规则决定两个标题何时是同一个标"
+"题。"
+
+#: apps/webui/templates/webui/special/namespaces.html:16
+msgid "ID"
+msgstr "编号"
+
+#: apps/webui/templates/webui/special/namespaces.html:17
+msgid "Name"
+msgstr "名称"
+
+#: apps/webui/templates/webui/special/namespaces.html:18
+msgid "Case"
+msgstr "大小写"
+
+#: apps/webui/templates/webui/special/namespaces.html:25
+msgid "(main)"
+msgstr "（主）"
+
+#: apps/webui/templates/webui/special/page_info.html:9
+msgid ""
+"Facts about a single page, including what it includes and what points at it."
+msgstr "单个页面的事实，包括它引用了什么、什么指向它。"
+
+#: apps/webui/templates/webui/special/page_info.html:15
+msgid "Title"
+msgstr "标题"
+
+#: apps/webui/templates/webui/special/page_info.html:18
+msgid "Show"
+msgstr "查看"
+
+#: apps/webui/templates/webui/special/page_info.html:26
+msgid "Page ID"
+msgstr "页面 ID"
+
+#: apps/webui/templates/webui/special/page_info.html:29
+msgid "Main-slot size"
+msgstr "主槽位大小"
+
+#: apps/webui/templates/webui/special/page_info.html:30
+msgid "Protection"
+msgstr "保护状态"
+
+#: apps/webui/templates/webui/special/page_info.html:32
+#: apps/webui/templates/webui/special/page_info.html:35
+#: apps/webui/templates/webui/special/page_info.html:37
+#: apps/webui/templates/webui/special/page_info.html:39
+msgid "none"
+msgstr "无"
+
+#: apps/webui/templates/webui/special/page_info.html:34
+msgid "Categories"
+msgstr "分类"
+
+#: apps/webui/templates/webui/special/page_info.html:36
+msgid "Templates"
+msgstr "模板"
+
+#: apps/webui/templates/webui/special/page_info.html:38
+#: apps/webui/templates/webui/special/statistics.html:15
+msgid "Files"
+msgstr "文件"
+
+#: apps/webui/templates/webui/special/page_info.html:40
+msgid "Outbound links"
+msgstr "出站链接"
+
+#: apps/webui/templates/webui/special/page_info.html:41
+msgid "Inbound links"
+msgstr "入站链接"
+
+#: apps/webui/templates/webui/special/statistics.html:9
+msgid "Counts of the things this wiki holds."
+msgstr "这个 Wiki 所拥有内容的数量。"
+
+#: apps/webui/templates/webui/special/statistics.html:13
+msgid "Pages"
+msgstr "页面"
+
+#: apps/webui/templates/webui/special/statistics.html:16
+msgid "Users"
+msgstr "用户"
+
+#: apps/webui/templates/webui/special/statistics.html:21
+#, python-format
 msgid "Generated %(when)s."
 msgstr "生成于 %(when)s。"
 
+#: apps/webui/templates/webui/special/unblock.html:9
+msgid "Lift every active block for a user, IP address or range."
+msgstr "解除用户、IP 地址或范围的所有生效封禁。"
+
+#: apps/webui/templates/webui/special/unblock.html:18
+#, fuzzy
+#| msgid "Active blocks"
+msgid "Lift block"
+msgstr "生效中的封禁"
+
+#: apps/webui/templates/webui/special/unblock.html:25
+msgid "Currently active"
+msgstr "当前生效"
+
+#: apps/webui/templates/webui/special/user_rights.html:9
+msgid "Load an account, then add or remove groups. Every change is logged."
+msgstr "载入账户后添加或移除用户组。所有更改都会记录。"
+
+#: apps/webui/templates/webui/special/user_rights.html:19
+msgid "Load user"
+msgstr "载入用户"
+
+#: apps/webui/templates/webui/special/user_rights.html:25
+msgid "Groups:"
+msgstr "用户组："
+
+#: apps/webui/templates/webui/special/user_rights.html:39
+#, fuzzy
+#| msgid "Save paragraph"
+msgid "Save rights"
+msgstr "保存段落"
+
+#: apps/webui/templates/webui/special/user_rights.html:45
+#, fuzzy
+#| msgid "Revision history"
+msgid "Grant history"
+msgstr "修订历史"
+
+#: apps/webui/templates/webui/special/user_rights.html:49
+msgid "Granted"
+msgstr "授予时间"
+
+#: apps/webui/templates/webui/special/user_rights.html:49
+msgid "State"
+msgstr "状态"
+
+#: apps/webui/templates/webui/special/user_rights.html:57
+msgid "active"
+msgstr "生效"
+
+#: apps/webui/templates/webui/special/user_rights.html:57
+msgid "inactive"
+msgstr "失效"
+
+#: apps/webui/templates/webui/special/user_rights.html:64
+#, fuzzy
+#| msgid "Revision history"
+msgid "No grant history."
+msgstr "修订历史"
+
+#: apps/webui/templates/webui/special/version.html:9
 msgid "What is running right now."
 msgstr "当前正在运行的组件。"
 
+#: apps/webui/templates/webui/special/version.html:13
 msgid "Djanki"
 msgstr "Djanki"
 
+#: apps/webui/templates/webui/special/version.html:14
 msgid "Django"
 msgstr "Django"
 
+#: apps/webui/templates/webui/special/version.html:15
 msgid "Python"
 msgstr "Python"
 
+#: apps/webui/templates/webui/upload.html:4
+#: apps/webui/templates/webui/upload.html:9
 msgid "Upload a file"
 msgstr "上传文件"
 
+#: apps/webui/templates/webui/upload.html:11
+#, python-format
 msgid "Files up to %(limit)s are accepted."
 msgstr "可接受最大 %(limit)s 的文件。"
 
+#: apps/webui/templates/webui/upload.html:17
 msgid "The file was not uploaded"
 msgstr "文件没有上传"
 
+#: apps/webui/templates/webui/upload.html:35
 msgid "Leave empty to use the file's own name."
 msgstr "留空则使用文件自身的名称。"
 
-msgid "Pages you asked to keep an eye on."
+#: apps/webui/templates/webui/watchlist.html:10
+#, fuzzy
+#| msgid "Pages you asked to keep an eye on."
+msgid "Changes to pages you asked to keep an eye on."
 msgstr "你要求留意的页面。"
 
+#: apps/webui/templates/webui/watchlist.html:12
+#: apps/webui/templates/webui/watchlist_pages.html:4
+#: apps/webui/templates/webui/watchlist_pages.html:9
+#, fuzzy
+#| msgid "No watched pages."
+msgid "Watched pages"
+msgstr "没有监视中的页面。"
+
+#: apps/webui/templates/webui/watchlist.html:71
+#, fuzzy
+#| msgid "No watched pages."
+msgid "No changes to watched pages"
+msgstr "没有监视中的页面。"
+
+#: apps/webui/templates/webui/watchlist.html:72
+msgid "Your watched pages have not changed inside this window."
+msgstr "你的监视页面在此时间窗口内没有更改。"
+
+#: apps/webui/templates/webui/watchlist.html:74
+#: apps/webui/templates/webui/watchlist_pages.html:29
 msgid "No watched pages."
 msgstr "没有监视中的页面。"
 
+#: apps/webui/templates/webui/watchlist.html:75
+#: apps/webui/templates/webui/watchlist_pages.html:30
 msgid "Open a page and choose Watch to follow its changes."
 msgstr "打开一个页面并选择“监视”，即可跟进它的更改。"
 
+#: apps/webui/templates/webui/watchlist.html:78
 msgid "See what is changing"
 msgstr "看看有什么在变"
 
+#: apps/webui/templates/webui/watchlist_pages.html:10
+msgid "The pages on your watchlist."
+msgstr "监视列表中的页面。"
+
+#: apps/webui/templates/webui/watchlist_pages.html:12
+#, fuzzy
+#| msgid "Watchlist"
+msgid "Watchlist changes"
+msgstr "监视列表"
+
+#: apps/webui/views/accounts.py:51
 msgid "That username and password do not match."
 msgstr "用户名与密码不匹配。"
 
+#: apps/webui/views/special_users.py:36
+msgid "You may not change user rights."
+msgstr "你无权更改用户权限。"
+
+#: apps/webui/views/special_users.py:47
+msgid "No such account."
+msgstr "没有此账户。"
+
+#: apps/webui/views/special_users.py:61
+msgid "The user rights were changed."
+msgstr "用户权限已更改。"
+
+#: apps/webui/views/special_users.py:90
+#, fuzzy
+#| msgid "You may not read operation history"
+msgid "You may not read this wiki."
+msgstr "你没有查看操作历史的权限"
+
+#: apps/webui/views/special_users.py:154
+msgid "You may not block users."
+msgstr "你无权封禁用户。"
+
+#: apps/webui/views/special_users.py:172
+msgid "Soft blocks only apply to IP addresses and ranges."
+msgstr "软封禁仅适用于 IP 地址和范围。"
+
+#: apps/webui/views/special_users.py:200
+#, fuzzy
+#| msgid "The file was not uploaded"
+msgid "The block was placed."
+msgstr "文件没有上传"
+
+#: apps/webui/views/special_users.py:223
+msgid "You may not unblock users."
+msgstr "你无权解除封禁。"
+
+#: apps/webui/views/special_users.py:249
+msgid "The block was lifted."
+msgstr "封禁已解除。"
+
+#: apps/webui/views/special_users.py:251
+msgid "There was no active block for that target."
+msgstr "该目标没有生效的封禁。"
+
+#: apps/webui/views/users.py:200
+msgid "Your profile was saved."
+msgstr "你的个人资料已保存。"
+
+#: apps/webui/views/users.py:217
+#, fuzzy
+#| msgid "Your changes were not saved"
+msgid "Your recent-changes defaults were saved."
+msgstr "你的修改没有保存"
+
+#: apps/webui/views/users.py:233
+#, fuzzy
+#| msgid "Your changes were not saved"
+msgid "Your watchlist defaults were saved."
+msgstr "你的修改没有保存"
+
+#: apps/webui/views/users.py:250
+#, fuzzy
+#| msgid "Your changes were not saved"
+msgid "Your email options were saved."
+msgstr "你的修改没有保存"
+
+#: apps/webui/views/users.py:257
+msgid "That is not your current password."
+msgstr "当前密码不正确。"
+
+#: apps/webui/views/users.py:262
+msgid "Your password was changed."
+msgstr "你的密码已更改。"
+
+#: apps/webui/views/users.py:274
+msgid "Your email address was removed."
+msgstr "你的电子邮件地址已移除。"
+
+#: apps/webui/views/users.py:278
+msgid "That address is already confirmed."
+msgstr "该地址已确认。"
+
+#: apps/webui/views/users.py:281
+msgid "Email is not enabled on this wiki."
+msgstr "本 wiki 未启用电子邮件。"
+
+#: apps/webui/views/users.py:294
+msgid "A confirmation link was sent. Your address changes when you open it."
+msgstr "确认链接已发送。打开链接后地址才会更改。"
+
+#: apps/webui/views/users.py:349
+msgid "Your password was changed. You can sign in now."
+msgstr "你的密码已更改，现在可以登录。"
+
+#: apps/webui/views/users.py:379
+msgid "This email address is confirmed. Sign in to continue."
+msgstr "此电子邮件地址已确认。请登录后继续。"
+
+#: apps/webui/views/users.py:407
+msgid "Your message was sent."
+msgstr "消息已发送。"
+
+#: config/settings/base.py:194
 msgid "English"
 msgstr "English"
 
+#: config/settings/base.py:195
 msgid "Simplified Chinese"
 msgstr "简体中文"
+
+#~ msgid "No changes yet"
+#~ msgstr "还没有更改"
+
+#~ msgid "When someone saves a page, the save appears here."
+#~ msgstr "有人保存页面时，那次保存会出现在这里。"

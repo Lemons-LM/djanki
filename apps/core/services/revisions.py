@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from django.db import transaction
+from django.utils import timezone
 
 from common.utils import actor_name
 from apps.core.constants import ContentModel, SlotRole
@@ -25,6 +26,7 @@ from apps.core.services.events import (
     record_event,
     revision_created_payload,
 )
+from apps.core.services.patrol import author_is_autopatrolled
 from apps.core.services.titles import sync_title_bindings
 from apps.core.services.results import WriteResult
 
@@ -111,6 +113,7 @@ def create_revision(
 
         next_number = page.revision_count + 1
         parent = page.current_revision
+        autopatrolled = author_is_autopatrolled(author)
         revision = Revision.objects.create(
             page=page,
             page_rev_number=next_number,
@@ -121,6 +124,10 @@ def create_revision(
             comment=comment,
             minor=minor,
             bot=bot,
+            patrolled=autopatrolled,
+            patrolled_by=author if autopatrolled else None,
+            patrolled_by_name=actor_name(author) if autopatrolled else "",
+            patrolled_at=timezone.now() if autopatrolled else None,
         )
         RevisionSlot.objects.create(
             revision=revision,

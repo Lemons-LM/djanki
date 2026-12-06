@@ -2,13 +2,16 @@
 
 from django.urls import path
 
+from apps.webui.feeds import RecentChangesFeed
 from apps.webui.views.accounts import login_view, logout_view, register_view
 from apps.webui.views.navigation import (
     history_view,
     home_view,
+    patrol_revision_view,
     recent_changes_view,
     revision_view,
     search_view,
+    watchlist_pages_view,
     watchlist_view,
 )
 from apps.webui.views.pages import edit_view, page_view, watch_view, upload_view
@@ -32,17 +35,52 @@ from apps.webui.views.special import (
     special_statistics_view,
     special_version_view,
 )
+from apps.webui.views.special_users import (
+    block_view,
+    group_rights_view,
+    unblock_view,
+    user_rights_view,
+)
+from apps.webui.views.users import (
+    confirm_email_view,
+    contributions_view,
+    email_user_view,
+    password_reset_confirm_view,
+    password_reset_request_view,
+    preferences_view,
+    user_page_view,
+    user_talk_view,
+)
 
 urlpatterns = [
     path("", home_view, name="wiki-home"),
     path("login/", login_view, name="wiki-login"),
     path("logout/", logout_view, name="wiki-logout"),
     path("register/", register_view, name="wiki-register"),
+    path("preferences/", preferences_view, name="wiki-preferences"),
+    path("password-reset/", password_reset_request_view, name="wiki-password-reset"),
+    path(
+        "password-reset/<str:uidb64>/<str:token>/",
+        password_reset_confirm_view,
+        name="wiki-password-reset-confirm",
+    ),
+    path("confirm-email/<str:token>", confirm_email_view, name="wiki-confirm-email"),
+    path("contributions/<str:username>", contributions_view, name="wiki-contributions"),
+    path("user/<str:username>/email", email_user_view, name="wiki-email-user"),
+    path("user/<str:username>/talk", user_talk_view, name="wiki-user-talk"),
+    path("user/<str:username>", user_page_view, name="wiki-user-page"),
     path("recent-changes/", recent_changes_view, name="wiki-recent-changes"),
+    path("recent-changes/feed/", RecentChangesFeed(), name="wiki-recent-changes-feed"),
     path("watchlist/", watchlist_view, name="wiki-watchlist"),
+    path("watchlist/pages/", watchlist_pages_view, name="wiki-watchlist-pages"),
+    path("patrol/<int:revision_id>", patrol_revision_view, name="wiki-patrol-revision"),
     path("upload/", upload_view, name="wiki-upload"),
     path("search/", search_view, name="wiki-search"),
     path("special/", special_index_view, name="wiki-special-index"),
+    path("special/user-rights/", user_rights_view, name="wiki-special-user-rights"),
+    path("special/group-rights/", group_rights_view, name="wiki-special-group-rights"),
+    path("special/block/", block_view, name="wiki-special-block"),
+    path("special/unblock/", unblock_view, name="wiki-special-unblock"),
     path(
         "special/maintenance/",
         special_maintenance_view,

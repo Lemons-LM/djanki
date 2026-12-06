@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import ipaddress
 import uuid
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.conf import settings
 from django.contrib.auth.hashers import check_password
 from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.utils import timezone
 from rest_framework.authtoken.models import Token
 from rest_framework.exceptions import AuthenticationFailed
 
@@ -75,6 +77,32 @@ def _has_valid_bot_credential(token_value: str) -> bool:
     ):
         return False
     return check_password(secret, credential.password_hash)
+
+
+class UserTimezoneMiddleware:
+    """Activate the timezone stored in the session by the preferences page.
+
+    Reading the session instead of the database keeps the middleware free of a
+    per-request query; the session value is written at login and whenever the
+    preferences form is saved.
+    """
+
+    def __init__(self, get_response):
+        """Store the next middleware/view in the chain."""
+        self.get_response = get_response
+
+    def __call__(self, request: HttpRequest) -> HttpResponse:
+        """Activate the stored timezone for the request and restore the default."""
+        name = request.session.get("djanki_timezone") if hasattr(request, "session") else None
+        if name:
+            try:
+                timezone.activate(ZoneInfo(name))
+            except (ZoneInfoNotFoundError, ValueError):
+                timezone.deactivate()
+        try:
+            return self.get_response(request)
+        finally:
+            timezone.deactivate()
 
 
 class BlockedIpMiddleware:

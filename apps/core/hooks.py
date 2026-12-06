@@ -14,8 +14,10 @@ HOOK_NAMES = frozenset(
         "page.deleted",
         "page.restored",
         "page.protected",
+        "page.patrolled",
         "user.blocked",
         "user.unblocked",
+        "user.rights_changed",
         "file.uploaded",
         "file.moved",
     }

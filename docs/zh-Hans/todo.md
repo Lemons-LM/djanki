@@ -4,6 +4,15 @@
 
 ## 已完成
 
+- 用户与用户权限模块（2026-12-06）：类型化 `UserPreferences`（资料、语言/时区、邮件、
+  最近更改与监视列表默认值）；带过期与 `sync_user_rights` 的 `GroupGrant` 历史；
+  `Special:UserRights`、`Special:GroupRights`、`Special:Block`、`Special:Unblock`；
+  自动确认晋升；修改/重置密码、邮件确认与用户间邮件；贡献/资料页；修订巡查与自动
+  巡查；最近更改筛选、字节变化、差异/历史/作者链接、监视强调与 RSS；REST 以及
+  `meta=userinfo`、`action=options/userrights/block/unblock/patrol`、
+  `list=usercontribs/blocks` 兼容。参见
+  [ADR 0018](arch/decisions/0018-user-preferences-grants-and-patrol.md) 与
+  [功能调研](arch/mw-feature-survey.md)。
 - 统一的 `Revision` + `Content` + `RevisionSlot`；一次修订就是一个完整快照。
 - 全局数字 revid，外加可读的 `p{page_id}-r{number}` slug。
 - 页面创建/编辑/移动/删除/恢复/保护/隐藏服务，带事务和 `base_revid` 冲突检测。

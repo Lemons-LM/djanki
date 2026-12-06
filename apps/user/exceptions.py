@@ -33,3 +33,35 @@ class InvalidRegistration(DomainError):
     code = "invalid_registration"
     http_status = 400
     default_message = "Registration is not available"
+
+
+class InvalidPreferences(DomainError):
+    """A preference value is outside the accepted set or range."""
+
+    code = "invalid_preferences"
+    http_status = 400
+    default_message = "Invalid preference"
+
+
+class InvalidUserRights(DomainError):
+    """A user-rights change is not permitted."""
+
+    code = "invalid_user_rights"
+    http_status = 400
+    default_message = "Invalid user-rights change"
+
+
+class EmailUnavailable(DomainError):
+    """Email is disabled or no usable address/backend is configured."""
+
+    code = "email_unavailable"
+    http_status = 400
+    default_message = "Email is not available"
+
+
+class InvalidEmailToken(DomainError):
+    """A confirmation or reset token is malformed, expired or already used."""
+
+    code = "invalid_email_token"
+    http_status = 400
+    default_message = "That email link is invalid or has expired"
