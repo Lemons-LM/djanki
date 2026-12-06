@@ -10,9 +10,9 @@ from django.shortcuts import render
 from django.utils.translation import get_language
 
 from apps.core.permissions import can
+from apps.interface.constants import RESERVED_MESSAGE_KEYS
 from apps.interface.services.catalog import message_catalog
 from apps.interface.services.messages import normalize_language, site_asset, ui
-from apps.interface.services.projection import RESERVED_MESSAGE_KEYS
 from apps.webui.links import wiki_edit_url
 
 PAGE_SIZE = 100
@@ -35,7 +35,6 @@ def all_messages_view(request) -> HttpResponse:
         page_title = str(row["page_title"] or "")
         row["edit_url"] = wiki_edit_url(f"MediaWiki:{page_title or key}")
         row["language_edit_url"] = wiki_edit_url(f"MediaWiki:{key}/{language}") if language else ""
-        row["create_url"] = wiki_edit_url(f"MediaWiki:{key}")
 
     assets = [
         {

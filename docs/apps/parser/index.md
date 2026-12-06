@@ -65,6 +65,10 @@ Django selects the implementation at startup: when `DJANKI_PARSER_SERVICE_URL` i
 set, the boundary registers `remote.RemoteWikitextParser`, which calls the Rust
 service over HTTP for both parse-v1 and render-v1 (`/internal/v1/parse` and
 `/internal/v1/render`); otherwise it registers the in-process engine and renderer.
+The remote client opens internal URLs through `common.utils.internal_urlopen`,
+which ignores system and environment HTTP proxies — the shared
+`X-Djanki-Internal-Token` must never be forwarded to an ambient proxy, and a
+localhost sidecar must stay reachable when the desktop has a proxy configured.
 
 ```bash
 cargo test --manifest-path services/parser/Cargo.toml   # contract tests

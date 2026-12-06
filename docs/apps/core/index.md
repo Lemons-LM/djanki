@@ -65,6 +65,13 @@ additional slots with any non-empty content-model identifier. Unchanged addition
 slots are carried forward automatically; writes can create or replace them through
 the REST `additional_slots` map.
 
+A suppressed current revision is invisible to ordinary readers. Every write path
+that would reuse it — `edit_page`, paragraph submission and application, paragraph
+lock claims and title swaps — also requires `core.suppress_page`; otherwise an
+editor could copy the hidden text into a new visible revision. Changing a current
+revision's suppression resynchronizes content projections, so search and interface
+messages stop serving the hidden text and resume when it is restored.
+
 `create_revision()` calls the projection registry (`projections.py`) so titles and all
 registered projections (categories, file usage, templates, links and search) are derived from the same
 properties object in one transaction. See

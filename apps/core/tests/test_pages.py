@@ -1,13 +1,15 @@
 """Tests for page creation, editing and revision invariants."""
 
 import pytest
+from django.contrib.auth.models import Group
 
-from apps.core.exceptions import EditConflict, TitleConflict
+from apps.core.exceptions import EditConflict, PermissionDenied, TitleConflict
 from apps.core.models.page import Page
 from apps.core.models.title_binding import TitleBinding
-from apps.core.services.pages import create_page, edit_page
+from apps.core.services.pages import create_page, edit_page, suppress_revision
 from apps.core.services.revisions import get_revision_state
 from apps.core.services.titles import rebuild_title_bindings, resolve_title
+from tests.factories import make_user
 
 pytestmark = pytest.mark.django_db
 
@@ -194,3 +196,32 @@ def test_title_conflict_is_rejected(user):
         )
 
     assert Page.objects.count() == 1
+
+
+def test_ordinary_editor_cannot_republish_a_suppressed_current_revision(user):
+    """A suppressed current revision must not be copied into a new visible one."""
+    editor = make_user(username="suppressed-editor")
+    editor.groups.add(Group.objects.get(name="user"))
+    page = create_page(title="Hidden", main_content="secret", author=user).value
+    revision_id = page.current_revision_id
+    assert revision_id is not None
+
+    suppress_revision(revision_id=revision_id, author=user, suppressed=True)
+
+    with pytest.raises(PermissionDenied):
+        edit_page(
+            page_id=page.pk,
+            author=editor,
+            base_revid=revision_id,
+            main="public",
+        )
+    with pytest.raises(PermissionDenied):
+        edit_page(
+            page_id=page.pk,
+            author=editor,
+            base_revid=revision_id,
+            properties={"schema": 1, "titles": {"primary": "Hidden"}, "categories": ["Leak"]},
+        )
+
+    page.refresh_from_db()
+    assert page.revision_count == 1

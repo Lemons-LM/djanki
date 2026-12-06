@@ -50,8 +50,8 @@ MIME）、被链接最多的文件、未使用/被嵌入最多的模板、未使
 
 ## 维护操作
 
-`GET /special/maintenance/` 列出六项操作：重建标题绑定、分类绑定、链接绑定、文件使用
-和模板绑定，外加内容垃圾回收。每项操作都是一个受 CSRF 保护的
+`GET /special/maintenance/` 列出七项操作：重建标题绑定、分类绑定、链接绑定、文件使用、
+模板绑定和界面消息，外加内容垃圾回收。每项操作都是一个受 CSRF 保护的
 `POST /special/maintenance/<slug>/`，需要 `core.import_data`；`mode=check` 为只读，
 `mode=run` 会写入并记录一行 `maintenance.*` 操作日志。GC 执行运行时还额外要求
 `confirm=yes`。

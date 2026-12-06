@@ -240,6 +240,17 @@ def test_action_runs_and_audits_once(user):
     assert OperationLog.objects.filter(event="maintenance.link_bindings").count() == 1
 
 
+def test_interface_message_rebuild_is_registered(user):
+    """The interface projection is reachable from the maintenance UI."""
+    client = Client()
+    client.force_login(user)
+
+    response = client.post("/special/maintenance/rebuild-interface-messages/", {"mode": "run"})
+
+    assert response.status_code == 200
+    assert OperationLog.objects.filter(event="maintenance.interface_messages").count() == 1
+
+
 def test_gc_run_requires_confirmation(user):
     """GC refuses to run without an explicit confirmation."""
     client = Client()
@@ -743,3 +754,21 @@ def test_category_tree_handles_cycles(user):
 
     assert "Cycle A" in body
     assert "Cycle B" in body
+
+
+def test_redirect_listing_hides_a_suppressed_source_page(user):
+    """Redirect listings apply visibility to the page they display, not its target."""
+    target = make_page(title="Visible Target", author=user)
+    source = make_page(title="Hidden Redirect", author=user)
+    _redirect(source, target, user)
+    source.is_suppressed = True
+    source.save(update_fields=["is_suppressed"])
+
+    reader = make_user(username="redirect-reader")
+    reader.groups.add(Group.objects.get(name="user"))
+    client = Client()
+    client.force_login(reader)
+
+    body = client.get("/special/redirects/").content.decode()
+
+    assert "Hidden Redirect" not in body

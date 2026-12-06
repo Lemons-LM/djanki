@@ -12,13 +12,10 @@ from apps.core.namespaces import MEDIAWIKI
 from apps.core.services.revisions import get_revision_state
 from apps.interface.models import InterfaceMessage
 from apps.interface.services.messages import invalidate_interface_cache
-from common.hooks import hook_registry
+from common.hooks import emit
 
 _LANGUAGE_TITLE = re.compile(r"^(?P<key>.+)/(?P<language>[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*)$")
 """Match a language subpage such as ``Search pages/zh-hans``."""
-
-RESERVED_MESSAGE_KEYS = frozenset({"Common.css", "Common.js", "Common.json", "Sidebar"})
-"""Site-asset and navigation pages that are not ordinary interface messages."""
 
 
 def supported_languages() -> set[str]:
@@ -56,6 +53,13 @@ def sync_interface_messages(*, page, revision, properties: dict) -> None:
     """
     if page.namespace != MEDIAWIKI:
         return
+    if properties.get("redirect") or revision.suppressed or page.is_suppressed:
+        # A redirect left behind by a move is navigation, not message text. A
+        # suppressed page or revision is invisible everywhere else, so it must not
+        # keep supplying site-wide labels or raw CSS/JS.
+        InterfaceMessage.objects.filter(page=page).delete()
+        invalidate_interface_cache()
+        return
 
     binding = page.title_bindings.filter(is_primary=True, released_at__isnull=True).first()
     if binding is None:
@@ -80,7 +84,7 @@ def sync_interface_messages(*, page, revision, properties: dict) -> None:
     # Emit only the plugin-facing event. The page edit already produced the
     # ordinary ``page.edited`` operation-log row; a second row for the same edit
     # would make the log noisy without adding information.
-    hook_registry.emit(
+    emit(
         "interface.message_saved",
         event="interface.message_saved",
         target_type="interface_message",
@@ -111,7 +115,13 @@ def expected_interface_messages() -> set[tuple[str, str, int, int | None, str]]:
 
     expected: set[tuple[str, str, int, int | None, str]] = set()
     pages = (
-        Page.objects.filter(namespace=MEDIAWIKI, is_deleted=False)
+        Page.objects.filter(
+            namespace=MEDIAWIKI,
+            is_deleted=False,
+            is_suppressed=False,
+            redirect_target__isnull=True,
+            current_revision__suppressed=False,
+        )
         .prefetch_related(active_primary_bindings_prefetch())
         .select_related("current_revision")
     )

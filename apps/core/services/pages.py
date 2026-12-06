@@ -26,7 +26,7 @@ from apps.core.models.page import Page
 from apps.core.models.revision import Revision
 from apps.core.namespaces import MEDIAWIKI
 from apps.core.models.title_binding import TitleBinding
-from apps.core.permissions import require
+from apps.core.permissions import can_reuse_current_content, require
 from apps.core.projections import release_projections, sync_projections
 from apps.core.services.content import (
     copy_properties,
@@ -224,6 +224,8 @@ def edit_page(
         require(author, "edit", page)
         if page.is_deleted or page.is_suppressed:
             raise PermissionDenied("Cannot edit a deleted or suppressed page")
+        if not can_reuse_current_content(author, page):
+            raise PermissionDenied("Cannot edit a page whose current revision is suppressed")
         if page.current_revision_id is None:
             raise RevisionStateError("The page has no current revision")
         if page.current_revision_id != base_revid:
@@ -431,6 +433,13 @@ def suppress_revision(*, revision_id: int, author, suppressed: bool = True) -> W
         require(author, "suppress", revision.page)
         revision.suppressed = suppressed
         revision.save(update_fields=["suppressed"])
+        page = revision.page
+        if page.current_revision_id == revision.pk and not page.is_deleted:
+            # Visibility of the current revision feeds every content projection;
+            # resync now so suppressed text disappears from search and interface
+            # messages (and comes back when the revision is restored).
+            properties = get_revision_state(revision)["properties"].as_json()
+            sync_projections(page=page, revision=revision, properties=properties)
         record_event(
             event_type=REVISION_DELETED if suppressed else REVISION_RESTORED,
             aggregate_type="revision",

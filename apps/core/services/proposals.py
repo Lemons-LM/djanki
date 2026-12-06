@@ -34,7 +34,7 @@ from apps.core.models.merge_proposal import MergeProposal, MergeProposalItem
 from apps.core.models.content import Content
 from apps.core.models.page import Page
 from apps.core.models.revision import Revision
-from apps.core.permissions import require
+from apps.core.permissions import can_reuse_current_content, require
 from apps.core.services.content import get_or_create_content
 from apps.core.services.locks import locked_paragraph_conflicts
 from apps.core.services.pages import TEXTUAL_MAIN_MODELS
@@ -140,6 +140,8 @@ def submit_paragraph_edit(
         require(author, "edit", page)
         if page.is_deleted or page.is_suppressed:
             raise PermissionDenied("Cannot edit a deleted or suppressed page")
+        if not can_reuse_current_content(author, page):
+            raise PermissionDenied("Cannot edit a page whose current revision is suppressed")
         if page.current_revision_id is None:
             raise RevisionStateError("The page has no current revision")
         current_revision = page.current_revision
@@ -456,6 +458,10 @@ def apply_merge_proposal(
             page = Page.objects.select_for_update().get(pk=proposal.page_id)
         except Page.DoesNotExist as exc:
             raise PageNotFound(details={"page_id": proposal.page_id}) from exc
+        if page.is_deleted or page.is_suppressed:
+            raise PermissionDenied("Cannot edit a deleted or suppressed page")
+        if not can_reuse_current_content(applier, page):
+            raise PermissionDenied("Cannot edit a page whose current revision is suppressed")
         if page.current_revision_id is None:
             raise RevisionStateError("The page has no current revision")
         current_revision = page.current_revision

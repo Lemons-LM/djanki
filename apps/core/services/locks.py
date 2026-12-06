@@ -28,7 +28,7 @@ from apps.core.exceptions import (
 )
 from apps.core.models.page import Page
 from apps.core.models.paragraph_lock import ParagraphLock
-from apps.core.permissions import require
+from apps.core.permissions import can_reuse_current_content, require
 from apps.core.services.content import content_sha1
 from apps.core.services.paragraphs import split_paragraph_segments
 from apps.core.services.revisions import get_revision_state
@@ -115,6 +115,8 @@ def claim_paragraph_lock(
         require(holder, "edit", page)
         if page.is_deleted or page.is_suppressed:
             raise PermissionDenied("Cannot edit a deleted or suppressed page")
+        if not can_reuse_current_content(holder, page):
+            raise PermissionDenied("Cannot edit a page whose current revision is suppressed")
         if page.current_revision_id is None:
             raise RevisionStateError("The page has no current revision")
         if base_revid != page.current_revision_id:

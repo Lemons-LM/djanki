@@ -35,12 +35,15 @@ msgid，因此现有 `locale/zh_Hans` 目录无需重新生成即可继续工作
 | `InterfaceMessage` | 可重建的 `(key, language) -> text` 投影，带 `page` 与 `source_revision` |
 
 页面修订仍是唯一事实来源。`sync_interface_messages` 通过核心投影注册表在修订事务
-内运行；删除释放行，恢复时重新同步。重建命令：
+内运行；删除释放行，恢复时重新同步。被隐藏的当前修订不会进入投影，改变其隐藏状态会
+立即重新同步投影行，因此被隐藏的 `Common.js` 会停止注入。重建命令：
 
 ```bash
 uv run python manage.py rebuild_interface_messages --check
 uv run python manage.py rebuild_interface_messages
 ```
+
+同一操作也以 `rebuild-interface-messages` 维护动作暴露在 `/special/maintenance/`。
 
 ## 权限
 
@@ -54,6 +57,9 @@ uv run python manage.py rebuild_interface_messages
 `MediaWiki:Common.css` 与 `MediaWiki:Common.js` 由
 `context_processors.interface_assets` 暴露，并由 `webui/base.html` 注入为
 `<style>` 与 `<script>`。它们是受信任的界面管理员内容，与语言无关且不做转义。
+站点资源只读取语言中立的 `MediaWiki:<key>` 页面，`<key>/<language>` 子页面不会
+改变资源内容。共享的键名定义在 `apps/interface/constants.py`，避免投影、上下文
+处理器与 `Special:AllMessages` 之间出现漂移。
 `MediaWiki:Sidebar` 解析与小工具注册尚未实现。
 
 ## 对外界面

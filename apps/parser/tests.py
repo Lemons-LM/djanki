@@ -2,6 +2,7 @@
 
 import json
 import threading
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
@@ -32,6 +33,7 @@ from apps.parser.conformance import (
 from apps.parser.apps import create_parser
 from apps.parser.engine import RegexWikitextParser
 from apps.parser.remote import RemoteWikitextParser
+from common.utils import internal_urlopen
 
 
 def test_redirect_extraction_variants():
@@ -439,6 +441,22 @@ def test_remote_parser_uses_the_service_and_token(parser_service):
     assert facts.template_targets == ["Bar"]
     assert facts.external_links == ["https://e.com"]
     assert state["path"] == "/internal/v1/parse-markdown"
+
+
+def test_internal_service_calls_ignore_configured_http_proxies(monkeypatch, parser_service):
+    """Internal calls must not send their token through an ambient HTTP proxy."""
+    url, _ = parser_service
+    monkeypatch.setattr(urllib.request, "getproxies", lambda: {"http": "http://127.0.0.1:9"})
+    monkeypatch.setattr(urllib.request, "_opener", None)
+
+    http_request = urllib.request.Request(
+        f"{url}/internal/v1/parse",
+        data=b"{}",
+        method="POST",
+        headers={"Content-Type": "application/json"},
+    )
+    with internal_urlopen(http_request, timeout=2.0) as response:
+        assert response.status == 200
 
 
 def test_remote_parser_reports_http_failures(parser_service):

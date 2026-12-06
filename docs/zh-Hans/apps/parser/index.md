@@ -32,7 +32,7 @@ Djanki 的原生内容语言是 Markdown（ADR 0015）。Wikitext 仍是 MediaWi
 - **Rust 服务** —— `services/parser`（`cargo test` 运行签入的 parse-v1 和 Markdown 事实 fixture）。它在 `DJANKI_PARSER_BIND`（默认 `127.0.0.1:8787`）上提供 `POST /internal/v1/parse`、`/internal/v1/parse-markdown` 以及渲染路由，并由 `DJANKI_INTERNAL_TOKEN` 门控。
 - **Python 引擎** —— `engine.RegexWikitextParser`，作为开发、测试和离线回退保留。
 
-Django 在启动时选择实现：当设置了 `DJANKI_PARSER_SERVICE_URL` 时，边界会注册 `remote.RemoteWikitextParser`，它通过 HTTP 调用 Rust 服务以完成 parse-v1 和 render-v1（`/internal/v1/parse` 和 `/internal/v1/render`）；否则注册进程内引擎和渲染器。
+Django 在启动时选择实现：当设置了 `DJANKI_PARSER_SERVICE_URL` 时，边界会注册 `remote.RemoteWikitextParser`，它通过 HTTP 调用 Rust 服务以完成 parse-v1 和 render-v1（`/internal/v1/parse` 和 `/internal/v1/render`）；否则注册进程内引擎和渲染器。远程客户端通过 `common.utils.internal_urlopen` 打开内部 URL，该函数忽略系统与环境 HTTP 代理：共享的 `X-Djanki-Internal-Token` 绝不能转发给环境代理，且桌面配置代理时 localhost sidecar 仍须可达。
 
 ```bash
 cargo test --manifest-path services/parser/Cargo.toml   # contract tests

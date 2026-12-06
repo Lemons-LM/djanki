@@ -5,6 +5,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core.namespaces import is_known_namespace, namespaces_info
+from apps.core.permissions import require
 
 
 class NamespaceSerializer(serializers.Serializer):
@@ -23,6 +24,7 @@ class NamespacesView(APIView):
 
     def get(self, request):
         """Return all registry entries in id order."""
+        require(request.user, "read")
         return Response({"namespaces": NamespaceSerializer(namespaces_info(), many=True).data})
 
 

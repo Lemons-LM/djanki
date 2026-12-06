@@ -32,6 +32,9 @@ ALLOWED_HOSTS: list[str] = []
 
 AUTH_USER_MODEL = "user.WikiUser"
 
+AUTHENTICATION_BACKENDS = ["apps.user.backends.WikiUserBackend"]
+"""Soft-deleted accounts are rejected at login and on session restoration."""
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 
@@ -50,7 +53,6 @@ INSTALLED_APPS = [
     "drf_spectacular",
     # my apps
     "apps.api",
-    "apps.extension",
     "apps.file",
     "apps.core",
     "apps.interface",
@@ -61,6 +63,9 @@ INSTALLED_APPS = [
     "apps.template",
     "apps.user",
     "apps.webui",
+    # Load plugins after every other app's ``ready()`` has registered its hook
+    # specs, so a plugin can implement a contract declared during startup.
+    "apps.extension",
 ]
 
 MIDDLEWARE = [
@@ -70,6 +75,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "apps.user.middleware.DeletedUserMiddleware",
     "apps.user.middleware.UserTimezoneMiddleware",
     # Rejects anonymous requests from blocked IPs/ranges; must stay after auth.
     "apps.user.middleware.BlockedIpMiddleware",
@@ -157,11 +163,7 @@ DJANKI_PLUGIN_STRICT = _bool_env("DJANKI_PLUGIN_STRICT", "true")
 OAUTH2_INTROSPECTION_URL = os.environ.get("DJANKI_OAUTH2_INTROSPECTION_URL", "")
 OAUTH2_CLIENT_ID = os.environ.get("DJANKI_OAUTH2_CLIENT_ID", "")
 OAUTH2_CLIENT_SECRET = os.environ.get("DJANKI_OAUTH2_CLIENT_SECRET", "")
-DJANKI_TRUSTED_PROXIES = [
-    entry.strip()
-    for entry in os.environ.get("DJANKI_TRUSTED_PROXIES", "").split(",")
-    if entry.strip()
-]
+DJANKI_TRUSTED_PROXIES = _csv_env("DJANKI_TRUSTED_PROXIES")
 
 # Email. The console backend is the default so a local wiki can exercise
 # confirmation, password reset and user-to-user email without an SMTP server.
@@ -174,12 +176,7 @@ EMAIL_HOST = os.environ.get("DJANKI_EMAIL_HOST", "localhost")
 EMAIL_PORT = int(os.environ.get("DJANKI_EMAIL_PORT", "25"))
 EMAIL_HOST_USER = os.environ.get("DJANKI_EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.environ.get("DJANKI_EMAIL_HOST_PASSWORD", "")
-EMAIL_USE_TLS = os.environ.get("DJANKI_EMAIL_USE_TLS", "").strip().lower() in {
-    "1",
-    "true",
-    "yes",
-    "on",
-}
+EMAIL_USE_TLS = _bool_env("DJANKI_EMAIL_USE_TLS")
 DJANKI_SITE_URL = os.environ.get("DJANKI_SITE_URL", "")
 """Absolute site base URL for out-of-request links; empty means derive per request."""
 

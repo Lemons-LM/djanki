@@ -20,7 +20,10 @@
 - **Rust 服务** —— `services/search`（仅追加的事件日志持久化，启动时重放）。`cargo test` 运行签入的 search-v1 fixture。它在 `DJANKI_SEARCH_BIND`（默认 `127.0.0.1:8788`）上提供 `GET /internal/v1/search`，以及 `POST /internal/v1/index`、`DELETE /internal/v1/index/{page_id}` 和 `POST /internal/v1/index/reset`，由 `DJANKI_INTERNAL_TOKEN` 门控。设置 `DJANKI_SEARCH_INDEX_PATH` 可将索引持久化为启动时重放的仅追加 JSONL 日志；不设置则索引在内存中。
 - **数据库投影** —— 使用 `icontains` 匹配的 `SearchDocument`，是公共 REST API 和 Web UI 的默认查询路径。
 
-当设置了 `DJANKI_SEARCH_SERVICE_URL` **并且** `DJANKI_OUTBOX_SINK` 指向 `apps.search.services.remote.push_event` 时，Django 会将内部搜索端点切换到 Rust 服务；否则仍使用数据库路径（fail closed）。远程命中在返回前会重新对照数据库可见性规则检查，因此过期的索引无法泄露已删除或已隐藏页面。索引维护由发件箱驱动：
+两种实现都排除 `MediaWiki` 命名空间（界面配置不是内容）以及被隐藏的当前修订。数据库
+投影会删除对应行，远程索引器及其数据库复核都拒绝索引或返回这些页面。
+
+当设置了 `DJANKI_SEARCH_SERVICE_URL` **并且** `DJANKI_OUTBOX_SINK` 指向 `apps.search.services.remote.push_event` 时，Django 会将内部搜索端点切换到 Rust 服务；否则仍使用数据库路径（fail closed）。远程命中在返回前会重新对照数据库可见性规则检查，因此过期的索引无法泄露已删除或已隐藏页面。客户端通过 `common.utils.internal_urlopen` 打开内部 URL，绕过系统与环境 HTTP 代理，内部令牌不会被转发给环境代理。索引维护由发件箱驱动：
 
 ```bash
 # keep the Rust index in step with revision/page events

@@ -6,18 +6,24 @@ import pytest
 from django.contrib.auth.models import Group
 from django.template import Context, Template
 from django.urls import reverse
+from django.utils import translation
 
 from apps.core.exceptions import PermissionDenied
 from apps.core.namespaces import MEDIAWIKI
 from apps.core.permissions import can
-from apps.core.services.pages import delete_page, edit_page, restore_page
+from apps.core.services.moves import move_page
+from apps.core.services.pages import delete_page, edit_page, restore_page, suppress_revision
 from apps.interface.models import InterfaceMessage
+from apps.interface.services.catalog import message_catalog
 from apps.interface.services.messages import (
     clear_interface_cache,
     resolve_interface_text,
     site_asset,
 )
-from apps.interface.services.projection import split_message_title
+from apps.interface.services.projection import (
+    rebuild_interface_messages,
+    split_message_title,
+)
 from apps.search.services.index import search_documents
 from common.hooks import hook_registry
 from tests.factories import make_page, make_user
@@ -219,6 +225,80 @@ def test_search_excludes_interface_pages(user):
     )
 
     assert not search_documents(query="needle-only-in-interface", user=user).exists()
+
+
+def test_site_assets_ignore_language_subpages():
+    """Site CSS/JS stay language-neutral even if a language subpage exists."""
+    admin = _interface_admin("asset-admin")
+    make_page(title="Common.css", namespace=MEDIAWIKI, main="base{}", author=admin)
+    make_page(title="Common.css/zh-hans", namespace=MEDIAWIKI, main="zh{}", author=admin)
+
+    with translation.override("zh-hans"):
+        assert site_asset("Common.css") == "base{}"
+    with translation.override("en"):
+        assert site_asset("Common.css") == "base{}"
+
+
+def test_catalog_uses_the_same_language_fallback_chain():
+    """The catalogue shows the text a reader actually resolves, including base tags."""
+    admin = _interface_admin("catalog-admin")
+    make_page(title="Edit", namespace=MEDIAWIKI, main="site-edit", author=admin)
+    make_page(title="Edit/zh", namespace=MEDIAWIKI, main="zh-edit", author=admin)
+
+    row = next(row for row in message_catalog(language="zh-hans") if row["key"] == "Edit")
+
+    assert resolve_interface_text("Edit", language="zh-hans") == "zh-edit"
+    assert row["text"] == "zh-edit"
+    assert row["source_language"] == "zh"
+
+
+def test_suppressing_the_current_revision_removes_the_override():
+    """A suppressed interface revision stops supplying labels and site assets."""
+    admin = make_user(username="suppression-admin", superuser=True, is_staff=True)
+    page = make_page(title="Common.js", namespace=MEDIAWIKI, main="alert(1)", author=admin)
+    assert site_asset("Common.js") == "alert(1)"
+
+    suppress_revision(revision_id=_base_revid(page), author=admin, suppressed=True)
+
+    assert site_asset("Common.js") == ""
+    assert not InterfaceMessage.objects.filter(page=page).exists()
+
+    page.refresh_from_db()
+    suppress_revision(revision_id=_base_revid(page), author=admin, suppressed=False)
+
+    assert site_asset("Common.js") == "alert(1)"
+
+
+def test_moving_an_interface_page_does_not_project_redirect_markup():
+    """The redirect left at the old title is not treated as message text."""
+    admin = _interface_admin("move-admin")
+    page = make_page(title="Edit", namespace=MEDIAWIKI, main="Bearbeiten", author=admin)
+
+    move_page(
+        page_id=page.pk,
+        new_title="Edit label",
+        author=admin,
+        base_revid=_base_revid(page),
+    )
+
+    assert not InterfaceMessage.objects.filter(key="Edit").exists()
+    assert InterfaceMessage.objects.get(key="Edit label").text == "Bearbeiten"
+    assert resolve_interface_text("Edit") == "Edit"
+
+
+def test_rebuild_reports_and_repairs_projection_drift():
+    """``rebuild_interface_messages`` detects and repairs a missing row."""
+    admin = _interface_admin("rebuild-admin")
+    make_page(title="Home label", namespace=MEDIAWIKI, main="Start", author=admin)
+    make_page(title="Search label", namespace=MEDIAWIKI, main="Find", author=admin)
+
+    assert rebuild_interface_messages(check_only=True) == 0
+    InterfaceMessage.objects.filter(key="Home label").delete()
+    assert rebuild_interface_messages(check_only=True) == 1
+
+    assert rebuild_interface_messages() == 1
+    assert rebuild_interface_messages(check_only=True) == 0
+    assert InterfaceMessage.objects.get(key="Home label").text == "Start"
 
 
 def test_generated_registry_is_fresh():

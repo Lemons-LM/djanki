@@ -41,11 +41,18 @@ makes search replaceable. Two implementations satisfy search-v1:
 - **Database projection** — `SearchDocument` with `icontains` matching, the default
   query path for the public REST API and the web UI.
 
+Both implementations exclude the `MediaWiki` namespace (interface configuration is
+not content) and a suppressed current revision. The projection deletes the row, and
+the remote indexer plus its database revalidation refuse to index or return one.
+
 Django switches the internal search endpoint to the Rust service when
 `DJANKI_SEARCH_SERVICE_URL` is set **and** `DJANKI_OUTBOX_SINK` points at
 `apps.search.services.remote.push_event`; otherwise it stays on the database path
 (fail closed). Remote hits are re-checked against the database visibility rules
-before they are returned, so a stale index cannot leak deleted or suppressed pages. Index maintenance is driven by the outbox:
+before they are returned, so a stale index cannot leak deleted or suppressed
+pages. The client opens internal URLs through `common.utils.internal_urlopen`,
+which bypasses system and environment HTTP proxies so the internal token is never
+forwarded to an ambient proxy. Index maintenance is driven by the outbox:
 
 ```bash
 # keep the Rust index in step with revision/page events

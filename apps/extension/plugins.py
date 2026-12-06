@@ -28,6 +28,9 @@ from common.hooks import HookRegistry, HookSpec, hook_registry
 
 logger = logging.getLogger("djanki.plugins")
 
+ENTRY_POINT_GROUP = "djanki.plugins"
+"""Entry-point group that installed packages publish to contribute a plugin."""
+
 
 class PluginError(Exception):
     """Base class for plugin loading and dependency errors."""
@@ -247,9 +250,9 @@ def _entry_points() -> list[Any]:
         logger.exception("Could not read installed entry points")
         return []
     if hasattr(discovered, "select"):
-        return list(discovered.select(group="djanki.plugins"))
+        return list(discovered.select(group=ENTRY_POINT_GROUP))
     legacy_get = getattr(discovered, "get", None)
-    return list(legacy_get("djanki.plugins", [])) if legacy_get is not None else []
+    return list(legacy_get(ENTRY_POINT_GROUP, [])) if legacy_get is not None else []
 
 
 def _coerce_plugin(target: Any, label: str) -> Plugin:
@@ -411,6 +414,7 @@ def plugin_summary() -> list[dict[str, Any]]:
 
 
 __all__ = [
+    "ENTRY_POINT_GROUP",
     "FunctionPlugin",
     "HookImplMarker",
     "Plugin",

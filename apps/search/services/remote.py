@@ -15,9 +15,11 @@ from django.conf import settings
 from apps.core.constants import ContentModel, SlotRole
 from apps.core.exceptions import SearchServiceError
 from apps.core.models.page import Page
+from apps.core.namespaces import MEDIAWIKI
 from apps.core.services.content import canonicalize
 from apps.core.services.events import PAGE_DELETED
 from apps.core.services.revisions import get_revision_state
+from common.utils import internal_urlopen
 
 SEARCH_CONTRACT = "search/1"
 """Contract header the Rust service must return."""
@@ -81,7 +83,7 @@ class RemoteSearchClient:
             headers=headers,
         )
         try:
-            with request.urlopen(http_request, timeout=self.timeout) as response:
+            with internal_urlopen(http_request, timeout=self.timeout) as response:
                 contract = response.headers.get("X-Djanki-Contract")
                 raw = response.read()
         except error.HTTPError as exc:
@@ -112,7 +114,13 @@ def get_client() -> RemoteSearchClient | None:
 def document_payload(page: Page) -> dict | None:
     """Build the index document for a page's visible current revision."""
     revision = page.current_revision
-    if revision is None or page.is_deleted or page.is_suppressed or revision.suppressed:
+    if (
+        revision is None
+        or page.is_deleted
+        or page.is_suppressed
+        or revision.suppressed
+        or page.namespace == MEDIAWIKI
+    ):
         return None
     state = get_revision_state(revision)
     properties = state[SlotRole.PROPERTIES].as_json()
@@ -168,6 +176,7 @@ def rebuild_remote_search_index() -> int:
     pages = (
         Page.objects.filter(is_deleted=False, is_suppressed=False)
         .exclude(current_revision__isnull=True)
+        .exclude(namespace=MEDIAWIKI)
         .select_related("current_revision")
         .order_by("pk")
     )

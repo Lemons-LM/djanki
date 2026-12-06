@@ -10,6 +10,7 @@ from apps.core.services.gc import gc_unreferenced_content
 from apps.core.services.links import rebuild_link_bindings
 from apps.core.services.titles import rebuild_title_bindings
 from apps.file.services.usage import rebuild_file_usage_bindings
+from apps.interface.services.projection import rebuild_interface_messages
 from apps.property.services.categories import rebuild_category_bindings
 from apps.template.services.projections import rebuild_template_bindings
 
@@ -68,6 +69,18 @@ MAINTENANCE_ACTIONS: dict[str, MaintenanceAction] = {
         supports_check=True,
         requires_confirm=False,
         run=lambda check_only: _report(rebuild_file_usage_bindings(check_only=check_only)),
+    ),
+    "rebuild-interface-messages": MaintenanceAction(
+        slug="rebuild-interface-messages",
+        label="Rebuild interface messages",
+        description=(
+            "Reconcile interface-message overrides with MediaWiki-namespace pages; "
+            "reports drift in check mode and replaced rows in run mode."
+        ),
+        event="maintenance.interface_messages",
+        supports_check=True,
+        requires_confirm=False,
+        run=lambda check_only: {"rows": rebuild_interface_messages(check_only=check_only)},
     ),
     "rebuild-template-bindings": MaintenanceAction(
         slug="rebuild-template-bindings",
