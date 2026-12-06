@@ -272,7 +272,7 @@ the fragment layer is an optimisation for the browser, never the only rendering.
 
 Templates render interface text through `{% ui %}`, which layers the
 MediaWiki-namespace overrides of `apps.interface` over the same gettext catalogues
-described in [ADR 0019](../../arch/decisions/0019-mediawiki-namespace-interface-messages.md).
+described in [ADR 0019](../../../arch/decisions/0019-mediawiki-namespace-interface-messages.md).
 The English source string remains the gettext msgid, and `ui_lazy` gives form labels
 the same runtime resolution. `LANGUAGES` ships English and Simplified Chinese;
 `locale/zh_Hans/LC_MESSAGES/django.po` holds the messages with `nplurals=1` (Chinese

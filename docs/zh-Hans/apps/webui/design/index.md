@@ -248,7 +248,7 @@ partial 位于 `apps/webui/templates/webui/_info.html`，接收 `info_text` 上�
 ## 国际化
 
 模板通过 `{% ui %}` 渲染界面文本，它把 `apps.interface` 的 MediaWiki 命名空间覆盖层
-叠加在 [ADR 0019](../../arch/decisions/0019-mediawiki-namespace-interface-messages.md)
+叠加在 [ADR 0019](../../../arch/decisions/0019-mediawiki-namespace-interface-messages.md)
 所述的 gettext 目录之上。英文源字符串仍是 gettext msgid，`ui_lazy` 为表单标签提供
 同样的运行时解析。`LANGUAGES` 提供英文和简体中文；
 `locale/zh_Hans/LC_MESSAGES/django.po` 保存这些消息，`nplurals=1`（中文只有一个复数
