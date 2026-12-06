@@ -29,6 +29,7 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.translation import gettext
 
 from apps.core.constants import ContentModel, SlotRole
 from apps.core.exceptions import (
@@ -350,6 +351,23 @@ def recent_changes_view(request) -> HttpResponse:
     page_params = request.GET.copy()
     page_params.pop("page", None)
 
+    active_filter_count = sum(
+        [
+            bool(hide_minor),
+            bool(hide_bots),
+            bool(hide_anons),
+            bool(hide_logged_in),
+            bool(hide_myself),
+            bool(hide_patrolled),
+            bool(user_filter),
+            bool(namespace_ids),
+        ]
+    )
+    namespace_choices = [
+        {"id": namespace["id"], "name": gettext(namespace["name"])}
+        for namespace in namespaces_info()
+    ]
+
     return render(
         request,
         "webui/recent_changes.html",
@@ -369,7 +387,11 @@ def recent_changes_view(request) -> HttpResponse:
                 "hide_myself": hide_myself,
                 "hide_patrolled": hide_patrolled,
             },
-            "namespaces": namespaces_info(),
+            "days_options": sorted({1, 3, 7, 14, 30, 90, 365, days}),
+            "limit_options": sorted({20, 50, 100, 250, 500, limit}),
+            "selected_namespace": namespace_ids[0] if len(namespace_ids) == 1 else None,
+            "active_filter_count": active_filter_count,
+            "namespaces": namespace_choices,
             "can_patrol": can(request.user, "patrol"),
             "since_last": since_last,
             "last_visit": defaults["last_visit"],

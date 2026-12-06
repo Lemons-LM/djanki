@@ -204,6 +204,7 @@
     var heading = main.querySelector("h1");
     var target = heading || main;
     target.setAttribute("tabindex", "-1");
+    target.setAttribute("data-focus-target", "");
     target.focus({ preventScroll: true });
 
     var announcer = document.querySelector("[data-announcer]");

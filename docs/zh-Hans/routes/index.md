@@ -68,7 +68,7 @@
 | GET | `/user/{name}` |
 | GET | `/user/{name}/talk` |
 | GET/POST | `/user/{name}/email` |
-| POST | `/i18n/setlang/`（语言切换） |
+| POST | `/i18n/setlang/`（语言偏好端点） |
 | GET | `/wiki/{title}`（`?oldid=`、`?diff=prev&oldid=`、`?diff=N&oldid=M`） |
 | GET | `/wiki/File:{name}`（文件描述页面） |
 | GET | `/wiki/Special:AllMessages`（重定向到消息目录） |
@@ -131,6 +131,7 @@ History API 导航期间替换内容区域（ADR 0017）。没有路由是仅片
 也没有任何东西要求 JavaScript。
 
 界面通过 Django 的 `gettext` 目录（`en`、`zh-hans`）翻译；
-`/i18n/setlang/` 切换语言并返回读者原先所在的页面。设计
+一个 wiki 只有一种工作语言，`/i18n/setlang/` 是“偏好设置”中语言字段背后的偏好
+端点。界面外壳没有语言切换器。设计
 令牌、组件理由和断点记录在
 [Web UI 设计](../apps/webui/design/index.md)中。

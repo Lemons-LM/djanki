@@ -31,7 +31,13 @@ from apps.property.models.category import CategoryBinding
 from apps.special.services.catalog.pages import category_tree_nodes
 from apps.special.services.catalog.system import statistics_context, version_context
 from apps.special.services.cells import page_url
-from apps.special.services.listings import get_listing, listing_sections, resolve_params
+from apps.special.services.listings import (
+    get_listing,
+    listing_sections,
+    resolve_params,
+    section_label,
+    translate_listing,
+)
 from apps.special.services.maintenance import MAINTENANCE_ACTIONS
 from apps.special.services.operations import record_operation
 from apps.special.services.visibility import apply_visibility
@@ -45,11 +51,18 @@ def special_index_view(request) -> HttpResponse:
     """Render the index of special pages."""
     if not can(request.user, "read"):
         return HttpResponseForbidden(ui("You may not read this wiki."))
+    sections = [
+        (
+            section_label(section),
+            tuple(translate_listing(listing) for listing in listings),
+        )
+        for section, listings in listing_sections()
+    ]
     return render(
         request,
         "webui/special/index.html",
         {
-            "sections": listing_sections(),
+            "sections": sections,
             "maintenance_url": reverse("wiki-special-maintenance"),
         },
     )
@@ -60,6 +73,7 @@ def special_listing_view(request, listing: str) -> HttpResponse:
     entry = get_listing(listing)
     if entry is None:
         raise Http404
+    entry = translate_listing(entry)
     if not can(request.user, "read"):
         return HttpResponseForbidden(ui("You may not read this wiki."))
     if entry.required_action and not can(request.user, entry.required_action):

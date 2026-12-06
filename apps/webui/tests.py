@@ -360,7 +360,9 @@ def test_recent_changes_lists_visible_revisions(user):
 
     assert response.status_code == 200
     assert b"Changes Page" in response.content
-    assert b"rev " in response.content
+    assert b'class="rc-filters"' in response.content
+    assert b'name="days"' in response.content
+    assert b"rev " not in response.content
 
 
 def test_search_view_renders_results_and_empty_form(user):
@@ -782,6 +784,45 @@ def test_language_switch_keeps_the_reader_on_the_page(user):
     assert response.status_code == 302
     assert response["Location"] == "/recent-changes/"
     assert "搜索" in client.get("/recent-changes/").content.decode()
+
+
+def test_language_switch_is_not_in_the_chrome(user):
+    """A wiki has one working language; the preference lives in Preferences."""
+    client = Client()
+    client.force_login(user)
+
+    response = client.get("/recent-changes/")
+
+    assert b"lang-switch" not in response.content
+
+
+def test_recent_changes_uses_compact_filters_and_readable_rows(user):
+    """Recent changes leads with a compact filter bar and a scannable table."""
+    create_page(title="Compact Page", main_content="Text", author=user)
+    client = Client()
+    client.force_login(user)
+
+    response = client.get("/recent-changes/")
+    body = response.content.decode()
+
+    assert 'class="rc-filters"' in body
+    assert 'name="days"' in body
+    assert "<select" in body
+    assert "More filters" in body
+    assert "Δ bytes" in body
+    assert "rev " not in body
+
+
+def test_special_index_translates_listing_metadata(user):
+    """The special index translates section labels and listing titles."""
+    client = Client()
+    client.force_login(user)
+
+    response = client.get("/special/", HTTP_ACCEPT_LANGUAGE="zh-hans")
+
+    body = response.content.decode()
+    assert "维护" in body
+    assert "未使用文件" in body
 
 
 def test_fragment_request_returns_only_the_content_region(user):

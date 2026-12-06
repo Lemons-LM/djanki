@@ -3,17 +3,45 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from django.db.models import QuerySet
 from django.http import HttpRequest
+from django.utils.translation import gettext
 
 Cell = dict[str, str]
 ListingSource = Callable[[HttpRequest, dict[str, str]], "QuerySet[Any] | Sequence[Any]"]
 
 SECTION_ORDER = ("maintenance", "pages", "files", "links", "users", "system")
 """Display order for listing sections."""
+
+SECTION_LABELS = {
+    "maintenance": "Maintenance",
+    "pages": "Pages",
+    "files": "Files",
+    "links": "Links",
+    "users": "Users",
+    "system": "System",
+}
+"""English labels for the section keys; translated at render time."""
+
+
+def section_label(section: str) -> str:
+    """Return the translated display label for a section key."""
+    return gettext(SECTION_LABELS.get(section, section.replace("_", " ").title()))
+
+
+def translate_listing(listing: Listing) -> Listing:
+    """Return a copy of ``listing`` with its display strings translated."""
+    return replace(
+        listing,
+        title=gettext(listing.title),
+        description=gettext(listing.description),
+        empty_message=gettext(listing.empty_message),
+        columns=tuple(replace(column, label=gettext(column.label)) for column in listing.columns),
+        params=tuple(replace(param, label=gettext(param.label)) for param in listing.params),
+    )
 
 
 @dataclass(frozen=True)

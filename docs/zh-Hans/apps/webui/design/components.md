@@ -81,11 +81,6 @@ placeholder 和当前查询。输入框高 36px，共享控件 token。
 登录后的名称、偏好和退出；或登录。文字链接，存在感最低。`.account__button` 是 POST
 表单内的 `.button--link`。
 
-### `.lang-switch`, `.lang-switch__select`, `.lang-switch__button`
-
-一个携带 `next` 的普通表单，POST 到 `set_language`，所以读者留在当前页面。选择器和
-按钮高 36px，悬停前透明。同一个 partial 渲染进页头菜单和侧边栏。
-
 ### `.menu`, `.menu__summary`, `.menu__panel`
 
 侧边栏断点以下的导航披露。原生 `<details>`，`≡` 摘要和面板；面板是除 info 面板外
@@ -189,6 +184,23 @@ placeholder 和当前查询。输入框高 36px，共享控件 token。
 
 特殊页面索引和报告列表：术语、链接和一行范围说明。`.special-header` 让标题和操作在
 同一基线上对齐。
+
+### `.special-breadcrumb`
+
+除索引本身外，每个特殊页面返回特殊页面索引的链接。它是导航，不是眉标；在会重复标题
+的页面上省略。
+
+### `.rc-filters`, `.rc-filters__primary`, `.rc-filters__footer`, `.rc-filters__more`, `.filter-group`, `.rc-filters__actions`
+
+最近更改的筛选栏。天数、行数、命名空间和用户放在自适应网格中；高级隐藏筛选放在原生
+披露里；应用和清除在末尾。摘要是带旋转三角的安静有边框控件，生效筛选数显示为 chip。
+表单遵循“一个实心操作”规则：应用是安静的，因为页面的工作是阅读，不是筛选。
+
+### `.rc-table`, `.rc-time`, `.rc-links`, `.rc-page`, `.rc-badges`, `.rc-summary`
+
+最近更改表格：时间（版本链接加差异/历史）、页面标题和状态 chip、带符号字节数、
+编辑者和摘要。时间戳使用 `Y-m-d H:i`，列扫描不依赖月份名称翻译；chip 使用词语
+（`new`、`minor`、`bot`、`unpatrolled`），绝不用 `m`/`b`/`!`。
 
 ### `.columns`
 

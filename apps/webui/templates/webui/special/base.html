@@ -3,7 +3,11 @@
 
 {% block content %}
 <div class="page-column">
-  <p class="muted"><a href="{% url 'wiki-special-index' %}">{% ui "Special pages" %}</a></p>
+  {% if request.resolver_match.url_name != 'wiki-special-index' %}
+    <nav class="special-breadcrumb" aria-label="{% ui 'Breadcrumb' %}">
+      <a href="{% url 'wiki-special-index' %}">{% ui "Special pages" %}</a>
+    </nav>
+  {% endif %}
   {% block special %}{% endblock %}
 </div>
 {% endblock %}

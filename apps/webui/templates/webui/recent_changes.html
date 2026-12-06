@@ -15,33 +15,63 @@
     </div>
   </header>
 
-  <form class="form" method="get">
-    <div class="inline-form">
+  <form class="rc-filters" method="get">
+    {% if since_last %}<input type="hidden" name="since" value="last">{% endif %}
+    <div class="rc-filters__primary">
       <div class="field">
         <label class="field__label" for="rc-days">{% ui "Days" %}</label>
-        <input class="input" id="rc-days" type="number" min="1" max="3650" name="days" value="{{ filters.days }}">
+        <select class="input" id="rc-days" name="days">
+          {% for option in days_options %}
+            <option value="{{ option }}"{% if option == filters.days %} selected{% endif %}>{{ option }}</option>
+          {% endfor %}
+        </select>
       </div>
       <div class="field">
         <label class="field__label" for="rc-limit">{% ui "Rows" %}</label>
-        <input class="input" id="rc-limit" type="number" min="1" max="500" name="limit" value="{{ filters.limit }}">
+        <select class="input" id="rc-limit" name="limit">
+          {% for option in limit_options %}
+            <option value="{{ option }}"{% if option == filters.limit %} selected{% endif %}>{{ option }}</option>
+          {% endfor %}
+        </select>
       </div>
       <div class="field">
-        <label class="field__label" for="rc-namespace">{% ui "Namespaces" %}</label>
-        <input class="input" id="rc-namespace" name="namespace" value="{{ filters.namespace }}" placeholder="0,4,10">
+        <label class="field__label" for="rc-namespace">{% ui "Namespace" %}</label>
+        <select class="input" id="rc-namespace" name="namespace">
+          <option value=""{% if not selected_namespace %} selected{% endif %}>{% ui "All" %}</option>
+          {% for ns in namespaces %}
+            <option value="{{ ns.id }}"{% if ns.id == selected_namespace %} selected{% endif %}>{% if ns.name %}{{ ns.name }}{% else %}{% ui "(Main)" %}{% endif %}</option>
+          {% endfor %}
+        </select>
       </div>
       <div class="field">
         <label class="field__label" for="rc-user">{% ui "User" %}</label>
         <input class="input" id="rc-user" name="user" value="{{ filters.user }}">
       </div>
     </div>
-    <div class="inline-form">
-      <label class="field"><input type="checkbox" name="hideminor" value="1"{% if filters.hide_minor %} checked{% endif %}> {% ui "Hide minor" %}</label>
-      <label class="field"><input type="checkbox" name="hidebots" value="1"{% if filters.hide_bots %} checked{% endif %}> {% ui "Hide bots" %}</label>
-      <label class="field"><input type="checkbox" name="hideanons" value="1"{% if filters.hide_anons %} checked{% endif %}> {% ui "Hide anonymous" %}</label>
-      <label class="field"><input type="checkbox" name="hideliu" value="1"{% if filters.hide_logged_in %} checked{% endif %}> {% ui "Hide signed-in" %}</label>
-      <label class="field"><input type="checkbox" name="hidemyself" value="1"{% if filters.hide_myself %} checked{% endif %}> {% ui "Hide mine" %}</label>
-      <label class="field"><input type="checkbox" name="hidepatrolled" value="1"{% if filters.hide_patrolled %} checked{% endif %}> {% ui "Hide patrolled" %}</label>
-      <div class="form-actions"><button class="button" type="submit">{% ui "Apply filters" %}</button></div>
+
+    <div class="rc-filters__footer">
+    <details class="rc-filters__more"{% if active_filter_count %} open{% endif %}>
+      <summary>
+        {% ui "More filters" %}
+        {% if active_filter_count %}<span class="chip">{{ active_filter_count }}</span>{% endif %}
+      </summary>
+      <fieldset class="filter-group">
+        <legend class="visually-hidden">{% ui "Hide" %}</legend>
+        <label class="checkbox"><input type="checkbox" name="hideminor" value="1"{% if filters.hide_minor %} checked{% endif %}> {% ui "Hide minor" %}</label>
+        <label class="checkbox"><input type="checkbox" name="hidebots" value="1"{% if filters.hide_bots %} checked{% endif %}> {% ui "Hide bots" %}</label>
+        <label class="checkbox"><input type="checkbox" name="hideanons" value="1"{% if filters.hide_anons %} checked{% endif %}> {% ui "Hide anonymous" %}</label>
+        <label class="checkbox"><input type="checkbox" name="hideliu" value="1"{% if filters.hide_logged_in %} checked{% endif %}> {% ui "Hide signed-in" %}</label>
+        <label class="checkbox"><input type="checkbox" name="hidemyself" value="1"{% if filters.hide_myself %} checked{% endif %}> {% ui "Hide mine" %}</label>
+        <label class="checkbox"><input type="checkbox" name="hidepatrolled" value="1"{% if filters.hide_patrolled %} checked{% endif %}> {% ui "Hide patrolled" %}</label>
+      </fieldset>
+    </details>
+
+    <div class="rc-filters__actions">
+      <button class="button button--quiet" type="submit">{% ui "Apply filters" %}</button>
+      {% if active_filter_count %}
+        <a class="button button--link" href="{% url 'wiki-recent-changes' %}">{% ui "Clear filters" %}</a>
+      {% endif %}
+    </div>
     </div>
   </form>
 
@@ -51,12 +81,12 @@
 
   {% if rows %}
     <div class="table-wrap">
-      <table class="table">
+      <table class="table rc-table">
         <thead>
           <tr>
-            <th scope="col">{% ui "Change" %}</th>
+            <th scope="col">{% ui "Time" %}</th>
             <th scope="col">{% ui "Page" %}</th>
-            <th scope="col" class="is-numeric">{% ui "Bytes" %}</th>
+            <th scope="col" class="is-numeric">{% ui "Δ bytes" %}</th>
             <th scope="col">{% ui "Editor" %}</th>
             <th scope="col">{% ui "Summary" %}</th>
           </tr>
@@ -64,21 +94,28 @@
         <tbody>
           {% for row in rows %}
             <tr>
-              <td class="is-nowrap">
-                {% if row.diff_url %}<a href="{{ row.diff_url }}">{% ui "diff" %}</a>{% endif %}
-                {% if row.history_url %}<a href="{{ row.history_url }}">{% ui "hist" %}</a>{% endif %}
-                {% if row.is_new %}<span class="chip">{% ui "new" %}</span>{% endif %}
-                {% if row.revision.minor %}<span class="chip">{% ui "m" %}</span>{% endif %}
-                {% if row.revision.bot %}<span class="chip">{% ui "b" %}</span>{% endif %}
-                {% if not row.revision.patrolled %}<span class="chip chip--danger" title="{% ui 'unpatrolled' %}">!</span>{% endif %}
-                <a href="{{ row.revision_url }}"><time datetime="{{ row.revision.created_at|date:'c' }}">{{ row.revision.created_at|date:"j M Y, H:i" }}</time></a>
-                <span class="faint">rev {{ row.revision.pk }}</span>
+              <td class="rc-time">
+                <a href="{{ row.revision_url }}"><time datetime="{{ row.revision.created_at|date:'c' }}">{{ row.revision.created_at|date:"Y-m-d H:i" }}</time></a>
+                <span class="rc-links">
+                  {% if row.diff_url %}<a href="{{ row.diff_url }}">{% ui "diff" %}</a>{% endif %}
+                  {% if row.history_url %}<a href="{{ row.history_url }}">{% ui "hist" %}</a>{% endif %}
+                </span>
               </td>
               <td>
-                {% if row.page_url %}<a href="{{ row.page_url }}"{% if row.watched %} class="is-watched"{% endif %}>{{ row.page_title }}</a>{% else %}{{ row.page_title }}{% endif %}
+                {% if row.page_url %}
+                  <a class="rc-page{% if row.watched %} is-watched{% endif %}" href="{{ row.page_url }}">{{ row.page_title }}</a>
+                {% else %}
+                  <span class="rc-page">{{ row.page_title }}</span>
+                {% endif %}
+                <span class="rc-badges">
+                  {% if row.is_new %}<span class="chip">{% ui "new" %}</span>{% endif %}
+                  {% if row.revision.minor %}<span class="chip">{% ui "minor" %}</span>{% endif %}
+                  {% if row.revision.bot %}<span class="chip">{% ui "bot" %}</span>{% endif %}
+                  {% if not row.revision.patrolled %}<span class="chip chip--attention">{% ui "unpatrolled" %}</span>{% endif %}
+                </span>
               </td>
               <td class="is-numeric is-nowrap">
-                <span class="{% if row.byte_change < 0 %}is-negative{% else %}is-positive{% endif %}">{{ row.byte_change|signed_bytes }}</span>
+                <span class="{% if row.byte_change > 0 %}is-positive{% elif row.byte_change < 0 %}is-negative{% endif %}">{{ row.byte_change|signed_bytes }}</span>
               </td>
               <td class="is-nowrap">
                 {% if row.author_name %}
@@ -90,7 +127,7 @@
                   <span class="faint">{% ui "Unknown" %}</span>
                 {% endif %}
               </td>
-              <td>
+              <td class="rc-summary">
                 {% if row.revision.comment %}{{ row.revision.comment }}{% else %}<span class="faint">{% ui "No edit summary" %}</span>{% endif %}
                 {% if can_patrol and not row.revision.patrolled %}
                   <form class="inline-form" method="post" action="{% url 'wiki-patrol-revision' revision_id=row.revision.pk %}">

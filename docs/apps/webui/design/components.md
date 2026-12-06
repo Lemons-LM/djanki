@@ -86,12 +86,6 @@ The input is 36px tall and shares the control tokens.
 The signed-in name, Preferences and Sign out; or Sign in. Text links, lowest
 prominence. `.account__button` is a `.button--link` inside a POST form.
 
-### `.lang-switch`, `.lang-switch__select`, `.lang-switch__button`
-
-A plain form that POSTs to `set_language` with `next`, so the reader stays on the page.
-The select and button are 36px tall and transparent until hovered. The same partial is
-rendered in the header menu and the sidebar.
-
 ### `.menu`, `.menu__summary`, `.menu__panel`
 
 The navigation disclosure below the sidebar breakpoint. A native `<details>` with a
@@ -203,6 +197,26 @@ markup a real list so screen readers get the hierarchy.
 
 The special-page index and report lists: a term, a link and a one-line scope
 description. `.special-header` aligns a title and its action on one baseline.
+
+### `.special-breadcrumb`
+
+The link back to the special index on every special page except the index itself. It is
+navigation, not an eyebrow, and is omitted where it would duplicate the title.
+
+### `.rc-filters`, `.rc-filters__primary`, `.rc-filters__footer`, `.rc-filters__more`, `.filter-group`, `.rc-filters__actions`
+
+The recent-changes filter bar. Days, rows, namespace and user sit in an auto-fit grid;
+the advanced hide filters live in a native disclosure; Apply and Clear sit at the end.
+The summary is a quiet bordered control with a rotating triangle, and an active-filter
+count appears as a chip. The form keeps one filled action rule: Apply is quiet because
+reading, not filtering, is the page's job.
+
+### `.rc-table`, `.rc-time`, `.rc-links`, `.rc-page`, `.rc-badges`, `.rc-summary`
+
+The recent-changes table: time (revision link plus diff/history), page title and state
+chips, signed bytes, editor and summary. Timestamps use `Y-m-d H:i` so columns scan
+without month-name translation, and chips use words (`new`, `minor`, `bot`,
+`unpatrolled`), never `m`/`b`/`!`.
 
 ### `.columns`
 

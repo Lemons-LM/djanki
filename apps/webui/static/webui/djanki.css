@@ -302,6 +302,13 @@
     outline-offset: var(--focus-offset);
   }
 
+  /* The History API moves focus to the new heading after a client-side
+     navigation. A heading is not an interactive control, so it does not draw
+     the focus ring; interactive elements keep theirs. */
+  [data-focus-target]:focus {
+    outline: none;
+  }
+
   a {
     color: var(--link);
     text-decoration-thickness: 1px;
@@ -518,10 +525,6 @@
     font-weight: 600;
   }
 
-  .site-sidebar .lang-switch {
-    margin-block-start: var(--s5);
-  }
-
   /* --- Masthead --------------------------------------------------------- */
 
   .masthead {
@@ -674,43 +677,6 @@
     text-underline-offset: 0.18em;
   }
 
-  /* Language switch: a plain form, no script required. */
-  .lang-switch {
-    display: flex;
-    align-items: center;
-    gap: var(--s1);
-  }
-
-  .lang-switch__select {
-    background: transparent;
-    border: 1px solid transparent;
-    border-radius: var(--r-control);
-    color: var(--ink-2);
-    font-size: var(--text-sm);
-    min-height: var(--control-h);
-    padding: var(--s0) var(--s1);
-  }
-
-  .lang-switch__select:hover {
-    border-color: var(--rule-2);
-    color: var(--ink);
-  }
-
-  .lang-switch__button {
-    background: transparent;
-    border: 1px solid transparent;
-    border-radius: var(--r-control);
-    color: var(--ink-2);
-    font-size: var(--text-sm);
-    min-height: var(--control-h);
-    padding: var(--s0) var(--s2);
-  }
-
-  .lang-switch__button:hover {
-    border-color: var(--rule-2);
-    color: var(--ink);
-  }
-
   /* Collapsed navigation: the sidebar's stand-in below the sidebar breakpoint. */
   .menu {
     position: relative;
@@ -773,10 +739,6 @@
 
   .menu__panel .nav-tree__heading {
     padding: var(--s2) var(--s3) var(--s0);
-  }
-
-  .menu__panel .lang-switch {
-    padding: var(--s2);
   }
 
   @media (min-width: 80rem) {
@@ -1341,6 +1303,124 @@
 
   .table td.is-nowrap {
     white-space: nowrap;
+  }
+
+  /* --- Recent changes --------------------------------------------------- */
+
+  .rc-filters {
+    display: grid;
+    gap: var(--s3);
+    margin-block-end: var(--s5);
+    padding-block-end: var(--s4);
+    border-block-end: 1px solid var(--rule);
+  }
+
+  .rc-filters__primary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    gap: var(--s3);
+    align-items: end;
+  }
+
+  .rc-filters__footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--s3);
+  }
+
+  .rc-filters__more {
+    flex: 1 1 18rem;
+    font-size: var(--text-sm);
+  }
+
+  .rc-filters__more > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s1);
+    min-height: var(--control-h);
+    padding: 0 var(--s3);
+    border: 1px solid var(--rule-2);
+    border-radius: var(--r-control);
+    color: var(--ink-2);
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .rc-filters__more > summary::before {
+    content: "▸";
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+    transition: transform var(--duration) var(--ease);
+  }
+
+  .rc-filters__more[open] > summary::before {
+    transform: rotate(90deg);
+  }
+
+  .rc-filters__more > summary:hover,
+  .rc-filters__more[open] > summary {
+    color: var(--ink);
+    border-color: var(--ink-3);
+  }
+
+  .filter-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2) var(--s4);
+    margin: var(--s3) 0 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .rc-filters__actions {
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    margin-inline-start: auto;
+  }
+
+  .rc-table td {
+    vertical-align: top;
+  }
+
+  .rc-time {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .rc-links {
+    display: flex;
+    gap: var(--s2);
+    margin-block-start: var(--s0);
+    font-size: var(--text-xs);
+    color: var(--ink-3);
+  }
+
+  .rc-page {
+    font-weight: 500;
+  }
+
+  .rc-badges {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: var(--s1);
+    margin-inline-start: var(--s2);
+  }
+
+  .rc-summary {
+    min-width: 12rem;
+  }
+
+  @media (max-width: 40rem) {
+    .rc-filters__primary {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .rc-table th,
+    .rc-table td {
+      padding-inline: var(--s2);
+    }
   }
 
   /* --- Chips ------------------------------------------------------------ */
@@ -1921,6 +2001,11 @@
     justify-content: space-between;
     gap: var(--s4);
     flex-wrap: wrap;
+  }
+
+  .special-breadcrumb {
+    margin-block-end: var(--s3);
+    font-size: var(--text-sm);
   }
 
   .listing {

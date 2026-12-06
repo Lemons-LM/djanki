@@ -210,7 +210,7 @@ def test_recent_changes_filters_and_links(user):
     assert unfiltered.status_code == 200
     assert b"/contributions/alice" in unfiltered.content
     assert b"RC Filter Page" in unfiltered.content
-    assert f"rev {minor_revision.pk}".encode() in unfiltered.content
-    assert f"rev {minor_revision.pk}".encode() not in filtered.content
+    assert f"/r/{minor_revision.pk}".encode() in unfiltered.content
+    assert f"/r/{minor_revision.pk}".encode() not in filtered.content
     assert feed.status_code == 200
     assert b"<item>" in feed.content

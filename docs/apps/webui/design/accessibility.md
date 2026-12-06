@@ -53,7 +53,9 @@ outline, so it never depends on colour alone.
   `#content`.
 - The History API client moves focus to the new heading after a client-side
   navigation and announces the document title through the live region; `popstate`
-  does the same without pushing a URL.
+  does the same without pushing a URL. The heading is marked `data-focus-target` and
+  does not draw a focus ring: it is not an interactive control. Interactive
+  focusables keep their ring.
 
 ## Keyboard and semantics
 
