@@ -12,6 +12,10 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
+#: apps/webui/templates/webui/_info.html:5
+msgid "More information"
+msgstr "更多信息"
+
 #: apps/api/errors.py:27
 msgid "Validation failed"
 msgstr "校验失败"

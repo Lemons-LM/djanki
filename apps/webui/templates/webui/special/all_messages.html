@@ -6,9 +6,6 @@
 {% block special %}
   <header class="doc-head">
     <h1 class="doc-title">{% ui "All messages" %}</h1>
-    <p class="doc-subtitle">
-      {% ui "Almost every string in this interface can be overridden by a page in the MediaWiki namespace. Edit the page, and the change appears the next time a reader loads a page." %}
-    </p>
   </header>
 
   <form class="filter" method="get" action="{% url 'wiki-special-all-messages' %}" role="search">

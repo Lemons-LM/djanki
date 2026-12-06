@@ -40,13 +40,16 @@
         <div class="field">{{ profile_form.signature.label_tag }}{{ profile_form.signature }}{{ profile_form.signature.errors }}<p class="field__hint">{{ profile_form.signature.help_text }}</p></div>
         <div class="field">{{ profile_form.language.label_tag }}{{ profile_form.language }}{{ profile_form.language.errors }}</div>
         <div class="field">
-          {{ profile_form.timezone.label_tag }}{{ profile_form.timezone }}{{ profile_form.timezone.errors }}
+          <div class="field__label-row">
+            {{ profile_form.timezone.label_tag }}
+            {% include "webui/_info.html" with info_text=profile_form.timezone.help_text %}
+          </div>
+          {{ profile_form.timezone }}{{ profile_form.timezone.errors }}
           <datalist id="timezone-list">
             <option value="UTC"></option><option value="Asia/Shanghai"></option><option value="Asia/Tokyo"></option>
             <option value="Europe/London"></option><option value="Europe/Berlin"></option><option value="America/New_York"></option>
             <option value="America/Los_Angeles"></option><option value="Australia/Sydney"></option>
           </datalist>
-          <p class="field__hint">{{ profile_form.timezone.help_text }}</p>
         </div>
         <div class="form-actions"><button class="button button--primary" type="submit">{% ui "Save profile" %}</button></div>
       </form>
