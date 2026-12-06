@@ -133,4 +133,4 @@ and nothing requires JavaScript.
 The interface is translated through Django's `gettext` catalogs (`en`, `zh-hans`);
 `/i18n/setlang/` switches language and returns to the page the reader was on. Design
 tokens, component rationale and breakpoints are documented in
-[the web UI design](../apps/webui/design.md).
+[the web UI design](../apps/webui/design/index.md).

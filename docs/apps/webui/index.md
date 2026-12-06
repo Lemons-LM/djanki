@@ -100,7 +100,7 @@ region alone (ADR 0017).
   layout.
 
 The full design rationale — tokens, breakpoints, and why each component exists — is in
-[design.md](design.md).
+[design/index.md](design/index.md).
 
 ## Interfaces
 

@@ -5,6 +5,16 @@ part of it exists. The stylesheet is `apps/webui/static/webui/djanki.css`, the
 behaviour is `apps/webui/static/webui/djanki.js`, and the shell is
 `apps/webui/templates/webui/base.html`.
 
+This page is the entry point to the design system. The reference lives in Markdown;
+there is no `/special/design/` page and no component gallery in the application.
+
+| Document | What it answers |
+| --- | --- |
+| [tokens.md](tokens.md) | Every colour, type step, space step, radius, control height, duration, z-index, shadow and focus token, with measured contrast. |
+| [components.md](components.md) | Each component's purpose, class API, markup skeleton, states and copy rules. |
+| [accessibility.md](accessibility.md) | Targets, the measured contrast matrix, focus, keyboard, motion, hit targets and error states. |
+| [contributing.md](contributing.md) | How to add or change a token, component or utility without breaking the system. |
+
 ## What the interface is for
 
 Djanki is a wiki. Its readers arrive with one of three jobs:
@@ -42,7 +52,7 @@ platform to imitate. Apple-specific material is excluded.
 | Clarity, deference, depth | The hierarchy argument: content is foreground, chrome is background. Chrome here is a hairline, not a shadow. |
 | Semantic colour | Colour means something (link, attention, danger, success), never "brand accent applied to a card". Both palettes are defined by role, so dark mode redefines roles instead of repainting hexes. |
 | Dynamic Type → fluid scale | `clamp()` on the display size and a fixed rem scale below it. Text grows with the reader's default size, and nothing is set below 12px. |
-| Minimum hit targets | Interactive controls are ≥36px tall; primary buttons and inputs ≥40px. |
+| Minimum hit targets | Buttons, inputs, selects and menu controls are ≥36px tall; primary buttons and inputs ≥40px. Inline and navigation links are exempt but clear 24px. |
 | Feedback and empty states | Every list has an empty state that names the situation and offers the next action. Errors say what happened and what to do. |
 | Writing guidance | Active voice, sentence case, one action name through the whole flow, no apologising error copy. |
 | Accessibility | Visible focus ring, skip link, live-region announcements, no colour-only encoding, reduced-motion support. |
@@ -51,59 +61,24 @@ platform to imitate. Apple-specific material is excluded.
 
 | Left | Why |
 | --- | --- |
-| SF / SF Symbols / Dynamic Type implementation | Fonts: **Literata** (reading) and **Schibsted Grotesk** (chrome), both OFL and self-hosted. Icons: none — Djanki's links are words, and a word is unambiguous. |
+| SF / SF Symbols / Dynamic Type implementation | Fonts: **Literata** (reading) and **Schibsted Grotesk** (chrome), both OFL and self-hosted. Icons: none except the info disclosure described below, because a word is unambiguous. |
 | Liquid Glass and Materials | No translucency, no blur, no vibrancy. A reference work is read for a long time; frosted layers cost legibility and buy nothing. |
 | App-icon, sheet, tab-bar, haptic, watchOS/visionOS patterns | Platform idioms for apps, not for a hypertext site. |
 | The system colour palette | Djanki is not an Apple app; using Apple's blues would read as imitation rather than decision. |
 
-## Tokens
+## Tokens, in one paragraph, with the details elsewhere
 
-### Colour
+Paper is a pale sage-grey (`--paper`), deliberately not cream, because it reads as
+stock rather than parchment. Ink is a green-black, and the three ink roles carry a
+hierarchy that stays above AA on every surface. Links are indigo because a wiki link
+is a reference, not a brand. Attention, danger and success are semantic roles with a
+wash for each; dark mode redefines the roles and leaves the component rules alone.
 
-| Role | Light | Dark | Used for |
-| --- | --- | --- | --- |
-| `--paper` | `#f4f4ee` | `#141613` | Page background. A pale sage-grey stock, deliberately not cream. |
-| `--surface` | `#fbfbf6` | `#1b1e1a` | Inputs, panels, menu. One step up from paper. |
-| `--surface-sunken` | `#ecece4` | `#101210` | Code, diff hunks, table hover. |
-| `--ink` | `#1a1d19` | `#e7e9e1` | Body text and headings. Green-black, not neutral black. |
-| `--ink-2` | `#565b54` | `#a9afa6` | Secondary text: subtitles, labels. |
-| `--ink-3` | `#6e746d` | `#858c83` | Tertiary: column headers, timestamps. Still ≥4.5:1 on paper. |
-| `--rule` | `#dddfd5` | `#2c302b` | Hairlines between rows and sections. |
-| `--rule-2` | `#c7cabe` | `#3b4039` | Stronger rules: input borders, table headers. |
-| `--link` | `#22407a` | `#a6bbf0` | Links and focus ring. Indigo, because a wiki link is a reference, not a brand. |
-| `--link-visited` | `#5a3e72` | `#c2a9da` | Visited links. |
-| `--attention` | `#8a5310` | `#dea95e` | Locks, pending proposals, old revisions. |
-| `--danger` | `#8b2f2a` | `#e4918b` | Conflicts, deletions, missing pages. |
-| `--success` | `#2c6a4a` | `#86c3a2` | Clean merges, diff additions. |
-
-Dark mode is selected by `prefers-color-scheme` only; there is no in-page toggle and no
-stored preference.
-
-### Type
-
-| Role | Family | Size / leading |
-| --- | --- | --- |
-| Page title | Literata 600 | `clamp(1.875rem, 1.45rem + 1.7vw, 2.375rem)` / 1.12 |
-| Prose | Literata 400 | 1.125rem / 1.72, measure 68ch |
-| Section headings in prose | Literata 600 | 1.5rem → 1rem |
-| UI text | Schibsted Grotesk 400/500/600 | 0.9375rem / 1.5 |
-| Metadata, table cells | Schibsted Grotesk | 0.8125rem |
-| Labels, timestamps | Schibsted Grotesk | 0.75rem |
-| Source text (editor, diff, checksums) | System monospace | 0.8125rem / 1.6 |
-
-Chinese text falls through to a CJK stack that matches the role: `Songti SC` /
-`Noto Serif SC` for prose (a serif Latin next to a sans CJK reads as an accident),
-`PingFang SC` / `Noto Sans SC` for chrome. CJK faces are not self-hosted — they are
-system fonts on every target platform and a full subset would dwarf the page.
-
-Numerals in tables, counts and timestamps are `tabular-nums`, so a column of revision
-numbers lines up.
-
-### Space, radius, rule
-
-A 4px-based scale (`--s1`…`--s8`). Radii are 4px on controls and 8px on panels;
-nothing else is rounded. There are no shadows except the menu panel, and no gradient
-anywhere.
+The complete values, contrast measurements and the two type scales (UI/display and
+prose) are in [tokens.md](tokens.md). The short version: radii are 4px on controls and
+8px on panels; spacing is a 4px scale with a 2px step for dense lists; there is one
+interaction duration; and no component invents a colour, height, radius or z-index
+outside the token layer.
 
 ## Layout
 
@@ -162,7 +137,8 @@ outline's symmetric absence on the left, never justified.
 ## Components, and why each one exists
 
 Every component below answers a question a reader actually has. If it does not, it is
-not in the interface.
+not in the interface. The class API, markup and states are in
+[components.md](components.md).
 
 | Component | Why it exists | Why here | Without it |
 | --- | --- | --- | --- |
@@ -177,7 +153,7 @@ not in the interface.
 | **Running head** | A reader needs provenance before trusting text: last save, who, how many revisions. | Directly above the title, as a labelled strip divided by hairlines. It is the page's colophon. | Freshness and authorship are hidden on a separate history page. |
 | **Page title** | The page's identity; aliases 301 to it. | The largest type on the page, once. | — |
 | **Action row** | The four things one can do to a document. | Under the title, where the reader decides what to do next. | Actions would be scattered between a menu and a footer. |
-| **Primary button (“Edit”)** | Editing is the wiki's core gesture. | The only filled control on the screen. Every other action is a quiet button, so there is exactly one obvious next step. | Every action competes for attention; none reads as primary. |
+| **Primary button ("Edit")** | Editing is the wiki's core gesture. | The only filled control on the screen. Every other action is a quiet button, so there is exactly one obvious next step. | Every action competes for attention; none reads as primary. |
 | **Outline** | Long reference pages are unreadable without an index of their sections. | The right margin at ≥72rem (generated from real `h2`/`h3` headings, with a current-section marker); a `<details>` disclosure above the article below that. | Long pages have no entry points other than scrolling. |
 | **Prose column** | The content is the product. | 68ch, Literata, 18px/1.72. | — |
 | **Document footer** | The colophon: which revision this is, a permanent link, page information. | After the text, where a reader looks once finished. | No stable way to cite exactly what was read. |
@@ -185,6 +161,7 @@ not in the interface.
 | **Tables** (history, recent changes, special listings) | Revision facts are genuinely tabular: date, editor, summary, revision. | Tables, with tabular numerals and a sticky-free header. | Scanning a sequence over time becomes guesswork. |
 | **Chips** | Mark a row's exceptional state (minor, bot, suppressed, locked, conflict). | Inline, after the text they qualify, never as a colour-only signal — each chip carries a word. | Exceptions are invisible, or encoded only in colour. |
 | **Notices** | Explain a consequence before it happens: old revision, edit conflict, closed registration. | Above the content they qualify, with a 3px leading rule in the semantic colour. | Readers act without knowing the state of what they are editing. |
+| **Info disclosure** | Optional detail that would otherwise become a permanent helper paragraph. | Behind a small `i` trigger next to the label it qualifies. | The detail is either always visible or missing. |
 | **Forms** | The write path. | One column, labels above fields, hints below, actions in a rule-separated bar. | — |
 | **Source textarea** | The source is markup; the face should show its structure. | Monospace, full measure, resizable. | Prose styling lies about the content being edited. |
 | **Diff** | Shows what changed between two revisions. | Full-width lines coloured by kind, signs kept in the text so a copied diff is still a diff. | The reader compares two pages by eye. |
@@ -197,13 +174,53 @@ not in the interface.
 
 ### Rules that keep the page quiet
 
-- **One filled control per screen.** Everything else is a quiet button, a text link, or
-  a link button.
+- **One filled action per form.** Everything else is a quiet button, a text link, or a
+  link button. A page with several independent forms may show one per form, but only
+  the page's own primary action reads as the next step; repeated row-level saves of the
+  same action may stay filled.
 - **Hairlines, not shadows or cards.** Structure is drawn with 1px rules.
 - **No decoration that carries no information.** The outline exists because headings
   exist; the running head exists because the revision does.
-- **No icon-only controls.** Every action is a word, so it needs no legend.
+- **No icon-only controls.** Every action is a word. The one exception is the info
+  disclosure: it is an information affordance, not an action, and it carries a
+  visually hidden accessible name.
 - **Sentence case everywhere.** No all-caps labels, no eyebrow labels above headings.
+
+### The copy rule
+
+Do not add secondary labels, explanatory paragraphs, helper copy, descriptive
+subtitles or redundant microcopy. Let layout, visual hierarchy, spacing and a clear
+primary action explain the interface.
+
+Default behaviour is **remove**. A sentence survives only if it does one of these:
+
+- states a consequence or requirement the reader must know before acting (email
+  confirmation, password rules, block expiry, deletion or suppression, move/swap);
+- is feedback about what just happened (a success or error notice);
+- is a label, table header, action name, pagination direction, count or timestamp;
+- defines the scope of a table or listing in a way the title cannot.
+
+Never remove form labels, accessible names, error messages, or warnings about
+dangerous and irreversible actions. Optional detail that is genuinely useful goes
+behind the info disclosure, not into an always-visible helper paragraph:
+
+```html
+<details class="info">
+  <summary class="info__trigger">
+    <span class="info__glyph" aria-hidden="true">i</span>
+    <span class="visually-hidden">More information</span>
+  </summary>
+  <div class="info__panel">…</div>
+</details>
+```
+
+The partial lives at `apps/webui/templates/webui/_info.html` and takes an `info_text`
+context variable. It is a native disclosure, so it works without JavaScript, on touch,
+and with a keyboard; it is not hover-only.
+
+After removing copy, apply the first-time-user test: on each screen, a new reader can
+tell where to click next and what will happen. If not, the missing consequence
+statement stays (or moves into an info disclosure), rather than a tutorial paragraph.
 
 ## Motion
 
@@ -258,7 +275,7 @@ MediaWiki-namespace overrides of `apps.interface` over the same gettext catalogu
 described in [ADR 0019](../../arch/decisions/0019-mediawiki-namespace-interface-messages.md).
 The English source string remains the gettext msgid, and `ui_lazy` gives form labels
 the same runtime resolution. `LANGUAGES` ships English and Simplified Chinese;
-`locale/zh_Hans/LC_MESSAGES/django.po` holds 241 messages with `nplurals=1` (Chinese
+`locale/zh_Hans/LC_MESSAGES/django.po` holds the messages with `nplurals=1` (Chinese
 has one plural form). The switcher is a POST to `set_language` that carries `next`, so
 the reader stays where they were. Dates are rendered through Django's localized
 `date` filter, and language-sensitive numerals use `tabular-nums`.
@@ -293,7 +310,8 @@ change the layout.
 | A hero with a big statistic | The home page's job is search and orientation, not a metric. |
 | ALL-CAPS eyebrows and tracked labels | They appear on generated pages regardless of subject; sentence case carries labels here. |
 | Middle-dot metadata strings (`A · B · C`) | The running head uses labelled pairs and hairline dividers instead; a dot between two facts says nothing about where one ends. |
-| Icon-only buttons and an icon font | Every control here can be named in a word. |
+| Icon-only buttons and an icon font | Every action here can be named in a word. The info disclosure is the single, documented exception. |
 | Client-side-only rendering | It would break crawlers, no-JS readers, and the existing Django test suite, for a benefit the fragment layer already provides. |
 | Infinite scroll | It breaks the back button, the pager's position signal, and citation of "page 2". |
 | A floating action bar on phones | It covers the text being read. The Edit button sits under the title. |
+| Always-visible helper paragraphs | They accumulate, restate the heading, and push the content down. Detail goes behind the info disclosure. |
