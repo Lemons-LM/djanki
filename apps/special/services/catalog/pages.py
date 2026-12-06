@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 from urllib.parse import quote
 
-from django.db.models import Count, Exists, F, OuterRef, Q, Subquery
+from django.db.models import Count, Exists, F, OuterRef, Q, QuerySet, Subquery
 from django.urls import reverse
 from django.utils import timezone
 
@@ -249,6 +249,11 @@ def _redirect_row(page: Page) -> list[dict[str, str]]:
     return [page_cell(page), text_cell("missing")]
 
 
+def _visible_redirects(user, queryset: QuerySet) -> QuerySet:
+    """Apply visibility to the redirect page itself and to its target."""
+    return apply_visibility(user, apply_visibility(user, queryset), lookup="redirect_target")
+
+
 REDIRECTS = Listing(
     slug="redirects",
     title="Redirects",
@@ -256,10 +261,9 @@ REDIRECTS = Listing(
     section="pages",
     columns=(Column("source", "Redirect", "page"), Column("target", "Target", "page")),
     source=lambda request, params: (
-        apply_visibility(
+        _visible_redirects(
             request.user,
             Page.objects.filter(is_deleted=False, redirect_target__isnull=False),
-            lookup="redirect_target",
         )
         .select_related("redirect_target")
         .prefetch_related(
@@ -278,14 +282,13 @@ DOUBLE_REDIRECTS = Listing(
     section="maintenance",
     columns=(Column("source", "Redirect", "page"), Column("target", "Target", "page")),
     source=lambda request, params: (
-        apply_visibility(
+        _visible_redirects(
             request.user,
             Page.objects.filter(
                 is_deleted=False,
                 redirect_target__isnull=False,
                 redirect_target__redirect_target__isnull=False,
             ),
-            lookup="redirect_target",
         )
         .select_related("redirect_target")
         .prefetch_related(

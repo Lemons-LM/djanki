@@ -58,12 +58,12 @@ no new write path. The `users` listing accepts `prefix` and `group` parameters, 
 
 ## Maintenance actions
 
-`GET /special/maintenance/` lists the six actions: rebuild title bindings, category
-bindings, link bindings, file usage and template bindings, plus content garbage
-collection. Each action is a CSRF-protected `POST /special/maintenance/<slug>/`
-requiring `core.import_data`; `mode=check` is read-only, `mode=run` writes and
-records one `maintenance.*` operation-log row. GC additionally requires
-`confirm=yes` for a run.
+`GET /special/maintenance/` lists seven actions: rebuild title bindings, category
+bindings, link bindings, file usage, template bindings and interface messages,
+plus content garbage collection. Each action is a CSRF-protected
+`POST /special/maintenance/<slug>/` requiring `core.import_data`; `mode=check` is
+read-only, `mode=run` writes and records one `maintenance.*` operation-log row. GC
+additionally requires `confirm=yes` for a run.
 
 ## Non-goals
 

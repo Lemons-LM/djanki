@@ -173,6 +173,30 @@ def _model():
     return InterfaceMessage
 
 
+def site_default_overrides() -> dict[str, str]:
+    """Return only the language-neutral overrides (``MediaWiki:<key>``).
+
+    Site assets such as ``Common.css`` are injected for every language, so they
+    must not follow the per-language fallback chain. This is also why an explicit
+    empty language cannot be passed through :func:`overrides_for`: there, an empty
+    value means "use the active language".
+    """
+    cache_key = f"djanki.interface.{_cache_version()}.site-default"
+    cached = cache.get(cache_key)
+    if isinstance(cached, dict):
+        return cached
+
+    try:
+        rows = _model().objects.filter(language="").values_list("key", "text")
+        result = dict(rows)
+    except DatabaseError:
+        logger.debug("Interface message table is not available yet", exc_info=True)
+        return {}
+
+    cache.set(cache_key, result, CACHE_TTL_SECONDS)
+    return result
+
+
 def translate_default(text: str, language: str | None) -> str:
     """Translate an English default using the requested language."""
     context = translation.override(language) if language else nullcontext()
@@ -243,23 +267,10 @@ def site_asset(key: str, default: str = "") -> str:
     """Return a language-neutral site asset such as ``Common.css``.
 
     Assets are intentionally not translated and not passed through the text filter;
-    they are injected as trusted CSS/JS by the base template.
+    they are injected as trusted CSS/JS by the base template. Only the site-default
+    page is consulted, never a ``MediaWiki:<key>/<language>`` subpage.
     """
-    return overrides_for("").get(key, default)
-
-
-def override_rows(language: str | None = None) -> dict[str, str]:
-    """Return the effective overrides for one language (including inherited pages)."""
-    return overrides_for(language)
-
-
-def known_message_keys() -> tuple[str, ...]:
-    """Return every key known from the registry or an existing override page."""
-    try:
-        overridden = set(_model().objects.values_list("key", flat=True))
-    except DatabaseError:
-        overridden = set()
-    return tuple(sorted(set(message_defaults()) | overridden))
+    return site_default_overrides().get(key, default)
 
 
 __all__ = [
@@ -270,14 +281,13 @@ __all__ = [
     "default_for",
     "invalidate_interface_cache",
     "interpolate",
-    "known_message_keys",
     "language_chain",
     "message_defaults",
     "normalize_language",
-    "override_rows",
     "overrides_for",
     "resolve_interface_text",
     "site_asset",
+    "site_default_overrides",
     "translate_default",
     "ui",
     "ui_lazy",

@@ -34,9 +34,9 @@ def sync_search_document(
     properties: dict[str, object],
 ) -> None:
     """Update a page's searchable snapshot within the revision transaction."""
-    if page.namespace == MEDIAWIKI:
-        # Interface messages are configuration, not content. Keep them out of
-        # results and remove any stale row left by an older projection.
+    if page.namespace == MEDIAWIKI or page.is_suppressed or revision.suppressed:
+        # Interface messages are configuration, not content, and a suppressed
+        # page or revision is invisible everywhere else. Remove any stale row too.
         SearchDocument.objects.filter(page=page).delete()
         return
     state = get_revision_state(revision)
@@ -116,6 +116,7 @@ def rebuild_search_index(*, check_only: bool = False) -> int:
     pages = (
         Page.objects.exclude(current_revision__isnull=True)
         .exclude(namespace=MEDIAWIKI)
+        .filter(is_suppressed=False, current_revision__suppressed=False)
         .select_related("current_revision")
         .order_by("pk")
     )

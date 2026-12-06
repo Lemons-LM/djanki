@@ -17,6 +17,12 @@
 Block state is not stored on the user. It lives in the append-only `Block` model and
 is derived through `Block.active_for(user)`.
 
+A soft-deleted account (`is_deleted=True`) is disabled everywhere.
+`apps.user.backends.WikiUserBackend` rejects new logins and discards existing
+sessions, `TrackingTokenAuthentication` rejects stored API tokens, and every
+permission check denies the account. Deactivating an account therefore does not
+also require flipping `is_active`.
+
 ## Preferences
 
 `UserPreferences` stores typed options rather than a JSON blob:

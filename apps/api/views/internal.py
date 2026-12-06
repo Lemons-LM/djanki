@@ -21,6 +21,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core.models.page import Page
+from apps.core.namespaces import MEDIAWIKI
 from apps.core.permissions import can
 from apps.core.services.parser import (
     MARKDOWN_PARSE_CONTRACT_NAME,
@@ -195,7 +196,9 @@ def _visible_remote_hits(results: list[dict]) -> list[dict]:
             is_deleted=False,
             is_suppressed=False,
             current_revision__suppressed=False,
-        ).values_list("pk", flat=True)
+        )
+        .exclude(namespace=MEDIAWIKI)
+        .values_list("pk", flat=True)
     )
     return [
         result

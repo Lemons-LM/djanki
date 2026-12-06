@@ -175,6 +175,19 @@ def can(user, action: str, page=None) -> bool:
     return _meets_level(user, required_level)
 
 
+def can_reuse_current_content(user, page) -> bool:
+    """Return whether ``user`` may build a new revision from ``page``'s current content.
+
+    Suppressing the current revision removes it from every read path. An ordinary
+    editor must therefore not be able to copy that content into a new, visible
+    revision; callers who may suppress already see it and may republish it.
+    """
+    current = getattr(page, "current_revision", None)
+    if current is None or not current.suppressed:
+        return True
+    return _is_superuser(user) or _has_perm(user, "core.suppress_page")
+
+
 def require(user, action: str, page=None) -> None:
     """Raise ``PermissionDenied`` unless ``user`` may perform ``action``."""
     if not can(user, action, page):

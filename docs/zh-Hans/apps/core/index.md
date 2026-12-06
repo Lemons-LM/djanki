@@ -51,6 +51,8 @@
 
 每个公共服务都是原子的并会做权限检查。编辑、移动、删除、恢复和保护变更都必须提供 `base_revid`；过期的值在所有地方都会抛出相同的 `edit_conflict` 载荷结构（由 `edit_conflict()` 构建）。成功的核心写入命令返回 `WriteResult[T]`；预期内的失败仍会抛出类型化的领域异常，调用方会显式解包命令值。修订始终包含 `main` 和 `properties` 槽位，也可以包含具有任意非空内容模型标识符的命名附加槽位。未变更的附加槽位会自动携带；写入可通过 REST 的 `additional_slots` 映射创建或替换它们。
 
+被隐藏的当前修订对普通读者不可见。所有会复用它内容的写入路径——`edit_page`、段落提交与应用、段落锁获取以及标题互换——都额外要求 `core.suppress_page`，否则编辑者可以把隐藏文本复制进新的可见修订。改变当前修订的隐藏状态会重新同步内容投影，搜索与界面消息因此停止提供隐藏文本，并在恢复后重新提供。
+
 `create_revision()` 会调用投影注册表（`projections.py`），因此标题以及所有已注册投影（分类、文件使用、模板、链接和搜索）都在同一个事务中从同一个 properties 对象派生。参见 [ADR 0011](../../arch/decisions/0011-projection-registry-and-parser-boundary.md)。删除页面会释放标题绑定和分类绑定；恢复会重新同步它们，如果标题已被占用则会以 `TitleConflict` 失败。生命周期钩子是 `common/hooks.py` 中的类型化 action 契约；它们在领域事务内按优先级同步运行，失败会回滚写入。`apps.special` 订阅规范化的 `operation` 事件以持久化统一操作日志。读取/渲染边界还暴露 `interface.text`、`render.html` 与 `search.query` 过滤点（ADR 0020）。
 
 ## 修订巡查

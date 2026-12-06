@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from django.http import HttpRequest
 
+from apps.interface.constants import SITE_CSS_KEY, SITE_JS_KEY
 from apps.interface.services.messages import site_asset
 
 
@@ -15,6 +16,6 @@ def interface_assets(request: HttpRequest) -> dict[str, str]:
     decides where they are injected.
     """
     return {
-        "site_css": site_asset("Common.css"),
-        "site_js": site_asset("Common.js"),
+        "site_css": site_asset(SITE_CSS_KEY),
+        "site_js": site_asset(SITE_JS_KEY),
     }

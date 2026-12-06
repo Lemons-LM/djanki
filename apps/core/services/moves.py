@@ -21,7 +21,7 @@ from apps.core.models.page import Page
 from apps.core.models.revision import Revision
 from apps.core.models.title_binding import TitleBinding
 from apps.core.namespaces import CATEGORY
-from apps.core.permissions import require
+from apps.core.permissions import can_reuse_current_content, require
 from apps.core.projections import notify_category_titles_changed
 from apps.core.services.content import (
     copy_properties,
@@ -84,6 +84,12 @@ def _swap_titles(
     target_revision_obj = target.current_revision
     if target.is_deleted or target_revision_obj is None:
         raise PageNotFound(details={"page_id": target.pk})
+    if moved.is_suppressed or target.is_suppressed:
+        raise PermissionDenied("Cannot swap a suppressed page")
+    if not can_reuse_current_content(author, moved) or not can_reuse_current_content(
+        author, target
+    ):
+        raise PermissionDenied("Cannot move a page with a suppressed current revision")
 
     target_state = get_revision_state(target_revision_obj)
     target_properties = target_state["properties"].as_json()

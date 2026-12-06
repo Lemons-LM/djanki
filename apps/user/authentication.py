@@ -40,6 +40,8 @@ class TrackingTokenAuthentication(TokenAuthentication):
         if authenticated is None:
             return None
         user, token = authenticated
+        if isinstance(user, WikiUser) and user.is_deleted:
+            raise AuthenticationFailed("Invalid token.")
         if isinstance(user, WikiUser):
             user.record_last_used_ip(request.META.get("REMOTE_ADDR"))
         return user, token

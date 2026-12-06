@@ -7,7 +7,9 @@ import uuid
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.conf import settings
+from django.contrib.auth import logout
 from django.contrib.auth.hashers import check_password
+from django.contrib.auth.models import AnonymousUser
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.utils import timezone
 from rest_framework.authtoken.models import Token
@@ -77,6 +79,31 @@ def _has_valid_bot_credential(token_value: str) -> bool:
     ):
         return False
     return check_password(secret, credential.password_hash)
+
+
+class DeletedUserMiddleware:
+    """Discard a session whose account has since been soft-deleted.
+
+    A new login is already rejected by ``WikiUserBackend``; this covers sessions
+    created before the account was deleted, which would otherwise keep working
+    until they expire.
+    """
+
+    def __init__(self, get_response):
+        """Store the next middleware/view in the chain."""
+        self.get_response = get_response
+
+    def __call__(self, request: HttpRequest) -> HttpResponse:
+        """Log out and anonymize soft-deleted sessions before any view runs."""
+        user = getattr(request, "user", None)
+        if (
+            user is not None
+            and getattr(user, "is_authenticated", False)
+            and getattr(user, "is_deleted", False)
+        ):
+            logout(request)
+            request.user = AnonymousUser()
+        return self.get_response(request)
 
 
 class UserTimezoneMiddleware:

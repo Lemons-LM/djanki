@@ -10,6 +10,7 @@ from django.test import override_settings
 from rest_framework.test import APIClient
 
 from apps.core.models.site import SiteConfig
+from apps.core.namespaces import MEDIAWIKI
 from apps.core.services.pages import create_page, suppress_revision
 from apps.search.services.remote import (
     RemoteSearchClient,
@@ -123,6 +124,14 @@ def test_document_payload_skips_hidden_pages(user):
     page.is_suppressed = True
     page.save(update_fields=["is_suppressed"])
     assert document_payload(page) is None
+
+    interface = create_page(
+        title="Common.css",
+        namespace=MEDIAWIKI,
+        main_content="body{}",
+        author=user,
+    ).value
+    assert document_payload(interface) is None
 
 
 def test_push_event_indexes_and_removes(search_service, user):

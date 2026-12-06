@@ -25,6 +25,7 @@ from apps.core.services.parser import (
     ParsedMarkdown,
     ParsedWikitext,
 )
+from common.utils import internal_urlopen
 
 
 class RemoteWikitextParser:
@@ -138,7 +139,7 @@ class RemoteWikitextParser:
         if self.token:
             http_request.add_header("X-Djanki-Internal-Token", self.token)
         try:
-            with request.urlopen(http_request, timeout=self.timeout) as response:
+            with internal_urlopen(http_request, timeout=self.timeout) as response:
                 contract = response.headers.get("X-Djanki-Contract")
                 raw = response.read()
         except error.HTTPError as exc:

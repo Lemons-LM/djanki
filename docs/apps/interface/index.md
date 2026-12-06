@@ -38,12 +38,17 @@ generated catalogue used by `Special:AllMessages` and by a CI freshness check.
 
 The page revision remains the source of truth. `sync_interface_messages` runs
 inside the core revision transaction through the projection registry; delete
-releases the rows and restore re-syncs them. Rebuild with:
+releases the rows and restore re-syncs them. A suppressed current revision is not
+projected, and changing its suppression resynchronizes the rows immediately, so a
+suppressed `Common.js` stops being injected. Rebuild with:
 
 ```bash
 uv run python manage.py rebuild_interface_messages --check
 uv run python manage.py rebuild_interface_messages
 ```
+
+The same operation is exposed as the `rebuild-interface-messages` maintenance
+action under `/special/maintenance/`.
 
 ## Permissions
 
@@ -58,7 +63,10 @@ group carries `core.read`, `core.edit_page`, `core.move_page`,
 `MediaWiki:Common.css` and `MediaWiki:Common.js` are exposed by
 `context_processors.interface_assets` and injected by `webui/base.html` as a
 `<style>` block in the head and a `<script>` block at the end of the body. They
-are trusted interface-admin content, language-neutral and not escaped.
+are trusted interface-admin content, language-neutral and not escaped. Only the
+site-default `MediaWiki:<key>` page is consulted; a `<key>/<language>` subpage
+never changes a site asset. Shared key names live in `apps/interface/constants.py`
+so the projection, context processor and `Special:AllMessages` cannot drift.
 `MediaWiki:Sidebar` parsing and gadget registration are not implemented.
 
 ## Surfaces

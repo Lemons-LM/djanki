@@ -95,6 +95,19 @@ def test_diff_first_revision_has_no_parent(api_client):
     assert response.data["from"] is None
 
 
+def test_namespaces_endpoint_respects_the_read_policy():
+    """A closed wiki does not disclose its namespace registry anonymously."""
+    from rest_framework.test import APIClient
+
+    from apps.core.models.site import SiteConfig
+
+    config = SiteConfig.get_solo()
+    config.anonymous_read = False
+    config.save(update_fields=["anonymous_read"])
+
+    assert APIClient().get("/api/v1/namespaces/").status_code == 403
+
+
 def test_namespaces_endpoint(api_client):
     """The registry is exposed with ids, names, case rules and talk links."""
     response = api_client.get("/api/v1/namespaces/")

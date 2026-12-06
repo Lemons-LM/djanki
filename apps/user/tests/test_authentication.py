@@ -3,8 +3,10 @@
 import json
 
 import pytest
+from django.contrib.auth import authenticate
 from django.contrib.auth.models import Permission
 from django.test import override_settings
+from rest_framework.authtoken.models import Token
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.request import Request
 from rest_framework.test import APIRequestFactory
@@ -12,7 +14,9 @@ from rest_framework.test import APIRequestFactory
 from apps.user.authentication import (
     BotPasswordAuthentication,
     OAuth2IntrospectionAuthentication,
+    TrackingTokenAuthentication,
 )
+from apps.user.backends import WikiUserBackend
 from apps.user.services.credentials import create_bot_credential, revoke_bot_credential
 
 pytestmark = pytest.mark.django_db
@@ -122,3 +126,39 @@ def test_bot_credential_api_issues_secret_once_and_revokes(api_client, user, pla
     revoke_response = api_client.delete(f"/api/v1/bot-credentials/{credential_id}/")
 
     assert revoke_response.status_code == 204
+
+
+def test_soft_deleted_account_cannot_authenticate_or_restore_a_session(plain_user):
+    """``is_deleted`` disables login and invalidates the stored backend lookup."""
+    assert authenticate(username=plain_user.username, password="factory-password") is not None
+
+    plain_user.is_deleted = True
+    plain_user.save(update_fields=["is_deleted"])
+
+    assert authenticate(username=plain_user.username, password="factory-password") is None
+    assert WikiUserBackend().get_user(str(plain_user.pk)) is None
+
+
+def test_soft_deleted_user_token_is_rejected(plain_user):
+    """An API token stops working as soon as the account is soft-deleted."""
+    token = Token.objects.create(user=plain_user)
+    authentication = TrackingTokenAuthentication()
+    header = f"Token {token.key}"
+    assert authentication.authenticate(_request_with_authorization(header)) is not None
+
+    plain_user.is_deleted = True
+    plain_user.save(update_fields=["is_deleted"])
+
+    with pytest.raises(AuthenticationFailed):
+        authentication.authenticate(_request_with_authorization(header))
+
+
+def test_soft_deleted_session_is_discarded(client, plain_user):
+    """A session created before deletion no longer authenticates the request."""
+    client.force_login(plain_user)
+    plain_user.is_deleted = True
+    plain_user.save(update_fields=["is_deleted"])
+
+    response = client.get("/")
+
+    assert response.wsgi_request.user.is_authenticated is False
