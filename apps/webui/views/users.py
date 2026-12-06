@@ -24,7 +24,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
-from django.utils.translation import gettext as _
+from apps.interface.services.messages import ui as _
 from django.views.decorators.http import require_GET
 from zoneinfo import ZoneInfo
 
@@ -390,7 +390,7 @@ def email_user_view(request: HttpRequest, username: str) -> HttpResponse:
     if target is None:
         raise Http404
     if not can(request.user, "send_email"):
-        return HttpResponseForbidden("You may not send email.")
+        return HttpResponseForbidden(_("You may not send email."))
     if request.method not in ("GET", "POST"):
         return HttpResponseNotAllowed(["GET", "POST"])
 

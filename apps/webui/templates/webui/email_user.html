@@ -1,18 +1,18 @@
 {% extends base_template|default:"webui/base.html" %}
-{% load i18n %}
+{% load i18n interface_tags %}
 
-{% block title %}{% blocktranslate with name=target.username %}Email {{ name }}{% endblocktranslate %} — Djanki{% endblock %}
+{% block title %}{% ui "Email %(name)s" name=target.username %} — Djanki{% endblock %}
 {% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
 
 {% block content %}
 <div class="page-column page-column--narrow">
   <header class="doc-head">
-    <h1 class="doc-title">{% blocktranslate with name=target.username %}Email {{ name }}{% endblocktranslate %}</h1>
-    <p class="doc-subtitle">{% translate "The wiki sends this message; neither address is shown to the other side." %}</p>
+    <h1 class="doc-title">{% ui "Email %(name)s" name=target.username %}</h1>
+    <p class="doc-subtitle">{% ui "The wiki sends this message; neither address is shown to the other side." %}</p>
   </header>
 
   {% if not email_available %}
-    <div class="notice notice--attention" role="status">{% translate "Email is disabled on this wiki." %}</div>
+    <div class="notice notice--attention" role="status">{% ui "Email is disabled on this wiki." %}</div>
   {% else %}
     <form class="form" method="post">
       {% csrf_token %}
@@ -20,8 +20,8 @@
       <div class="field">{{ form.subject.label_tag }}{{ form.subject }}{{ form.subject.errors }}</div>
       <div class="field">{{ form.body.label_tag }}{{ form.body }}{{ form.body.errors }}</div>
       <div class="form-actions">
-        <button class="button button--primary" type="submit">{% translate "Send message" %}</button>
-        <a class="button button--link" href="{% url 'wiki-contributions' username=target.username %}">{% translate "Back to contributions" %}</a>
+        <button class="button button--primary" type="submit">{% ui "Send message" %}</button>
+        <a class="button button--link" href="{% url 'wiki-contributions' username=target.username %}">{% ui "Back to contributions" %}</a>
       </div>
     </form>
   {% endif %}

@@ -73,10 +73,12 @@ REST API 相同的读取权限规则。
 - `seo.py` 从渲染后的页面推导元描述、规范 URL 和 `Article` JSON-LD；
   `context_processors.page_meta` 提供规范 URL 和语言。
 - `templatetags/webui_tags.py` 提供 `diff_rows`，为差异视图对统一差异行进行分类。
-- `base.html` 暴露 `{% block site_styles %}`、`{% block site_scripts %}` 和
-  `{% block head_extra %}`，作为站点级 CSS/JS（`MediaWiki:Common.css`/`Common.js`、
-  `MediaWiki:Gadget-*`）的插入点；导航位于 `webui/_site_nav.html`，因此等价的
-  `MediaWiki:Sidebar` 可以在不改动布局的情况下替换其内容。
+- 界面文本通过 `apps.interface` 的 `{% ui %}` 渲染；英文源字符串是默认值与
+  gettext msgid，`MediaWiki:<key>` 页面可覆盖它。表单标签使用 `ui_lazy` 获得相同行为。
+- `base.html` 通过 `{% block site_styles %}`/`{% block site_scripts %}` 注入
+  `MediaWiki:Common.css` 与 `MediaWiki:Common.js`；`{% block head_extra %}` 仍是自由
+  插入点。导航位于 `webui/_site_nav.html`，因此等价的 `MediaWiki:Sidebar` 可以在
+  不改动布局的情况下替换其内容。
 
 完整的设计理由——令牌、断点以及每个组件为何存在——见 [design.md](design.md)。
 

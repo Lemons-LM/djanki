@@ -1,5 +1,5 @@
 {% extends "webui/special/base.html" %}
-{% load i18n %}
+{% load i18n interface_tags %}
 
 {% block title %}{{ listing.title }} — Djanki{% endblock %}
 
@@ -18,7 +18,7 @@
             <input class="input" id="param-{{ param.name }}" name="{{ param.name }}" value="{{ param.value }}">
           </div>
         {% endfor %}
-        <button class="button button--quiet" type="submit">{% translate "Filter" %}</button>
+        <button class="button button--quiet" type="submit">{% ui "Filter" %}</button>
       </div>
     </form>
   {% endif %}
@@ -48,7 +48,7 @@
     </table>
   </div>
 
-  {% translate "Newer" as prev_label %}
-  {% translate "Older" as next_label %}
+  {% ui "Newer" as prev_label %}
+  {% ui "Older" as next_label %}
   {% include "webui/_pager.html" with prev_label=prev_label next_label=next_label query_suffix=page_query %}
 {% endblock %}

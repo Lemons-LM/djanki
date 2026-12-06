@@ -1,20 +1,20 @@
 {% extends base_template|default:"webui/base.html" %}
-{% load i18n %}
+{% load i18n interface_tags %}
 
-{% block title %}{% translate "Upload a file" %} — Djanki{% endblock %}
+{% block title %}{% ui "Upload a file" %} — Djanki{% endblock %}
 
 {% block content %}
 <div class="page-column">
   <header class="doc-head">
-    <h1 class="doc-title">{% translate "Upload a file" %}</h1>
+    <h1 class="doc-title">{% ui "Upload a file" %}</h1>
     <p class="doc-subtitle">
-      {% blocktranslate with limit=max_bytes|filesizeformat %}Files up to {{ limit }} are accepted.{% endblocktranslate %}
+      {% ui "Files up to %(limit)s are accepted." limit=max_bytes|filesizeformat %}
     </p>
   </header>
 
   {% if form.non_field_errors %}
     <div class="notice notice--danger" role="alert">
-      <span class="notice__title">{% translate "The file was not uploaded" %}</span>
+      <span class="notice__title">{% ui "The file was not uploaded" %}</span>
       {{ form.non_field_errors }}
     </div>
   {% endif %}
@@ -32,7 +32,7 @@
       {{ form.title.label_tag }}
       {{ form.title }}
       {{ form.title.errors }}
-      <p class="field__hint">{% translate "Leave empty to use the file's own name." %}</p>
+      <p class="field__hint">{% ui "Leave empty to use the file's own name." %}</p>
     </div>
 
     <div class="field">
@@ -42,8 +42,8 @@
     </div>
 
     <div class="form-actions">
-      <button class="button button--primary" type="submit">{% translate "Upload" %}</button>
-      <a class="button button--link" href="{% url 'wiki-home' %}">{% translate "Cancel" %}</a>
+      <button class="button button--primary" type="submit">{% ui "Upload" %}</button>
+      <a class="button button--link" href="{% url 'wiki-home' %}">{% ui "Cancel" %}</a>
     </div>
   </form>
 </div>

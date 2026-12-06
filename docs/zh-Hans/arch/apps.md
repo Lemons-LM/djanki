@@ -12,8 +12,9 @@
 项目包含以下应用：
 - [api](../../apps/api) \([文档](../apps/api/index.md)\)：用于 API 相关功能。（REST API、MediaWiki API 兼容层）
 - [core](../../apps/core) \([文档](../apps/core/index.md)\)：页面存储、修订、槽位、标题、重定向、结构化保护、权限与路由服务。
-- [extension](../../apps/extension) \([文档](../apps/extension/index.md)\)：用于扩展相关功能。（扩展、钩子）
+- [extension](../../apps/extension) \([文档](../apps/extension/index.md)\)：类型化钩子契约、插件清单、entry point 发现与内省。
 - [file](../../apps/file) \([文档](../apps/file/index.md)\)：文件元数据、上传/下载、权限、移动事件与文件使用投影。
+- [interface](../../apps/interface) \([文档](../apps/interface/index.md)\)：MediaWiki 命名空间界面消息、站点 CSS/JS 与 AllMessages 目录。
 - [parser](../../apps/parser) \([文档](../apps/parser/index.md)\)：在核心解析器边界注册的 Wikitext 与 Markdown 事实提取/渲染引擎；Rust 服务实现了 parse、render 与 markdown-parser 契约。
 - [property](../../apps/property) \([文档](../apps/property/index.md)\)：由核心 properties 槽位派生的类别绑定投影，以及重建服务。
 - [search](../../apps/search) \([文档](../apps/search/index.md)\)：数据库搜索投影，以及搜索契约背后的 Rust 搜索服务。

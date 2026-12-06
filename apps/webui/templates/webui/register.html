@@ -1,28 +1,28 @@
 {% extends base_template|default:"webui/base.html" %}
-{% load i18n %}
+{% load i18n interface_tags %}
 
-{% block title %}{% translate "Create an account" %} — Djanki{% endblock %}
-{% block og_title %}{% translate "Create an account" %}{% endblock %}
+{% block title %}{% ui "Create an account" %} — Djanki{% endblock %}
+{% block og_title %}{% ui "Create an account" %}{% endblock %}
 {% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
 
 {% block content %}
 <div class="page-column page-column--narrow">
   <header class="doc-head">
-    <h1 class="doc-title">{% translate "Create an account" %}</h1>
+    <h1 class="doc-title">{% ui "Create an account" %}</h1>
     <p class="doc-subtitle">
-      {% translate "An account lets you edit, keep a watchlist, and have your name attached to what you write." %}
+      {% ui "An account lets you edit, keep a watchlist, and have your name attached to what you write." %}
     </p>
   </header>
 
   {% if not registration_open %}
     <div class="notice notice--attention" role="status">
-      <span class="notice__title">{% translate "Registration is closed" %}</span>
-      {% translate "This wiki is not accepting new accounts right now. Ask an administrator to create one for you." %}
+      <span class="notice__title">{% ui "Registration is closed" %}</span>
+      {% ui "This wiki is not accepting new accounts right now. Ask an administrator to create one for you." %}
     </div>
   {% else %}
     {% if form.non_field_errors %}
       <div class="notice notice--danger" role="alert">
-        <span class="notice__title">{% translate "The account was not created" %}</span>
+        <span class="notice__title">{% ui "The account was not created" %}</span>
         {{ form.non_field_errors }}
       </div>
     {% endif %}
@@ -48,8 +48,8 @@
         </p>
       </div>
       <div class="form-actions">
-        <button class="button button--primary" type="submit">{% translate "Create account" %}</button>
-        <a class="button button--link" href="{% url 'wiki-login' %}">{% translate "I already have one" %}</a>
+        <button class="button button--primary" type="submit">{% ui "Create account" %}</button>
+        <a class="button button--link" href="{% url 'wiki-login' %}">{% ui "I already have one" %}</a>
       </div>
     </form>
   {% endif %}

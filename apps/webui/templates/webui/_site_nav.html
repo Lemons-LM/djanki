@@ -1,47 +1,47 @@
-{% load i18n %}
+{% load i18n interface_tags %}
 {% comment %}
   One navigation tree, two presentations: the left sidebar on wide viewports and
   the header menu on narrow ones. When a site-editable sidebar arrives
   (MediaWiki:Sidebar's equivalent), this partial is what it replaces — the
   containers stay put.
 {% endcomment %}
-<nav class="nav-tree" aria-label="{% translate 'Site navigation' %}">
-  <p class="nav-tree__heading">{% translate "Navigate" %}</p>
+<nav class="nav-tree" aria-label="{% ui 'Site navigation' %}">
+  <p class="nav-tree__heading">{% ui "Navigate" %}</p>
   <ul class="nav-tree__list">
     <li>
       <a class="nav-tree__link" href="{% url 'wiki-recent-changes' %}"
-        {% if request.resolver_match.url_name == 'wiki-recent-changes' %}aria-current="page"{% endif %}>{% translate "Recent changes" %}</a>
+        {% if request.resolver_match.url_name == 'wiki-recent-changes' %}aria-current="page"{% endif %}>{% ui "Recent changes" %}</a>
     </li>
     {% if user.is_authenticated %}
       <li>
         <a class="nav-tree__link" href="{% url 'wiki-watchlist' %}"
-          {% if request.resolver_match.url_name == 'wiki-watchlist' %}aria-current="page"{% endif %}>{% translate "Watchlist" %}</a>
+          {% if request.resolver_match.url_name == 'wiki-watchlist' %}aria-current="page"{% endif %}>{% ui "Watchlist" %}</a>
       </li>
       <li>
         <a class="nav-tree__link" href="{% url 'wiki-contributions' username=user.username %}"
-          {% if request.resolver_match.url_name == 'wiki-contributions' %}aria-current="page"{% endif %}>{% translate "My contributions" %}</a>
+          {% if request.resolver_match.url_name == 'wiki-contributions' %}aria-current="page"{% endif %}>{% ui "My contributions" %}</a>
       </li>
       <li>
         <a class="nav-tree__link" href="{% url 'wiki-preferences' %}"
-          {% if request.resolver_match.url_name == 'wiki-preferences' %}aria-current="page"{% endif %}>{% translate "Preferences" %}</a>
+          {% if request.resolver_match.url_name == 'wiki-preferences' %}aria-current="page"{% endif %}>{% ui "Preferences" %}</a>
       </li>
     {% endif %}
     <li>
       <a class="nav-tree__link" href="{% url 'wiki-search' %}"
-        {% if request.resolver_match.url_name == 'wiki-search' %}aria-current="page"{% endif %}>{% translate "Search" %}</a>
+        {% if request.resolver_match.url_name == 'wiki-search' %}aria-current="page"{% endif %}>{% ui "Search" %}</a>
     </li>
   </ul>
 
-  <p class="nav-tree__heading">{% translate "Tools" %}</p>
+  <p class="nav-tree__heading">{% ui "Tools" %}</p>
   <ul class="nav-tree__list">
     <li>
       <a class="nav-tree__link" href="{% url 'wiki-special-index' %}"
-        {% if request.resolver_match.url_name == 'wiki-special-index' %}aria-current="page"{% endif %}>{% translate "Special pages" %}</a>
+        {% if request.resolver_match.url_name == 'wiki-special-index' %}aria-current="page"{% endif %}>{% ui "Special pages" %}</a>
     </li>
     {% if user.is_authenticated %}
       <li>
         <a class="nav-tree__link" href="{% url 'wiki-upload' %}"
-          {% if request.resolver_match.url_name == 'wiki-upload' %}aria-current="page"{% endif %}>{% translate "Upload" %}</a>
+          {% if request.resolver_match.url_name == 'wiki-upload' %}aria-current="page"{% endif %}>{% ui "Upload" %}</a>
       </li>
     {% endif %}
   </ul>

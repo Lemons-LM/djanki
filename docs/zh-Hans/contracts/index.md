@@ -12,6 +12,7 @@ Djanki 各组件之间版本化、与实现无关的契约，依据
 | Markdown 渲染器（HTML） | 1 | [markdown-v1.md](markdown-v1.md) | `apps/parser/contracts/markdown-v1.json` | `apps.parser.conformance` |
 | 搜索 | 1 | [search-v1.md](search-v1.md) | `apps/search/contracts/search-v1.json` | `apps.search.conformance` |
 | 发件箱事件 | 1 | [events-v1.md](events-v1.md) | `apps/core/tests/test_outbox.py` 中的信封测试 | `apps.core.services.events` |
+| 钩子与插件 | 1 | [hooks-v1.md](hooks-v1.md) | `apps/extension/tests.py` | `common.hooks`、`apps.extension.plugins` |
 
 公开 REST API 契约由 `/api/schema/` 的 OpenAPI 生成，并在
 [API 文档](../apps/api/index.md) 中描述；此处不再重复。内部同步契约位于

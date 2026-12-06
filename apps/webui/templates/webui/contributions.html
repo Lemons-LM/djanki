@@ -1,43 +1,43 @@
 {% extends base_template|default:"webui/base.html" %}
-{% load i18n webui_tags %}
+{% load i18n webui_tags interface_tags %}
 
-{% block title %}{% blocktranslate with name=identifier %}Contributions of {{ name }}{% endblocktranslate %} — Djanki{% endblock %}
+{% block title %}{% ui "Contributions of %(name)s" name=identifier %} — Djanki{% endblock %}
 
 {% block content %}
 <div class="page-column">
   <header class="doc-head">
     <h1 class="doc-title">{% if profile %}<a href="{% user_page_url identifier %}">{{ identifier }}</a>{% else %}{{ identifier }}{% endif %}</h1>
-    <p class="doc-subtitle">{% translate "Contributions" %}</p>
+    <p class="doc-subtitle">{% ui "Contributions" %}</p>
     <div class="doc-actions">
       {% if profile %}
-        <a class="button" href="{% user_page_url identifier %}">{% translate "User page" %}</a>
-        <a class="button" href="{% user_talk_url identifier %}">{% translate "Talk" %}</a>
-        {% if profile.email_allowed %}<a class="button" href="{% user_email_url identifier %}">{% translate "Email" %}</a>{% endif %}
-        {% if can_block %}<a class="button button--danger" href="{% url 'wiki-special-block' %}?target={{ identifier|urlencode }}">{% translate "Block" %}</a>{% endif %}
+        <a class="button" href="{% user_page_url identifier %}">{% ui "User page" %}</a>
+        <a class="button" href="{% user_talk_url identifier %}">{% ui "Talk" %}</a>
+        {% if profile.email_allowed %}<a class="button" href="{% user_email_url identifier %}">{% ui "Email" %}</a>{% endif %}
+        {% if can_block %}<a class="button button--danger" href="{% url 'wiki-special-block' %}?target={{ identifier|urlencode }}">{% ui "Block" %}</a>{% endif %}
       {% endif %}
     </div>
   </header>
 
   {% if profile %}
     <dl class="running-head">
-      <div class="running-head__pair"><dt>{% translate "Groups" %}</dt><dd>{{ profile.groups|join:", "|default:"—" }}</dd></div>
-      <div class="running-head__pair"><dt>{% translate "Edits" %}</dt><dd>{{ profile.edit_count }}</dd></div>
-      <div class="running-head__pair"><dt>{% translate "Registered" %}</dt><dd>{{ profile.joined|date:"j M Y" }}</dd></div>
-      {% if profile.blocked %}<div class="running-head__pair"><dt>{% translate "Status" %}</dt><dd><span class="chip chip--danger">{% translate "blocked" %}</span></dd></div>{% endif %}
+      <div class="running-head__pair"><dt>{% ui "Groups" %}</dt><dd>{{ profile.groups|join:", "|default:"—" }}</dd></div>
+      <div class="running-head__pair"><dt>{% ui "Edits" %}</dt><dd>{{ profile.edit_count }}</dd></div>
+      <div class="running-head__pair"><dt>{% ui "Registered" %}</dt><dd>{{ profile.joined|date:"j M Y" }}</dd></div>
+      {% if profile.blocked %}<div class="running-head__pair"><dt>{% ui "Status" %}</dt><dd><span class="chip chip--danger">{% ui "blocked" %}</span></dd></div>{% endif %}
     </dl>
   {% endif %}
 
   <form class="form form--inline" method="get" action="{% url 'wiki-contributions' username=identifier %}">
     <div class="field">
-      <label for="namespace-filter">{% translate "Namespace" %}</label>
+      <label for="namespace-filter">{% ui "Namespace" %}</label>
       <select class="input" id="namespace-filter" name="namespace">
-        <option value="">{% translate "All" %}</option>
+        <option value="">{% ui "All" %}</option>
         {% for ns in namespaces %}
-          <option value="{{ ns.id }}"{% if ns.id == namespace %} selected{% endif %}>{% if ns.name %}{{ ns.name }}{% else %}{% translate "(Main)" %}{% endif %}</option>
+          <option value="{{ ns.id }}"{% if ns.id == namespace %} selected{% endif %}>{% if ns.name %}{{ ns.name }}{% else %}{% ui "(Main)" %}{% endif %}</option>
         {% endfor %}
       </select>
     </div>
-    <div class="form-actions"><button class="button" type="submit">{% translate "Filter" %}</button></div>
+    <div class="form-actions"><button class="button" type="submit">{% ui "Filter" %}</button></div>
   </form>
 
   {% if rows %}
@@ -45,25 +45,25 @@
       <table class="table">
         <thead>
           <tr>
-            <th scope="col">{% translate "Date" %}</th>
-            <th scope="col">{% translate "Page" %}</th>
-            <th scope="col">{% translate "Summary" %}</th>
-            <th scope="col" class="is-numeric">{% translate "Change" %}</th>
+            <th scope="col">{% ui "Date" %}</th>
+            <th scope="col">{% ui "Page" %}</th>
+            <th scope="col">{% ui "Summary" %}</th>
+            <th scope="col" class="is-numeric">{% ui "Change" %}</th>
           </tr>
         </thead>
         <tbody>
           {% for row in rows %}
             <tr>
               <td class="is-nowrap"><a href="{% url 'wiki-revision' lookup=row.revision.pk %}"><time datetime="{{ row.revision.created_at|date:'c' }}">{{ row.revision.created_at|date:"j M Y, H:i" }}</time></a></td>
-              <td>{% if row.page_url %}<a href="{{ row.page_url }}">{{ row.revision.page.primary_title|default:"(untitled)" }}</a>{% else %}{% translate "Untitled" %}{% endif %}</td>
+              <td>{% if row.page_url %}<a href="{{ row.page_url }}">{{ row.revision.page.primary_title|default:"(untitled)" }}</a>{% else %}{% ui "Untitled" %}{% endif %}</td>
               <td>
-                {% if row.revision.comment %}{{ row.revision.comment }}{% else %}<span class="faint">{% translate "No edit summary" %}</span>{% endif %}
-                {% if row.revision.minor %}<span class="chip">{% translate "minor" %}</span>{% endif %}
-                {% if row.revision.bot %}<span class="chip">{% translate "bot" %}</span>{% endif %}
-                {% if row.revision.patrolled %}<span class="chip chip--success">{% translate "patrolled" %}</span>{% endif %}
+                {% if row.revision.comment %}{{ row.revision.comment }}{% else %}<span class="faint">{% ui "No edit summary" %}</span>{% endif %}
+                {% if row.revision.minor %}<span class="chip">{% ui "minor" %}</span>{% endif %}
+                {% if row.revision.bot %}<span class="chip">{% ui "bot" %}</span>{% endif %}
+                {% if row.revision.patrolled %}<span class="chip chip--success">{% ui "patrolled" %}</span>{% endif %}
               </td>
               <td class="is-numeric is-nowrap">
-                {% if row.page_url %}<a href="{{ row.diff_url }}">{% translate "diff" %}</a>{% endif %}
+                {% if row.page_url %}<a href="{{ row.diff_url }}">{% ui "diff" %}</a>{% endif %}
                 <span class="faint">rev {{ row.revision.pk }}</span>
               </td>
             </tr>
@@ -71,13 +71,13 @@
         </tbody>
       </table>
     </div>
-    {% translate "Newer" as prev_label %}
-    {% translate "Older" as next_label %}
+    {% ui "Newer" as prev_label %}
+    {% ui "Older" as next_label %}
     {% include "webui/_pager.html" with prev_label=prev_label next_label=next_label %}
   {% else %}
     <div class="empty">
-      <span class="empty__title">{% translate "No contributions" %}</span>
-      {% translate "This account has not edited any page this wiki shows you." %}
+      <span class="empty__title">{% ui "No contributions" %}</span>
+      {% ui "This account has not edited any page this wiki shows you." %}
     </div>
   {% endif %}
 </div>

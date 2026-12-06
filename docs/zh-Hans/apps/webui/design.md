@@ -237,7 +237,10 @@ URL 执行普通导航。在禁用 JavaScript 时，站点就是一个普通的�
 
 ## 国际化
 
-模板和表单使用 `gettext` 标记。`LANGUAGES` 内置英语和简体中文；
+模板通过 `{% ui %}` 渲染界面文本，它把 `apps.interface` 的 MediaWiki 命名空间覆盖层
+叠加到同一套 gettext 目录之上（见
+[ADR 0019](../../arch/decisions/0019-mediawiki-namespace-interface-messages.md)）。
+英文源字符串仍是 gettext msgid，`ui_lazy` 让表单标签在运行时解析。`LANGUAGES` 内置英语和简体中文；
 `locale/zh_Hans/LC_MESSAGES/django.po` 包含 241 条消息，`nplurals=1`（中文只有一种
 复数形式）。切换器是一个携带 `next` 的 POST 到 `set_language`，因此读者会停留在原来
 的位置。日期通过 Django 本地化的 `date` 过滤器渲染，语言敏感的数字使用
@@ -247,13 +250,12 @@ URL 执行普通导航。在禁用 JavaScript 时，站点就是一个普通的�
 
 MediaWiki 站点自行定制的两样东西被设计进外壳，而不是日后外挂：
 
-- **站点级 CSS 和 JS**（`MediaWiki:Common.css`、`MediaWiki:Common.js`、
-  `MediaWiki:Gadget-*.css/js`）：`base.html` 暴露 `{% block site_styles %}`、
-  `{% block site_scripts %}` 和 `{% block head_extra %}`。预期的来源是现有的
-  `MediaWiki` 命名空间——一个页面主槽位以其自身的内容类型渲染——而不是硬编码的
-  文件。小工具注册表是未来的工作；接缝已经在这里。
+- **界面文本与站点资源**（`MediaWiki:*`）：`apps.interface` 从命名空间 8 解析消息
+  覆盖，`base.html` 把 `MediaWiki:Common.css` 与 `MediaWiki:Common.js` 注入
+  `site_styles` 和 `site_scripts` 区块。`{% block head_extra %}` 保留给未来的小工具
+  注册表。编辑这些页面需要 `core.edit_interface`。
 - **侧栏**（`MediaWiki:Sidebar`）：导航位于 `webui/_site_nav.html`，一个 partial
-  同时渲染进桌面侧栏和页眉菜单。站点可编辑的侧栏会替换该 partial 的内容；容器、
+  同时渲染进桌面侧栏和页眉菜单。站点可编辑的侧栏可以替换该 partial 的内容；容器、
   断点和 `aria-current` 逻辑保持不变。
 
 侧栏槽位在响应式网格中已预留（≥80rem 时为 12.5rem，低于该宽度为页眉菜单），因此

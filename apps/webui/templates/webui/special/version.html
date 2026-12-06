@@ -1,17 +1,17 @@
 {% extends "webui/special/base.html" %}
-{% load i18n %}
+{% load i18n interface_tags %}
 
-{% block title %}{% translate "Version" %} — Djanki{% endblock %}
+{% block title %}{% ui "Version" %} — Djanki{% endblock %}
 
 {% block special %}
   <header class="doc-head">
-    <h1 class="doc-title">{% translate "Version" %}</h1>
-    <p class="doc-subtitle">{% translate "What is running right now." %}</p>
+    <h1 class="doc-title">{% ui "Version" %}</h1>
+    <p class="doc-subtitle">{% ui "What is running right now." %}</p>
   </header>
 
   <dl class="facts">
-    <dt>{% translate "Djanki" %}</dt><dd>{{ app }}</dd>
-    <dt>{% translate "Django" %}</dt><dd>{{ django }}</dd>
-    <dt>{% translate "Python" %}</dt><dd>{{ python }}</dd>
+    <dt>{% ui "Djanki" %}</dt><dd>{{ app }}</dd>
+    <dt>{% ui "Django" %}</dt><dd>{{ django }}</dd>
+    <dt>{% ui "Python" %}</dt><dd>{{ python }}</dd>
   </dl>
 {% endblock %}

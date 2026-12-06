@@ -1,5 +1,5 @@
 {% extends base_template|default:"webui/base.html" %}
-{% load i18n %}
+{% load i18n interface_tags %}
 
 {% block title %}{{ title }} — Djanki{% endblock %}
 {% block og_type %}article{% endblock %}
@@ -17,16 +17,16 @@
     <dl class="running-head">
       {% if revision %}
         <div class="running-head__pair">
-          <dt>{% translate "Last edited" %}</dt>
+          <dt>{% ui "Last edited" %}</dt>
           <dd><time datetime="{{ revision.created_at|date:'c' }}">{{ revision.created_at|date:"j M Y, H:i" }}</time></dd>
         </div>
         <div class="running-head__pair">
-          <dt>{% translate "By" %}</dt>
-          <dd>{% if revision.author_name %}{{ revision.author_name }}{% else %}{% translate "Unknown" %}{% endif %}</dd>
+          <dt>{% ui "By" %}</dt>
+          <dd>{% if revision.author_name %}{{ revision.author_name }}{% else %}{% ui "Unknown" %}{% endif %}</dd>
         </div>
       {% endif %}
       <div class="running-head__pair">
-        <dt>{% translate "Revisions" %}</dt>
+        <dt>{% ui "Revisions" %}</dt>
         <dd><a href="{% url 'wiki-history' title=title %}">{{ page.revision_count }}</a></dd>
       </div>
     </dl>
@@ -35,23 +35,23 @@
 
     <div class="doc-actions">
       {% if can_edit %}
-        <a class="button button--primary" href="{{ edit_url }}">{% translate "Edit" %}</a>
+        <a class="button button--primary" href="{{ edit_url }}">{% ui "Edit" %}</a>
       {% endif %}
-      <a class="button" href="{% url 'wiki-history' title=title %}">{% translate "History" %}</a>
-      <a class="button" href="{% url 'wiki-paragraphs' title=title %}">{% translate "Paragraphs" %}</a>
+      <a class="button" href="{% url 'wiki-history' title=title %}">{% ui "History" %}</a>
+      <a class="button" href="{% url 'wiki-paragraphs' title=title %}">{% ui "Paragraphs" %}</a>
       {% if user.is_authenticated %}
         <form class="doc-actions__form" method="post" action="{% url 'wiki-watch' title=title %}">
           {% csrf_token %}
           <input type="hidden" name="action" value="{{ watch_action }}">
-          <button class="button" type="submit">{% if watching %}{% translate "Unwatch" %}{% else %}{% translate "Watch" %}{% endif %}</button>
+          <button class="button" type="submit">{% if watching %}{% ui "Unwatch" %}{% else %}{% ui "Watch" %}{% endif %}</button>
         </form>
       {% endif %}
     </div>
   </header>
 
   <details class="outline-disclosure" data-outline-disclosure hidden>
-    <summary>{% translate "On this page" %}</summary>
-    <nav class="outline" aria-label="{% translate 'On this page' %}">
+    <summary>{% ui "On this page" %}</summary>
+    <nav class="outline" aria-label="{% ui 'On this page' %}">
       <ol class="outline__list" data-outline-list></ol>
     </nav>
   </details>
@@ -61,7 +61,7 @@
 
     {% if category_rows %}
       <section class="section">
-        <h2 class="section__title">{% translate "Pages in this category" %}</h2>
+        <h2 class="section__title">{% ui "Pages in this category" %}</h2>
         <ul class="list">
           {% for row in category_rows %}
             <li class="list__item">
@@ -74,18 +74,18 @@
   </div>
 
   <aside class="doc-margin">
-    <nav class="outline" aria-label="{% translate 'On this page' %}">
-      <p class="outline__heading">{% translate "On this page" %}</p>
+    <nav class="outline" aria-label="{% ui 'On this page' %}">
+      <p class="outline__heading">{% ui "On this page" %}</p>
       <ol class="outline__list" data-outline-list></ol>
     </nav>
   </aside>
 
   <footer class="doc-foot">
-    <span class="doc-foot__label">{% blocktranslate with rev=revision.pk %}Revision {{ rev }}{% endblocktranslate %}</span>
+    <span class="doc-foot__label">{% ui "Revision %(rev)s" rev=revision.pk %}</span>
     <div class="doc-foot__links">
-      <a href="{% url 'wiki-revision' lookup=revision.pk %}">{% translate "Permanent link" %}</a>
-      <a href="{% url 'wiki-history' title=title %}">{% translate "Revision history" %}</a>
-      <a href="{% url 'wiki-special-page-info' %}?title={{ title|urlencode }}">{% translate "Page information" %}</a>
+      <a href="{% url 'wiki-revision' lookup=revision.pk %}">{% ui "Permanent link" %}</a>
+      <a href="{% url 'wiki-history' title=title %}">{% ui "Revision history" %}</a>
+      <a href="{% url 'wiki-special-page-info' %}?title={{ title|urlencode }}">{% ui "Page information" %}</a>
     </div>
   </footer>
 </article>

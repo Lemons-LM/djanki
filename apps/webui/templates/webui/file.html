@@ -1,5 +1,5 @@
 {% extends base_template|default:"webui/base.html" %}
-{% load i18n %}
+{% load i18n interface_tags %}
 
 {% block title %}{{ title }} — Djanki{% endblock %}
 
@@ -7,27 +7,27 @@
 <div class="page-column">
   <header class="doc-head">
     <h1 class="doc-title">{{ title }}</h1>
-    <p class="doc-subtitle">{% translate "File description" %}</p>
+    <p class="doc-subtitle">{% ui "File description" %}</p>
     <div class="doc-actions">
-      <a class="button button--primary" href="{{ download_url }}">{% translate "Download" %}</a>
+      <a class="button button--primary" href="{{ download_url }}">{% ui "Download" %}</a>
     </div>
   </header>
 
   <section class="section">
-    <h2 class="section__title">{% translate "File facts" %}</h2>
+    <h2 class="section__title">{% ui "File facts" %}</h2>
     <dl class="facts">
-      <dt>{% translate "Original name" %}</dt><dd>{{ file.original_name }}</dd>
-      <dt>{% translate "Size" %}</dt><dd>{{ file.size|filesizeformat }}</dd>
-      <dt>{% translate "Type" %}</dt><dd>{{ file.mime_type }}</dd>
-      <dt>{% translate "Versions" %}</dt><dd>{{ file.revision_count }}</dd>
-      <dt>{% translate "Uploaded" %}</dt>
+      <dt>{% ui "Original name" %}</dt><dd>{{ file.original_name }}</dd>
+      <dt>{% ui "Size" %}</dt><dd>{{ file.size|filesizeformat }}</dd>
+      <dt>{% ui "Type" %}</dt><dd>{{ file.mime_type }}</dd>
+      <dt>{% ui "Versions" %}</dt><dd>{{ file.revision_count }}</dd>
+      <dt>{% ui "Uploaded" %}</dt>
       <dd><time datetime="{{ file.created_at|date:'c' }}">{{ file.created_at|date:"j M Y, H:i" }}</time></dd>
-      <dt>{% translate "Checksum" %}</dt><dd><code>{{ file.sha1 }}</code></dd>
+      <dt>{% ui "Checksum" %}</dt><dd><code>{{ file.sha1 }}</code></dd>
     </dl>
   </section>
 
   <p class="muted">
-    {% translate "Pages show this file by linking to it with its File: title." %}
+    {% ui "Pages show this file by linking to it with its File: title." %}
   </p>
 </div>
 {% endblock %}

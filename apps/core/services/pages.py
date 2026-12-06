@@ -24,6 +24,7 @@ from apps.core.models.link_binding import ExternalLinkBinding, LinkBinding
 from apps.core.hooks import emit_operation
 from apps.core.models.page import Page
 from apps.core.models.revision import Revision
+from apps.core.namespaces import MEDIAWIKI
 from apps.core.models.title_binding import TitleBinding
 from apps.core.permissions import require
 from apps.core.projections import release_projections, sync_projections
@@ -139,6 +140,10 @@ def create_page(
     require(author, "edit")
 
     normalized = normalize_title(title, namespace)
+    if normalized.namespace == MEDIAWIKI:
+        # New interface pages are code-like content even before a Page row exists,
+        # so the object-level check in ``can()`` cannot fire for this path.
+        require(author, "edit_interface")
     if properties is None:
         properties = default_properties(normalized.display)
     else:

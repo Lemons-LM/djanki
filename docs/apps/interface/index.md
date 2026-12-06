@@ -1,0 +1,90 @@
+# Interface App
+
+`apps/interface` makes interface text a wiki-editable facet of the site. The
+design is recorded in [ADR 0019](../../arch/decisions/0019-mediawiki-namespace-interface-messages.md):
+pages in the existing `MediaWiki` namespace (namespace 8) override message keys,
+with `MediaWiki:<key>/<language>` subpages for a single language and
+`MediaWiki:<key>` for the site default.
+
+## Resolution
+
+`{% ui "key" %}` (and the Python `ui(key, **params)` helper) resolves:
+
+1. the exact language page, then its base language and configured variants;
+2. the language-neutral site page;
+3. the explicit default or the generated registry default;
+4. the key itself;
+5. Django gettext for that English default.
+
+Existing `{% translate "..." %}` tags were converted one-for-one. The key is the
+English source string, which is also the gettext msgid, so the shipped
+`locale/zh_Hans` catalogues keep working without regeneration. Dotted stable keys
+with an explicit default are supported for new code:
+
+```django
+{% ui "page.edit" "Edit" %}
+{% ui "revision.label" "Revision %(rev)s" rev=revision.pk %}
+```
+
+Parameters accept `%(name)s` and MediaWiki-style `$1`/`$name`; HTML escaping is
+applied by the template tag. `apps/interface/contracts/messages.json` is the
+generated catalogue used by `Special:AllMessages` and by a CI freshness check.
+
+## Models
+
+| Model | Purpose |
+| --- | --- |
+| `InterfaceMessage` | Rebuildable `(key, language) -> text` projection with `page` and `source_revision` |
+
+The page revision remains the source of truth. `sync_interface_messages` runs
+inside the core revision transaction through the projection registry; delete
+releases the rows and restore re-syncs them. Rebuild with:
+
+```bash
+uv run python manage.py rebuild_interface_messages --check
+uv run python manage.py rebuild_interface_messages
+```
+
+## Permissions
+
+Namespace-8 pages are code-like content. `core.edit_interface` is required in
+addition to `core.edit_page`/`core.move_page`/`core.delete_page` for pages in the
+namespace; `create_page` checks it before creating a row. The `interface-admin`
+group carries `core.read`, `core.edit_page`, `core.move_page`,
+`core.edit_interface` and `core.edit_content_model`.
+
+## Site assets
+
+`MediaWiki:Common.css` and `MediaWiki:Common.js` are exposed by
+`context_processors.interface_assets` and injected by `webui/base.html` as a
+`<style>` block in the head and a `<script>` block at the end of the body. They
+are trusted interface-admin content, language-neutral and not escaped.
+`MediaWiki:Sidebar` parsing and gadget registration are not implemented.
+
+## Surfaces
+
+- `GET /special/all-messages/` — searchable key catalogue with defaults, current
+  overrides, edit/create links, and the site-asset section.
+- `{% ui %}` — template tag in `apps.interface.templatetags.interface_tags`.
+- `ui`, `ui_lazy`, `resolve_interface_text`, `site_asset` — Python services.
+  `ui_lazy` is used for form labels so the language is resolved at render time.
+- `interface.text` — filter hook run after resolution.
+
+Search excludes namespace 8, both when indexing and when querying, so
+configuration does not appear as article content.
+
+## Caching
+
+`overrides_for(language)` loads the language chain in one query and caches the
+result in the process-wide Django cache. A write bumps a generation counter, so
+the same worker sees the change immediately; other workers see it at latest
+after the 60-second TTL. `clear_interface_cache()` jumps to a fresh generation
+(used by tests and maintenance).
+
+## Non-goals / limitations
+
+- No plural or grammatical-gender override syntax yet; the five plural
+  `{% blocktranslate %}` strings remain gettext-only.
+- No `MediaWiki:Sidebar`, per-message protection defaults or gadget registry.
+- Interface pages are not content: they are excluded from search, not from
+  recent changes or watchlists (MediaWiki also shows interface edits there).

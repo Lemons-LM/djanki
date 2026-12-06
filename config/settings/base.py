@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     "apps.extension",
     "apps.file",
     "apps.core",
+    "apps.interface",
     "apps.parser",
     "apps.property",
     "apps.search",
@@ -90,6 +91,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "apps.webui.context_processors.fragment_base",
                 "apps.webui.context_processors.page_meta",
+                "apps.interface.context_processors.interface_assets",
             ],
         },
     },
@@ -131,6 +133,27 @@ DJANKI_PARSER_SERVICE_URL = os.environ.get("DJANKI_PARSER_SERVICE_URL", "")
 """Base URL of the Rust parse-v1 service; empty keeps the in-process parser."""
 DJANKI_SEARCH_SERVICE_URL = os.environ.get("DJANKI_SEARCH_SERVICE_URL", "")
 """Base URL of the Rust search-v1 service; empty keeps database search."""
+
+
+def _csv_env(name: str) -> list[str]:
+    """Return a comma-separated environment variable as trimmed non-empty items."""
+    return [entry.strip() for entry in os.environ.get(name, "").split(",") if entry.strip()]
+
+
+def _bool_env(name: str, default: str = "") -> bool:
+    """Read a permissive boolean environment variable."""
+    value = os.environ.get(name, default).strip().lower()
+    return value in {"1", "true", "yes", "on"}
+
+
+DJANKI_PLUGINS = _csv_env("DJANKI_PLUGINS")
+"""Dotted plugin targets (``module:PluginClass`` or ``module:setup``) loaded at startup."""
+DJANKI_PLUGIN_DISABLED = _csv_env("DJANKI_PLUGIN_DISABLED")
+"""Plugin names to skip even when discovered or configured."""
+DJANKI_PLUGIN_ENTRY_POINTS = _bool_env("DJANKI_PLUGIN_ENTRY_POINTS", "true")
+"""Discover installed packages that publish the ``djanki.plugins`` entry-point group."""
+DJANKI_PLUGIN_STRICT = _bool_env("DJANKI_PLUGIN_STRICT", "true")
+"""Fail startup when a configured plugin cannot be imported, validated or set up."""
 OAUTH2_INTROSPECTION_URL = os.environ.get("DJANKI_OAUTH2_INTROSPECTION_URL", "")
 OAUTH2_CLIENT_ID = os.environ.get("DJANKI_OAUTH2_CLIENT_ID", "")
 OAUTH2_CLIENT_SECRET = os.environ.get("DJANKI_OAUTH2_CLIENT_SECRET", "")

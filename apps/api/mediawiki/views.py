@@ -33,6 +33,7 @@ from apps.search.services.index import search_documents, search_snippet
 from apps.special.models import OperationLog
 from apps.special.services.operations import DELETE_EVENTS
 from apps.template.services.transclusion import expand_templates
+from common.hooks import apply_filters
 from apps.user.models import Block, WikiUser
 from apps.user.services.blocks import block_ip, block_user, unblock_ip, unblock_user
 from apps.user.services.preferences import get_preferences, update_preferences
@@ -448,6 +449,14 @@ class MediaWikiActionView(APIView):
             render_markdown_text(expanded)
             if main_slot.content_model == ContentModel.MARKDOWN
             else render_wikitext(expanded)
+        )
+        html = str(
+            apply_filters(
+                "render.html",
+                html,
+                page=page,
+                content_model=main_slot.content_model,
+            )
         )
         return Response(
             {

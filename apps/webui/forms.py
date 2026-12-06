@@ -7,8 +7,7 @@ from typing import cast
 from django import forms
 from django.conf import settings
 from django.utils import timezone
-from django.utils.translation import gettext_lazy as _
-
+from apps.interface.services.messages import ui_lazy as _
 from apps.user.services.accounts import MIN_PASSWORD_LENGTH
 from apps.user.services.rights import assignable_group_options
 

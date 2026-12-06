@@ -71,6 +71,7 @@
 | POST | `/i18n/setlang/`（语言切换） |
 | GET | `/wiki/{title}`（`?oldid=`、`?diff=prev&oldid=`、`?diff=N&oldid=M`） |
 | GET | `/wiki/File:{name}`（文件描述页面） |
+| GET | `/wiki/Special:AllMessages`（重定向到消息目录） |
 | GET | `/history/{title}` |
 | GET/POST | `/wiki/{title}?action=edit\|history\|watch`（MediaWiki 兼容） |
 | GET/POST | `/edit/{title}`（缺失时创建） |
@@ -98,6 +99,7 @@
 | GET | `/special/statistics/` |
 | GET | `/special/version/` |
 | GET | `/special/namespaces/` |
+| GET | `/special/all-messages/?q=...`（MediaWiki 命名空间界面目录） |
 | GET | `/special/maintenance/` |
 | POST | `/special/maintenance/<slug>/` |
 | GET/POST | `/special/user-rights/` |

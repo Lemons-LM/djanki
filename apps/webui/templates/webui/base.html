@@ -1,11 +1,11 @@
-{% load i18n static %}<!doctype html>
+{% load i18n static interface_tags %}<!doctype html>
 {% get_current_language as CURRENT_LANGUAGE %}
 <html lang="{{ CURRENT_LANGUAGE }}">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
-    {% translate "A wiki engine where every page is a document with a history." as default_description %}
+    {% ui "A wiki engine where every page is a document with a history." as default_description %}
     <title>{% block title %}Djanki{% endblock %}</title>
     <meta name="description" content="{{ meta_description|default:default_description }}">
     <link rel="canonical" href="{{ canonical_url }}">
@@ -25,12 +25,11 @@
       equivalents: interface administrators publish them as pages in the
       MediaWiki namespace, and a gadget registry appends to these blocks.
     {% endcomment %}
-    {% block site_styles %}{% endblock %}
+    {% block site_styles %}{% if site_css %}<style>{{ site_css|safe }}</style>{% endif %}{% endblock %}
     {% block head_extra %}{% endblock %}
-    {% block site_scripts %}{% endblock %}
   </head>
   <body>
-    <a class="skip-link" href="#content">{% translate "Skip to content" %}</a>
+    <a class="skip-link" href="#content">{% ui "Skip to content" %}</a>
     <div class="visually-hidden" role="status" aria-live="polite" data-announcer></div>
 
     <header class="site-header">
@@ -38,36 +37,36 @@
         <a class="brand" href="{% url 'wiki-home' %}">Djanki</a>
 
         <form class="search" method="get" action="{% url 'wiki-search' %}" role="search">
-          <label class="visually-hidden" for="site-search">{% translate "Search pages" %}</label>
+          <label class="visually-hidden" for="site-search">{% ui "Search pages" %}</label>
           <input
             class="search__input"
             id="site-search"
             type="search"
             name="q"
             value="{{ query|default:'' }}"
-            placeholder="{% translate 'Search pages' %}"
+            placeholder="{% ui 'Search pages' %}"
             maxlength="255"
             autocomplete="off"
           >
-          <button class="visually-hidden" type="submit">{% translate "Search" %}</button>
+          <button class="visually-hidden" type="submit">{% ui "Search" %}</button>
         </form>
 
         <div class="account">
           {% if user.is_authenticated %}
             <a class="account__name" href="{% url 'wiki-contributions' username=user.username %}">{{ user.get_username }}</a>
-            <a class="account__link" href="{% url 'wiki-preferences' %}">{% translate "Preferences" %}</a>
+            <a class="account__link" href="{% url 'wiki-preferences' %}">{% ui "Preferences" %}</a>
             <form class="account__form" method="post" action="{% url 'wiki-logout' %}">
               {% csrf_token %}
-              <button class="button button--link account__button" type="submit">{% translate "Sign out" %}</button>
+              <button class="button button--link account__button" type="submit">{% ui "Sign out" %}</button>
             </form>
           {% else %}
-            <a class="account__link" href="{% url 'wiki-login' %}?next={{ request.get_full_path|urlencode }}">{% translate "Sign in" %}</a>
+            <a class="account__link" href="{% url 'wiki-login' %}?next={{ request.get_full_path|urlencode }}">{% ui "Sign in" %}</a>
           {% endif %}
         </div>
 
         <details class="menu">
           <summary class="menu__summary">
-            <span class="visually-hidden">{% translate "Menu" %}</span>
+            <span class="visually-hidden">{% ui "Menu" %}</span>
             <span aria-hidden="true">≡</span>
           </summary>
           <div class="menu__panel">
@@ -98,13 +97,14 @@
 
     <footer class="shell">
       <div class="doc-foot">
-        <span class="doc-foot__label">{% translate "Djanki — a free wiki engine under GPL-3.0." %}</span>
+        <span class="doc-foot__label">{% ui "Djanki — a free wiki engine under GPL-3.0." %}</span>
         <div class="doc-foot__links">
-          <a href="{% url 'wiki-special-index' %}">{% translate "Special pages" %}</a>
-          <a href="{% url 'wiki-recent-changes' %}">{% translate "Recent changes" %}</a>
-          <a href="{% url 'wiki-search' %}">{% translate "Search" %}</a>
+          <a href="{% url 'wiki-special-index' %}">{% ui "Special pages" %}</a>
+          <a href="{% url 'wiki-recent-changes' %}">{% ui "Recent changes" %}</a>
+          <a href="{% url 'wiki-search' %}">{% ui "Search" %}</a>
         </div>
       </div>
     </footer>
+    {% block site_scripts %}{% if site_js %}<script>{{ site_js|safe }}</script>{% endif %}{% endblock %}
   </body>
 </html>

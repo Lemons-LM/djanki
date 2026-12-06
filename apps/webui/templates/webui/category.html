@@ -1,5 +1,5 @@
 {% extends base_template|default:"webui/base.html" %}
-{% load i18n %}
+{% load i18n interface_tags %}
 
 {% block title %}{{ title }} — Djanki{% endblock %}
 
@@ -7,15 +7,15 @@
 <div class="page-column">
   <header class="doc-head">
     <h1 class="doc-title">{{ title }}</h1>
-    <p class="doc-subtitle">{% translate "Category" %}</p>
+    <p class="doc-subtitle">{% ui "Category" %}</p>
     <div class="doc-actions">
-      <a class="button button--primary" href="{{ edit_url }}">{% translate "Edit category description" %}</a>
-      <a class="button" href="{% url 'wiki-special-category-tree' %}">{% translate "Category tree" %}</a>
+      <a class="button button--primary" href="{{ edit_url }}">{% ui "Edit category description" %}</a>
+      <a class="button" href="{% url 'wiki-special-category-tree' %}">{% ui "Category tree" %}</a>
     </div>
   </header>
 
   <h2 class="section__title">
-    {% translate "Pages in this category" %}
+    {% ui "Pages in this category" %}
     <span class="faint">{% blocktranslate count counter=rows|length %}{{ counter }} page{% plural %}{{ counter }} pages{% endblocktranslate %}</span>
   </h2>
 
@@ -29,8 +29,8 @@
     </ul>
   {% else %}
     <div class="empty">
-      <span class="empty__title">{% translate "No pages in this category" %}</span>
-      {% translate "A page joins a category by listing it in its categories property." %}
+      <span class="empty__title">{% ui "No pages in this category" %}</span>
+      {% ui "A page joins a category by listing it in its categories property." %}
     </div>
   {% endif %}
 </div>

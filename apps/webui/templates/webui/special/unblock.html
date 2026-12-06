@@ -1,12 +1,12 @@
 {% extends "webui/special/base.html" %}
-{% load i18n %}
+{% load i18n interface_tags %}
 
-{% block title %}{% translate "Unblock" %} — Djanki{% endblock %}
+{% block title %}{% ui "Unblock" %} — Djanki{% endblock %}
 
 {% block special %}
   <header class="doc-head">
-    <h1 class="doc-title">{% translate "Unblock" %}</h1>
-    <p class="doc-subtitle">{% translate "Lift every active block for a user, IP address or range." %}</p>
+    <h1 class="doc-title">{% ui "Unblock" %}</h1>
+    <p class="doc-subtitle">{% ui "Lift every active block for a user, IP address or range." %}</p>
   </header>
 
   <form class="form" method="post">
@@ -15,14 +15,14 @@
     <div class="field">{{ form.target.label_tag }}{{ form.target }}{{ form.target.errors }}</div>
     <div class="field">{{ form.reason.label_tag }}{{ form.reason }}{{ form.reason.errors }}</div>
     <div class="form-actions">
-      <button class="button button--primary" type="submit">{% translate "Lift block" %}</button>
-      <a class="button button--link" href="{% url 'wiki-special-listing' 'blocks' %}">{% translate "Active blocks" %}</a>
+      <button class="button button--primary" type="submit">{% ui "Lift block" %}</button>
+      <a class="button button--link" href="{% url 'wiki-special-listing' 'blocks' %}">{% ui "Active blocks" %}</a>
     </div>
   </form>
 
   {% if active %}
     <section class="section">
-      <h2 class="section__title">{% translate "Currently active" %}</h2>
+      <h2 class="section__title">{% ui "Currently active" %}</h2>
       <ul class="list">
         {% for block in active %}
           <li class="list__item">

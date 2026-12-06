@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n interface_tags %}
 {% get_current_language as CURRENT_LANGUAGE %}
 {% get_available_languages as AVAILABLE_LANGUAGES %}
 {% comment %}
@@ -8,12 +8,12 @@
 <form class="lang-switch" action="{% url 'set_language' %}" method="post">
   {% csrf_token %}
   <input type="hidden" name="next" value="{{ request.get_full_path }}">
-  <label class="visually-hidden" for="{{ switch_id }}">{% translate "Language" %}</label>
+  <label class="visually-hidden" for="{{ switch_id }}">{% ui "Language" %}</label>
   <select class="lang-switch__select" id="{{ switch_id }}" name="language">
     {% for code, name in AVAILABLE_LANGUAGES %}
       {% get_language_info for code as language_info %}
       <option value="{{ code }}"{% if code == CURRENT_LANGUAGE %} selected{% endif %}>{{ language_info.name_local }}</option>
     {% endfor %}
   </select>
-  <button class="lang-switch__button" type="submit">{% translate "Change" %}</button>
+  <button class="lang-switch__button" type="submit">{% ui "Change" %}</button>
 </form>

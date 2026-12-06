@@ -1,23 +1,23 @@
 {% extends "webui/special/base.html" %}
-{% load i18n %}
+{% load i18n interface_tags %}
 
-{% block title %}{% translate "Statistics" %} — Djanki{% endblock %}
+{% block title %}{% ui "Statistics" %} — Djanki{% endblock %}
 
 {% block special %}
   <header class="doc-head">
-    <h1 class="doc-title">{% translate "Statistics" %}</h1>
-    <p class="doc-subtitle">{% translate "Counts of the things this wiki holds." %}</p>
+    <h1 class="doc-title">{% ui "Statistics" %}</h1>
+    <p class="doc-subtitle">{% ui "Counts of the things this wiki holds." %}</p>
   </header>
 
   <dl class="facts">
-    <dt>{% translate "Pages" %}</dt><dd>{{ pages }}</dd>
-    <dt>{% translate "Revisions" %}</dt><dd>{{ revisions }}</dd>
-    <dt>{% translate "Files" %}</dt><dd>{{ files }}</dd>
-    <dt>{% translate "Users" %}</dt><dd>{{ users }}</dd>
-    <dt>{% translate "Active blocks" %}</dt><dd>{{ active_blocks }}</dd>
+    <dt>{% ui "Pages" %}</dt><dd>{{ pages }}</dd>
+    <dt>{% ui "Revisions" %}</dt><dd>{{ revisions }}</dd>
+    <dt>{% ui "Files" %}</dt><dd>{{ files }}</dd>
+    <dt>{% ui "Users" %}</dt><dd>{{ users }}</dd>
+    <dt>{% ui "Active blocks" %}</dt><dd>{{ active_blocks }}</dd>
   </dl>
 
   <p class="faint">
-    {% blocktranslate with when=generated_at|date:"j M Y, H:i" %}Generated {{ when }}.{% endblocktranslate %}
+    {% ui "Generated %(when)s." when=generated_at|date:"j M Y, H:i" %}
   </p>
 {% endblock %}

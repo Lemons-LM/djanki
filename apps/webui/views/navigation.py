@@ -57,10 +57,12 @@ from apps.user.services.preferences import (
     watchlist_defaults,
 )
 from apps.user.services.watchlist import watchlist_pages
+from apps.interface.services.messages import ui
 from apps.webui.links import wiki_edit_url, wiki_history_url
 from apps.property.selectors import category_members
 from apps.search.services.index import search_documents, search_snippet
 from apps.template.services.transclusion import expand_templates
+from common.hooks import apply_filters
 
 
 def home_view(request) -> HttpResponse:
@@ -179,6 +181,14 @@ def revision_view(request, lookup: str) -> HttpResponse:
         render_markdown_text(main_text, image_map=images)
         if main_slot.content_model == ContentModel.MARKDOWN
         else render_wikitext(main_text, image_map=images)
+    )
+    content = str(
+        apply_filters(
+            "render.html",
+            content,
+            page=page,
+            content_model=main_slot.content_model,
+        )
     )
     page_title = page.primary_title or f"Page {page.pk}"
     return render(
@@ -376,7 +386,7 @@ def search_view(request) -> HttpResponse:
         try:
             documents = search_documents(query=query, user=request.user)
         except CorePermissionDenied:
-            return HttpResponseForbidden("You do not have permission to search this wiki.")
+            return HttpResponseForbidden(ui("You do not have permission to search this wiki."))
         page_obj = Paginator(documents, 50).get_page(request.GET.get("page"))
         results = [
             {
@@ -413,7 +423,7 @@ def _page_url(page) -> str:
 def watchlist_view(request) -> HttpResponse:
     """Render recent changes to the caller's watched pages."""
     if not request.user.is_authenticated:
-        return HttpResponseForbidden("Sign in to view your watchlist")
+        return HttpResponseForbidden(ui("Sign in to view your watchlist"))
     preferences = watchlist_defaults(request.user)
     days = _int_param(request, "days", preferences["days"], 1, 3650)
     limit = _int_param(request, "limit", preferences["limit"], 1, 500)
@@ -464,7 +474,7 @@ def patrol_revision_view(request, revision_id: int) -> HttpResponse:
     if request.method != "POST":
         return HttpResponseNotAllowed(["POST"])
     if not request.user.is_authenticated or not can(request.user, "patrol"):
-        return HttpResponseForbidden("You may not patrol revisions.")
+        return HttpResponseForbidden(ui("You may not patrol revisions."))
     try:
         patrol_revision(revision_id=revision_id, actor=request.user)
     except RevisionNotFound as exc:
@@ -482,7 +492,7 @@ def patrol_revision_view(request, revision_id: int) -> HttpResponse:
 def watchlist_pages_view(request) -> HttpResponse:
     """Render the plain list of watched pages."""
     if not request.user.is_authenticated:
-        return HttpResponseForbidden("Sign in to view your watchlist")
+        return HttpResponseForbidden(ui("Sign in to view your watchlist"))
     page_obj = Paginator(watchlist_pages(request.user), 50).get_page(request.GET.get("page"))
     rows = [
         {"page_url": _page_url(page), "title": page.primary_title or f"Page {page.pk}"}

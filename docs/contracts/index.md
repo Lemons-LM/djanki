@@ -12,6 +12,7 @@ conformance fixture that every implementation must pass.
 | Markdown renderer (HTML) | 1 | [markdown-v1.md](markdown-v1.md) | `apps/parser/contracts/markdown-v1.json` | `apps.parser.conformance` |
 | Search | 1 | [search-v1.md](search-v1.md) | `apps/search/contracts/search-v1.json` | `apps.search.conformance` |
 | Outbox events | 1 | [events-v1.md](events-v1.md) | Envelope tests in `apps/core/tests/test_outbox.py` | `apps.core.services.events` |
+| Hooks and plugins | 1 | [hooks-v1.md](hooks-v1.md) | `apps/extension/tests.py` | `common.hooks`, `apps.extension.plugins` |
 
 The public REST API contract is generated from OpenAPI at `/api/schema/` and is
 described in [API docs](../apps/api/index.md); it is not duplicated here. Internal

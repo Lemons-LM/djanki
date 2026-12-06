@@ -60,7 +60,7 @@ GROUP_METADATA: dict[str, GroupMetadata] = {
     ),
     "interface-admin": GroupMetadata(
         label="Interface administrators",
-        description="Edit interface pages and content models.",
+        description="Edit interface messages, site CSS/JS and content models.",
     ),
     "suppress": GroupMetadata(
         label="Suppressors",

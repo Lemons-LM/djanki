@@ -25,3 +25,5 @@
 - [0016：链接图投影与特殊页面](0016-link-graph-projections.md)
 - [0017：服务端渲染页面上的 History API 导航](0017-history-api-navigation.md)
 - [0018：用户偏好、授权历史与修订巡查](0018-user-preferences-grants-and-patrol.md)
+- [0019：MediaWiki 命名空间中的界面消息](0019-mediawiki-namespace-interface-messages.md)
+- [0020：类型化钩子契约与插件宿主](0020-typed-hooks-and-plugin-host.md)
