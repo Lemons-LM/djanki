@@ -170,6 +170,46 @@ def test_special_user_rights_and_group_rights(user, plain_user):
     assert b"Administrators" in matrix.content
 
 
+def test_sysop_can_manage_user_rights(plain_user):
+    """Administrators can load an account and grant a group without bureaucrat."""
+    from django.contrib.auth.models import Group
+
+    from tests.factories import make_user
+
+    admin = make_user(username="sysop-admin")
+    admin.groups.add(Group.objects.get(name="sysop"))
+    client = Client()
+    client.force_login(admin)
+
+    page = client.get(f"/special/user-rights/?user={plain_user.username}")
+    saved = client.post(
+        "/special/user-rights/",
+        {"user": plain_user.username, "add": ["bot"], "reason": "trusted"},
+    )
+
+    assert page.status_code == 200
+    assert saved.status_code == 302
+    assert plain_user.groups.filter(name="bot").exists()
+
+
+def test_sysop_user_rights_form_hides_privileged_groups(plain_user):
+    """A sysop's form offers ordinary groups, not administrator groups."""
+    from django.contrib.auth.models import Group
+
+    from tests.factories import make_user
+
+    admin = make_user(username="sysop-form-admin")
+    admin.groups.add(Group.objects.get(name="sysop"))
+    client = Client()
+    client.force_login(admin)
+
+    body = client.get(f"/special/user-rights/?user={plain_user.username}").content.decode()
+
+    assert "Bots" in body
+    assert "Bureaucrats" not in body
+    assert 'value="sysop"' not in body
+
+
 def test_block_and_unblock_pages(user, plain_user):
     """The browser block form places and lifts a block."""
     client = Client()
@@ -210,7 +250,7 @@ def test_recent_changes_filters_and_links(user):
     assert unfiltered.status_code == 200
     assert b"/contributions/alice" in unfiltered.content
     assert b"RC Filter Page" in unfiltered.content
-    assert f"rev {minor_revision.pk}".encode() in unfiltered.content
-    assert f"rev {minor_revision.pk}".encode() not in filtered.content
+    assert f"/r/{minor_revision.pk}".encode() in unfiltered.content
+    assert f"/r/{minor_revision.pk}".encode() not in filtered.content
     assert feed.status_code == 200
     assert b"<item>" in feed.content

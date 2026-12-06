@@ -1,0 +1,8 @@
+{% load interface_tags %}
+<details class="info">
+  <summary class="info__trigger">
+    <span class="info__glyph" aria-hidden="true">i</span>
+    <span class="visually-hidden">{% ui "More information" %}</span>
+  </summary>
+  <div class="info__panel">{{ info_text }}</div>
+</details>

@@ -12,6 +12,10 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
+#: apps/webui/templates/webui/_info.html:5
+msgid "More information"
+msgstr "更多信息"
+
 #: apps/api/errors.py:27
 msgid "Validation failed"
 msgstr "校验失败"
@@ -132,10 +136,8 @@ msgid "Site default"
 msgstr "站点默认"
 
 #: apps/webui/forms.py:113
-#, fuzzy
-#| msgid "Email (optional)"
 msgid "Real name (optional)"
-msgstr "邮箱（可选）"
+msgstr "真实姓名（可选）"
 
 #: apps/webui/forms.py:119
 msgid "Signature"
@@ -186,10 +188,8 @@ msgid "Hide my own edits"
 msgstr "隐藏我自己的编辑"
 
 #: apps/webui/forms.py:185
-#, fuzzy
-#| msgid "Search pages"
 msgid "Watch pages I edit"
-msgstr "搜索页面"
+msgstr "监视我编辑的页面"
 
 #: apps/webui/forms.py:186
 msgid "Watch pages I create"
@@ -212,30 +212,24 @@ msgid "Current password"
 msgstr "当前密码"
 
 #: apps/webui/forms.py:221 apps/webui/forms.py:254
-#, fuzzy
-#| msgid "Password"
 msgid "New password"
-msgstr "密码"
+msgstr "新密码"
 
 #: apps/webui/forms.py:227 apps/webui/forms.py:260
 msgid "Repeat new password"
 msgstr "重复新密码"
 
 #: apps/webui/forms.py:236 apps/webui/forms.py:269
-#, fuzzy
-#| msgid "That username and password do not match."
 msgid "The two new passwords do not match."
-msgstr "用户名与密码不匹配。"
+msgstr "两次输入的新密码不一致。"
 
 #: apps/webui/forms.py:244
 msgid "Username or email address"
 msgstr "用户名或电子邮件地址"
 
 #: apps/webui/forms.py:277
-#, fuzzy
-#| msgid "Reject"
 msgid "Subject"
-msgstr "拒绝"
+msgstr "主题"
 
 #: apps/webui/forms.py:282
 msgid "Message"
@@ -250,10 +244,8 @@ msgid "Remove groups"
 msgstr "移除用户组"
 
 #: apps/webui/forms.py:313 apps/webui/forms.py:359
-#, fuzzy
-#| msgid "Email (optional)"
 msgid "Expiry (optional)"
-msgstr "邮箱（可选）"
+msgstr "到期时间（可选）"
 
 #: apps/webui/forms.py:315
 msgid "Leave blank for an indefinite grant."
@@ -452,10 +444,8 @@ msgid "Contributions"
 msgstr "贡献"
 
 #: apps/webui/templates/webui/contributions.html:13
-#, fuzzy
-#| msgid "Username"
 msgid "User page"
-msgstr "用户名"
+msgstr "用户页"
 
 #: apps/webui/templates/webui/contributions.html:14
 msgid "Talk"
@@ -467,20 +457,16 @@ msgid "Email"
 msgstr "电子邮件"
 
 #: apps/webui/templates/webui/contributions.html:16
-#, fuzzy
-#| msgid "locked"
 msgid "Block"
-msgstr "已锁定"
+msgstr "封禁"
 
 #: apps/webui/templates/webui/contributions.html:23
 msgid "Groups"
 msgstr "用户组"
 
 #: apps/webui/templates/webui/contributions.html:24
-#, fuzzy
-#| msgid "Edit"
 msgid "Edits"
-msgstr "编辑"
+msgstr "编辑数"
 
 #: apps/webui/templates/webui/contributions.html:25
 #: apps/webui/templates/webui/preferences.html:28
@@ -488,16 +474,12 @@ msgid "Registered"
 msgstr "注册时间"
 
 #: apps/webui/templates/webui/contributions.html:26
-#, fuzzy
-#| msgid "Statistics"
 msgid "Status"
-msgstr "统计"
+msgstr "状态"
 
 #: apps/webui/templates/webui/contributions.html:26
-#, fuzzy
-#| msgid "locked"
 msgid "blocked"
-msgstr "已锁定"
+msgstr "已封禁"
 
 #: apps/webui/templates/webui/contributions.html:32
 #: apps/webui/templates/webui/special/page_info.html:27
@@ -509,8 +491,6 @@ msgid "All"
 msgstr "全部"
 
 #: apps/webui/templates/webui/contributions.html:36
-#, fuzzy
-#| msgid "(main)"
 msgid "(Main)"
 msgstr "（主）"
 
@@ -665,10 +645,8 @@ msgstr "正在编辑修订 %(rev)s"
 
 #: apps/webui/templates/webui/email_confirm.html:4
 #: apps/webui/templates/webui/email_confirm.html:10
-#, fuzzy
-#| msgid "Email (optional)"
 msgid "Email confirmation"
-msgstr "邮箱（可选）"
+msgstr "邮箱确认"
 
 #: apps/webui/templates/webui/email_confirm.html:13
 #: apps/webui/views/users.py:377
@@ -687,10 +665,9 @@ msgstr "返回偏好设置"
 
 #: apps/webui/templates/webui/email_user.html:4
 #: apps/webui/templates/webui/email_user.html:10
-#, fuzzy, python-format
-#| msgid "Email (optional)"
+#, python-format
 msgid "Email %(name)s"
-msgstr "邮箱（可选）"
+msgstr "给 %(name)s 发邮件"
 
 #: apps/webui/templates/webui/email_user.html:11
 msgid ""
@@ -1114,10 +1091,8 @@ msgid "Enter your username or the email address on the account."
 msgstr "输入你的用户名或账户上的电子邮件地址。"
 
 #: apps/webui/templates/webui/password_reset.html:17
-#, fuzzy
-#| msgid "Permanent link"
 msgid "Send reset link"
-msgstr "永久链接"
+msgstr "发送重置链接"
 
 #: apps/webui/templates/webui/password_reset.html:18
 #: apps/webui/templates/webui/password_reset_done.html:15
@@ -1130,10 +1105,8 @@ msgid "Choose a new password"
 msgstr "选择新密码"
 
 #: apps/webui/templates/webui/password_reset_confirm.html:18
-#, fuzzy
-#| msgid "Password"
 msgid "Set password"
-msgstr "密码"
+msgstr "设置密码"
 
 #: apps/webui/templates/webui/password_reset_confirm.html:22
 msgid "That link is no longer valid"
@@ -1182,10 +1155,8 @@ msgstr "所属用户组"
 
 #: apps/webui/templates/webui/preferences.html:27
 #: apps/webui/templates/webui/special/group_rights.html:18
-#, fuzzy
-#| msgid "Versions"
 msgid "Permissions"
-msgstr "版本数"
+msgstr "权限"
 
 #: apps/webui/templates/webui/preferences.html:51
 msgid "Save profile"
@@ -1218,29 +1189,21 @@ msgid ""
 msgstr ""
 
 #: apps/webui/templates/webui/preferences.html:110
-#, fuzzy
-#| msgid "Page information"
 msgid "Send confirmation"
-msgstr "页面信息"
+msgstr "发送确认"
 
 #: apps/webui/templates/webui/preferences.html:114
-#, fuzzy
-#| msgid "Email (optional)"
 msgid "Email options"
-msgstr "邮箱（可选）"
+msgstr "邮件选项"
 
 #: apps/webui/templates/webui/preferences.html:121
-#, fuzzy
-#| msgid "Email (optional)"
 msgid "Save email options"
-msgstr "邮箱（可选）"
+msgstr "保存邮件选项"
 
 #: apps/webui/templates/webui/preferences.html:126
 #: apps/webui/templates/webui/preferences.html:135
-#, fuzzy
-#| msgid "Password"
 msgid "Change password"
-msgstr "密码"
+msgstr "修改密码"
 
 #: apps/webui/templates/webui/preferences.html:136
 msgid "Forgot your password?"
@@ -1276,17 +1239,13 @@ msgid "Namespaces"
 msgstr "命名空间"
 
 #: apps/webui/templates/webui/recent_changes.html:34
-#, fuzzy
-#| msgid "Users"
 msgid "User"
 msgstr "用户"
 
 #: apps/webui/templates/webui/recent_changes.html:39
 #: apps/webui/templates/webui/watchlist.html:27
-#, fuzzy
-#| msgid "minor"
 msgid "Hide minor"
-msgstr "小编辑"
+msgstr "隐藏小编辑"
 
 #: apps/webui/templates/webui/recent_changes.html:40
 #: apps/webui/templates/webui/watchlist.html:28
@@ -1504,10 +1463,8 @@ msgid "Leave blank for an indefinite block."
 msgstr "留空表示永久封禁。"
 
 #: apps/webui/templates/webui/special/block.html:22
-#, fuzzy
-#| msgid "Active blocks"
 msgid "Place block"
-msgstr "生效中的封禁"
+msgstr "执行封禁"
 
 #: apps/webui/templates/webui/special/block.html:23
 #: apps/webui/templates/webui/special/statistics.html:17
@@ -1516,16 +1473,12 @@ msgid "Active blocks"
 msgstr "生效中的封禁"
 
 #: apps/webui/templates/webui/special/block.html:29
-#, fuzzy
-#| msgid "Active blocks"
 msgid "Active blocks for this target"
-msgstr "生效中的封禁"
+msgstr "该目标的有效封禁"
 
 #: apps/webui/templates/webui/special/block.html:32
-#, fuzzy
-#| msgid "Target ID"
 msgid "Target"
-msgstr "目标 ID"
+msgstr "目标"
 
 #: apps/webui/templates/webui/special/block.html:32
 #: apps/webui/templates/webui/special/user_rights.html:49
@@ -1545,10 +1498,8 @@ msgstr "永久"
 #: apps/webui/templates/webui/special/index.html:76
 #: apps/webui/templates/webui/special/unblock.html:4
 #: apps/webui/templates/webui/special/unblock.html:8
-#, fuzzy
-#| msgid "locked"
 msgid "Unblock"
-msgstr "已锁定"
+msgstr "解除封禁"
 
 #: apps/webui/templates/webui/special/category_tree.html:9
 msgid "Categories nested the way they nest each other."
@@ -1583,10 +1534,8 @@ msgid "implicit"
 msgstr "隐式"
 
 #: apps/webui/templates/webui/special/group_rights.html:35
-#, fuzzy
-#| msgid "No revisions yet"
 msgid "No permissions"
-msgstr "还没有修订"
+msgstr "无权限"
 
 #: apps/webui/templates/webui/special/index.html:9
 msgid ""
@@ -1640,10 +1589,8 @@ msgstr "正在运行的是哪个 Djanki、Django 与 Python。"
 #: apps/webui/templates/webui/special/index.html:64
 #: apps/webui/templates/webui/special/user_rights.html:4
 #: apps/webui/templates/webui/special/user_rights.html:8
-#, fuzzy
-#| msgid "Users"
 msgid "User rights"
-msgstr "用户"
+msgstr "用户权限"
 
 #: apps/webui/templates/webui/special/index.html:65
 msgid "Add or remove groups for an account."
@@ -1756,10 +1703,8 @@ msgid "Lift every active block for a user, IP address or range."
 msgstr "解除用户、IP 地址或范围的所有生效封禁。"
 
 #: apps/webui/templates/webui/special/unblock.html:18
-#, fuzzy
-#| msgid "Active blocks"
 msgid "Lift block"
-msgstr "生效中的封禁"
+msgstr "解除封禁"
 
 #: apps/webui/templates/webui/special/unblock.html:25
 msgid "Currently active"
@@ -1778,16 +1723,12 @@ msgid "Groups:"
 msgstr "用户组："
 
 #: apps/webui/templates/webui/special/user_rights.html:39
-#, fuzzy
-#| msgid "Save paragraph"
 msgid "Save rights"
-msgstr "保存段落"
+msgstr "保存权限"
 
 #: apps/webui/templates/webui/special/user_rights.html:45
-#, fuzzy
-#| msgid "Revision history"
 msgid "Grant history"
-msgstr "修订历史"
+msgstr "授权历史"
 
 #: apps/webui/templates/webui/special/user_rights.html:49
 msgid "Granted"
@@ -1806,10 +1747,8 @@ msgid "inactive"
 msgstr "失效"
 
 #: apps/webui/templates/webui/special/user_rights.html:64
-#, fuzzy
-#| msgid "Revision history"
 msgid "No grant history."
-msgstr "修订历史"
+msgstr "没有授权历史。"
 
 #: apps/webui/templates/webui/special/version.html:9
 msgid "What is running right now."
@@ -1846,24 +1785,18 @@ msgid "Leave empty to use the file's own name."
 msgstr "留空则使用文件自身的名称。"
 
 #: apps/webui/templates/webui/watchlist.html:10
-#, fuzzy
-#| msgid "Pages you asked to keep an eye on."
 msgid "Changes to pages you asked to keep an eye on."
-msgstr "你要求留意的页面。"
+msgstr "你要求留意的页面的更改。"
 
 #: apps/webui/templates/webui/watchlist.html:12
 #: apps/webui/templates/webui/watchlist_pages.html:4
 #: apps/webui/templates/webui/watchlist_pages.html:9
-#, fuzzy
-#| msgid "No watched pages."
 msgid "Watched pages"
-msgstr "没有监视中的页面。"
+msgstr "监视的页面"
 
 #: apps/webui/templates/webui/watchlist.html:71
-#, fuzzy
-#| msgid "No watched pages."
 msgid "No changes to watched pages"
-msgstr "没有监视中的页面。"
+msgstr "监视的页面没有更改"
 
 #: apps/webui/templates/webui/watchlist.html:72
 msgid "Your watched pages have not changed inside this window."
@@ -1888,10 +1821,8 @@ msgid "The pages on your watchlist."
 msgstr "监视列表中的页面。"
 
 #: apps/webui/templates/webui/watchlist_pages.html:12
-#, fuzzy
-#| msgid "Watchlist"
 msgid "Watchlist changes"
-msgstr "监视列表"
+msgstr "监视列表更改"
 
 #: apps/webui/views/accounts.py:51
 msgid "That username and password do not match."
@@ -1910,10 +1841,8 @@ msgid "The user rights were changed."
 msgstr "用户权限已更改。"
 
 #: apps/webui/views/special_users.py:90
-#, fuzzy
-#| msgid "You may not read operation history"
 msgid "You may not read this wiki."
-msgstr "你没有查看操作历史的权限"
+msgstr "你没有阅读此 wiki 的权限。"
 
 #: apps/webui/views/special_users.py:154
 msgid "You may not block users."
@@ -1924,10 +1853,8 @@ msgid "Soft blocks only apply to IP addresses and ranges."
 msgstr "软封禁仅适用于 IP 地址和范围。"
 
 #: apps/webui/views/special_users.py:200
-#, fuzzy
-#| msgid "The file was not uploaded"
 msgid "The block was placed."
-msgstr "文件没有上传"
+msgstr "封禁已执行。"
 
 #: apps/webui/views/special_users.py:223
 msgid "You may not unblock users."
@@ -1946,22 +1873,16 @@ msgid "Your profile was saved."
 msgstr "你的个人资料已保存。"
 
 #: apps/webui/views/users.py:217
-#, fuzzy
-#| msgid "Your changes were not saved"
 msgid "Your recent-changes defaults were saved."
-msgstr "你的修改没有保存"
+msgstr "你的最近更改默认设置已保存。"
 
 #: apps/webui/views/users.py:233
-#, fuzzy
-#| msgid "Your changes were not saved"
 msgid "Your watchlist defaults were saved."
-msgstr "你的修改没有保存"
+msgstr "你的监视列表默认设置已保存。"
 
 #: apps/webui/views/users.py:250
-#, fuzzy
-#| msgid "Your changes were not saved"
 msgid "Your email options were saved."
-msgstr "你的修改没有保存"
+msgstr "你的邮件选项已保存。"
 
 #: apps/webui/views/users.py:257
 msgid "That is not your current password."
@@ -2012,3 +1933,393 @@ msgstr "简体中文"
 
 #~ msgid "When someone saves a page, the save appears here."
 #~ msgstr "有人保存页面时，那次保存会出现在这里。"
+
+msgid "More filters"
+msgstr "更多筛选"
+
+msgid "Clear filters"
+msgstr "清除筛选"
+
+msgid "Time"
+msgstr "时间"
+
+msgid "Δ bytes"
+msgstr "Δ 字节"
+
+msgid "Hide"
+msgstr "隐藏"
+
+msgid "Maintenance"
+msgstr "维护"
+
+msgid "Links"
+msgstr "链接"
+
+msgid "System"
+msgstr "系统"
+
+msgid "Unused files"
+msgstr "未使用文件"
+
+msgid "Files that no page currently uses."
+msgstr "当前没有任何页面使用的文件。"
+
+msgid "Every file is in use."
+msgstr "所有文件都在使用中。"
+
+msgid "All active files."
+msgstr "所有有效文件。"
+
+msgid "New files"
+msgstr "新文件"
+
+msgid "Newest uploaded files."
+msgstr "最新上传的文件。"
+
+msgid "Duplicate files"
+msgstr "重复文件"
+
+msgid "Files that share content with another file."
+msgstr "与其他文件内容相同的文件。"
+
+msgid "No duplicate files."
+msgstr "没有重复文件。"
+
+msgid "Media statistics"
+msgstr "媒体统计"
+
+msgid "File counts and bytes grouped by MIME type."
+msgstr "按 MIME 类型统计的文件数量和字节数。"
+
+msgid "MIME search"
+msgstr "MIME 搜索"
+
+msgid "Files whose MIME type contains the query."
+msgstr "MIME 类型包含查询词的文件。"
+
+msgid "Most linked files"
+msgstr "链接最多的文件"
+
+msgid "Files with the most active uses."
+msgstr "有效使用次数最多的文件。"
+
+msgid "Unused templates"
+msgstr "未使用模板"
+
+msgid "Template pages that no page transcludes."
+msgstr "没有任何页面嵌入的模板页面。"
+
+msgid "Most transcluded templates"
+msgstr "嵌入最多的模板"
+
+msgid "Template pages by active transclusion count."
+msgstr "按有效嵌入次数排列的模板页面。"
+
+msgid "Unused categories"
+msgstr "未使用分类"
+
+msgid "Category pages with no active members."
+msgstr "没有有效成员页面的分类页面。"
+
+msgid "Active users"
+msgstr "活跃用户"
+
+msgid "Users with revisions inside the requested window."
+msgstr "在所选时间范围内有编辑的用户。"
+
+msgid "User contributions"
+msgstr "用户贡献"
+
+msgid "Revisions by one user, newest first."
+msgstr "某位用户的编辑，最新在前。"
+
+msgid "Accounts and their groups."
+msgstr "账号及其用户组。"
+
+msgid "Groups and their permission counts."
+msgstr "用户组及其权限数量。"
+
+msgid "Unified operation history, newest first."
+msgstr "统一的操作历史，最新在前。"
+
+msgid "Wanted pages"
+msgstr "需要的页面"
+
+msgid "Linked main-namespace titles that do not exist."
+msgstr "被链接但不存在的主命名空间标题。"
+
+msgid "Wanted templates"
+msgstr "需要的模板"
+
+msgid "Transcluded template titles that do not exist."
+msgstr "被嵌入但不存在的模板标题。"
+
+msgid "Wanted categories"
+msgstr "需要的分类"
+
+msgid "Category memberships whose category page does not exist."
+msgstr "分类页面不存在的分类成员关系。"
+
+msgid "Wanted files"
+msgstr "需要的文件"
+
+msgid "File links whose file does not exist."
+msgstr "文件不存在的文件链接。"
+
+msgid "What links here"
+msgstr "链入页面"
+
+msgid "Pages that link to the requested title."
+msgstr "链接到所请求标题的页面。"
+
+msgid "No pages link here."
+msgstr "没有页面链接到这里。"
+
+msgid "Most linked pages"
+msgstr "链接最多的页面"
+
+msgid "Existing titles with the most inbound links."
+msgstr "入链最多的现有标题。"
+
+msgid "Related changes"
+msgstr "相关更改"
+
+msgid "Recent changes to pages linked from the requested page."
+msgstr "所请求页面链接到的页面的最近更改。"
+
+msgid "No linked changes in the last 30 days."
+msgstr "最近 30 天没有相关更改。"
+
+msgid "External link search"
+msgstr "外部链接搜索"
+
+msgid "External URLs whose address contains the query."
+msgstr "地址包含查询词的外部 URL。"
+
+msgid "No matching external links."
+msgstr "没有匹配的外部链接。"
+
+msgid "Lonely talk pages"
+msgstr "孤立讨论页"
+
+msgid "Talk pages that no other page links to."
+msgstr "没有其他页面链接到的讨论页。"
+
+msgid "Newest live pages, most recent first."
+msgstr "最新的有效页面，最新在前。"
+
+msgid "Broken redirects"
+msgstr "损坏的重定向"
+
+msgid "Redirects whose target is missing or deleted."
+msgstr "目标缺失或已删除的重定向。"
+
+msgid "Lonely pages"
+msgstr "孤立页面"
+
+msgid "Pages that no other page links to."
+msgstr "没有其他页面链接到的页面。"
+
+msgid "User, IP and range blocks currently in force."
+msgstr "当前生效的用户、IP 和范围封禁。"
+
+msgid "Active primary titles, alphabetical."
+msgstr "有效的主标题，按字母顺序。"
+
+msgid "Redirects"
+msgstr "重定向"
+
+msgid "Live redirect pages and their targets."
+msgstr "有效的重定向页面及其目标。"
+
+msgid "Double redirects"
+msgstr "双重重定向"
+
+msgid "Redirects whose target is itself a redirect."
+msgstr "目标本身也是重定向的重定向。"
+
+msgid "Protected pages"
+msgstr "受保护页面"
+
+msgid "Pages with active protection rows."
+msgstr "有有效保护记录的页面。"
+
+msgid "Protected titles"
+msgstr "受保护标题"
+
+msgid "Active titles whose page is protected."
+msgstr "页面受保护的有效标题。"
+
+msgid "Short pages"
+msgstr "短页面"
+
+msgid "Pages by ascending main-slot size."
+msgstr "按主内容大小升序排列的页面。"
+
+msgid "Long pages"
+msgstr "长页面"
+
+msgid "Pages by descending main-slot size."
+msgstr "按主内容大小降序排列的页面。"
+
+msgid "Most revisions"
+msgstr "编辑最多的页面"
+
+msgid "Pages with the most edits."
+msgstr "编辑次数最多的页面。"
+
+msgid "Most categories"
+msgstr "分类最多的页面"
+
+msgid "Pages with the most active category memberships."
+msgstr "有效分类成员关系最多的页面。"
+
+msgid "Uncategorized pages"
+msgstr "未分类页面"
+
+msgid "Main-namespace pages without an active category."
+msgstr "没有有效分类的主命名空间页面。"
+
+msgid "Category pages with active member counts."
+msgstr "有有效成员计数的分类页面。"
+
+msgid "Action"
+msgstr "操作"
+
+msgid "Active"
+msgstr "有效"
+
+msgid "Autoblock"
+msgstr "自动封禁"
+
+msgid "Created"
+msgstr "创建时间"
+
+msgid "Issued by"
+msgstr "执行者"
+
+msgid "Last edit"
+msgstr "最后编辑"
+
+msgid "Level"
+msgstr "级别"
+
+msgid "MIME type"
+msgstr "MIME 类型"
+
+msgid "Names"
+msgstr "名称"
+
+msgid "Prefix"
+msgstr "前缀"
+
+msgid "Redirect"
+msgstr "重定向"
+
+msgid "SHA-1"
+msgstr "SHA-1"
+
+msgid "Start"
+msgstr "开始时间"
+
+msgid "Template"
+msgstr "模板"
+
+msgid "Transclusions"
+msgstr "嵌入数"
+
+msgid "URL"
+msgstr "URL"
+
+msgid "URL contains"
+msgstr "URL 包含"
+
+msgid "Username prefix"
+msgstr "用户名前缀"
+
+msgid "Uses"
+msgstr "使用次数"
+
+msgid "When"
+msgstr "时间"
+
+msgid "User talk"
+msgstr "用户讨论"
+
+msgid "Project"
+msgstr "项目"
+
+msgid "Project talk"
+msgstr "项目讨论"
+
+msgid "File talk"
+msgstr "文件讨论"
+
+msgid "MediaWiki talk"
+msgstr "MediaWiki 讨论"
+
+msgid "Template talk"
+msgstr "模板讨论"
+
+msgid "Help talk"
+msgstr "帮助讨论"
+
+msgid "Category talk"
+msgstr "分类讨论"
+
+msgid "Breadcrumb"
+msgstr "面包屑导航"
+
+msgid "Help"
+msgstr "帮助"
+
+msgid "Everyone"
+msgstr "所有人"
+
+msgid "Autoconfirmed users"
+msgstr "自动确认用户"
+
+msgid "Bots"
+msgstr "机器人"
+
+msgid "Administrators"
+msgstr "管理员"
+
+msgid "Interface administrators"
+msgstr "界面管理员"
+
+msgid "Suppressors"
+msgstr "监督员"
+
+msgid "Bureaucrats"
+msgstr "行政员"
+
+msgid "Every visitor, including readers who are not signed in."
+msgstr "每个访客，包括未登录的读者。"
+
+msgid "Every signed-in account. Read and edit rights."
+msgstr "每个已登录账号。拥有阅读和编辑权限。"
+
+msgid "Accounts that meet the age and edit-count thresholds."
+msgstr "达到账号年龄和编辑次数阈值的账号。"
+
+msgid "Automated accounts; their edits can be hidden from recent changes."
+msgstr "自动化账号；它们的编辑可以从最近更改中隐藏。"
+
+msgid "Delete, protect, block, import and export; patrol new edits; manage user groups."
+msgstr "删除、保护、封禁、导入和导出；巡查新编辑；管理用户组。"
+
+msgid "Edit interface messages, site CSS/JS and content models."
+msgstr "编辑界面消息、站点 CSS/JS 和内容模型。"
+
+msgid "Hide revisions and deleted material from readers."
+msgstr "对读者隐藏版本和已删除内容。"
+
+msgid "Grant and revoke user groups."
+msgstr "授予和撤销用户组。"
+
+msgid "Delete, protect, block, import and export; patrol new edits; manage ordinary user groups."
+msgstr "删除、保护、封禁、导入和导出；巡查新编辑；管理普通用户组。"
+
+msgid "Grant and revoke user groups, including administrators, interface administrators, suppressors and other bureaucrats."
+msgstr "授予和撤销用户组，包括管理员、界面管理员、监督员和其他行政员。"

@@ -317,10 +317,10 @@ class UserRightsForm(forms.Form):
         widget=forms.DateTimeInput(attrs={"class": "input", "type": "datetime-local"}),
     )
 
-    def __init__(self, *args, **kwargs):
-        """Populate the assignable group choices."""
+    def __init__(self, *args, actor=None, **kwargs):
+        """Populate the group choices the acting account may change."""
         super().__init__(*args, **kwargs)
-        choices = [(option["name"], option["label"]) for option in assignable_group_options()]
+        choices = [(option["name"], option["label"]) for option in assignable_group_options(actor)]
         cast(forms.MultipleChoiceField, self.fields["add"]).choices = choices
         cast(forms.MultipleChoiceField, self.fields["remove"]).choices = choices
 

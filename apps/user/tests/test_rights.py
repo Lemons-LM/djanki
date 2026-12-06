@@ -12,11 +12,18 @@ from django.utils import timezone
 from apps.special.models import OperationLog
 from apps.user.exceptions import InvalidUserRights
 from apps.user.models import GroupGrant
+from apps.user.services.accounts import register_user
 from apps.user.services.rights import (
+    assignable_group_options,
     change_user_groups,
     expire_group_grants,
     sync_user_groups,
     user_rights_state,
+)
+from apps.user.services.system_users import (
+    DEFAULT_USERNAME,
+    MAINTENANCE_USERNAME,
+    ensure_system_users,
 )
 
 pytestmark = pytest.mark.django_db
@@ -120,3 +127,100 @@ def test_grant_rejects_unknown_or_implicit_groups(user, plain_user):
         change_user_groups(target=plain_user, actor=user, add=["user"])
     with pytest.raises(InvalidUserRights):
         change_user_groups(target=plain_user, actor=user, add=["wizard"])
+
+
+def test_group_options_follow_the_actor_tier(user, plain_user):
+    """Administrators see ordinary groups; bureaucrats see privileged ones."""
+    from tests.factories import make_user
+
+    administrator = make_user(username="rights-admin")
+    administrator.groups.add(Group.objects.get(name="sysop"))
+    bureaucrat = make_user(username="rights-bureaucrat")
+    bureaucrat.groups.add(Group.objects.get(name="bureaucrat"))
+
+    admin_groups = {option["name"] for option in assignable_group_options(administrator)}
+    bureaucrat_groups = {option["name"] for option in assignable_group_options(bureaucrat)}
+
+    assert "bot" in admin_groups
+    assert not ({"sysop", "bureaucrat", "interface-admin", "suppress"} & admin_groups)
+    assert {"sysop", "bureaucrat", "interface-admin", "suppress"} <= bureaucrat_groups
+
+
+def test_administrator_cannot_change_privileged_groups(plain_user):
+    """The service rejects a sysop grant even when the form is bypassed."""
+    from tests.factories import make_user
+
+    administrator = make_user(username="rights-admin-service")
+    administrator.groups.add(Group.objects.get(name="sysop"))
+
+    with pytest.raises(InvalidUserRights):
+        change_user_groups(target=plain_user, actor=administrator, add=["sysop"])
+    assert not plain_user.groups.filter(name="sysop").exists()
+
+    change_user_groups(target=plain_user, actor=administrator, add=["bot"])
+    assert plain_user.groups.filter(name="bot").exists()
+
+
+def test_bureaucrat_can_change_privileged_groups(plain_user):
+    """A bureaucrat can grant an administrator group."""
+    from tests.factories import make_user
+
+    bureaucrat = make_user(username="rights-bureaucrat-service")
+    bureaucrat.groups.add(Group.objects.get(name="bureaucrat"))
+
+    change_user_groups(target=plain_user, actor=bureaucrat, add=["sysop"])
+
+    assert plain_user.groups.filter(name="sysop").exists()
+
+
+def test_first_registration_becomes_bureaucrat():
+    """A fresh wiki promotes its first live account so it is never locked out."""
+    first = register_user(username="first-account", password="long-enough-password")
+
+    assert first.groups.filter(name="bureaucrat").exists()
+    grant = GroupGrant.objects.get(user=first, group__name="bureaucrat")
+    assert grant.granted_by_name == MAINTENANCE_USERNAME
+
+
+def test_bootstrap_command_promotes_the_first_active_account():
+    """The maintenance command fixes an existing wiki with no bureaucrat."""
+    from tests.factories import make_user
+
+    first = make_user(username="existing-first")
+    output = StringIO()
+
+    call_command("bootstrap_bureaucrat", stdout=output)
+
+    assert first.groups.filter(name="bureaucrat").exists()
+    assert "Promoted existing-first" in output.getvalue()
+    grant = GroupGrant.objects.get(user=first, group__name="bureaucrat")
+    assert grant.granted_by_name == MAINTENANCE_USERNAME
+
+
+def test_create_and_promote_command_creates_a_bureaucrat():
+    """create_and_promote creates the account and attributes the grant."""
+
+    call_command(
+        "create_and_promote",
+        "created-admin",
+        password="long-enough-password",
+        bureaucrat=True,
+        stdout=StringIO(),
+    )
+
+    created = User.objects.get(username="created-admin")
+    assert created.groups.filter(name="bureaucrat").exists()
+    assert GroupGrant.objects.filter(
+        user=created,
+        granted_by_name=MAINTENANCE_USERNAME,
+    ).exists()
+
+
+def test_system_users_are_inactive_and_have_no_password():
+    """Maintenance and default identities exist but cannot authenticate."""
+    users = ensure_system_users()
+
+    assert set(users) == {MAINTENANCE_USERNAME, DEFAULT_USERNAME}
+    for user in users.values():
+        assert user.is_active is False
+        assert user.has_usable_password() is False

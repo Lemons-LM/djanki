@@ -7,7 +7,6 @@
 <div class="page-column">
   <header class="doc-head">
     <h1 class="doc-title">{% if profile %}<a href="{% user_page_url identifier %}">{{ identifier }}</a>{% else %}{{ identifier }}{% endif %}</h1>
-    <p class="doc-subtitle">{% ui "Contributions" %}</p>
     <div class="doc-actions">
       {% if profile %}
         <a class="button" href="{% user_page_url identifier %}">{% ui "User page" %}</a>
@@ -27,17 +26,17 @@
     </dl>
   {% endif %}
 
-  <form class="form form--inline" method="get" action="{% url 'wiki-contributions' username=identifier %}">
+  <form class="filter" method="get" action="{% url 'wiki-contributions' username=identifier %}">
     <div class="field">
       <label for="namespace-filter">{% ui "Namespace" %}</label>
-      <select class="input" id="namespace-filter" name="namespace">
+      <select class="input filter__input" id="namespace-filter" name="namespace">
         <option value="">{% ui "All" %}</option>
         {% for ns in namespaces %}
           <option value="{{ ns.id }}"{% if ns.id == namespace %} selected{% endif %}>{% if ns.name %}{{ ns.name }}{% else %}{% ui "(Main)" %}{% endif %}</option>
         {% endfor %}
       </select>
     </div>
-    <div class="form-actions"><button class="button" type="submit">{% ui "Filter" %}</button></div>
+    <button class="button" type="submit">{% ui "Filter" %}</button>
   </form>
 
   {% if rows %}

@@ -1,6 +1,6 @@
 # Web UI 应用
 
-浏览器路由包括：首页 `/`；用于阅读的 `/wiki/{title}`；以及位于独立顶层前缀下的
+浏览器路由包括：`/`（重定向到主页面）；用于阅读的 `/wiki/{title}`；以及位于独立顶层前缀下的
 编辑/历史/监视操作（`/edit/{title}`、`/history/{title}`、`/watch/{title}`），因此
 页面标题本身可以是 `edit/sth` 或 `sth/edit` 而不会冲突。为了兼容 MediaWiki，
 `/wiki/{title}` 还接受 `?action=edit`、`?action=history` 和 `?action=watch`；两种
@@ -18,7 +18,7 @@
 
 | 路由 | 视图 | 用途 |
 | --- | --- | --- |
-| `/` | `navigation.home_view` | 站点首页：报头、搜索、主页链接、最近保存、浏览链接 |
+| `/` | `navigation.home_view` | 重定向到 `MediaWiki:Mainpage` 指定的主页面（默认 `Main Page`） |
 | `/login/` | `accounts.login_view` | 登录表单；启动会话并遵循安全的 `next` |
 | `/logout/` | `accounts.logout_view` | 仅 POST 的退出登录 |
 | `/register/` | `accounts.register_view` | 自助创建账户，由 `SiteConfig.open_registration` 控制 |
@@ -80,7 +80,7 @@ REST API 相同的读取权限规则。
   插入点。导航位于 `webui/_site_nav.html`，因此等价的 `MediaWiki:Sidebar` 可以在
   不改动布局的情况下替换其内容。
 
-完整的设计理由——令牌、断点以及每个组件为何存在——见 [design.md](design.md)。
+完整的设计理由——令牌、断点以及每个组件为何存在——见 [design/index.md](design/index.md)。
 
 ## 接口
 

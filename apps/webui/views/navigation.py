@@ -29,6 +29,7 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.translation import gettext
 
 from apps.core.constants import ContentModel, SlotRole
 from apps.core.exceptions import (
@@ -39,7 +40,6 @@ from apps.core.exceptions import (
     RedirectLoop,
     RevisionNotFound,
 )
-from apps.core.models import SiteConfig
 from apps.core.models.revision import Revision
 from apps.core.models.slot import RevisionSlot
 from apps.core.namespaces import CATEGORY, namespaces_info
@@ -48,6 +48,7 @@ from apps.core.selectors import active_primary_bindings_prefetch, page_history, 
 from apps.core.services.parser import render_markdown_text, render_wikitext
 from apps.core.services.patrol import patrol_revision
 from apps.core.services.revisions import get_revision_state, resolve_revision
+from apps.core.titles import normalize_title
 from apps.core.services.titles import resolve_title
 from apps.file.services.files import image_url_map
 from apps.user.models import Watch
@@ -66,56 +67,22 @@ from common.hooks import apply_filters
 
 
 def home_view(request) -> HttpResponse:
-    """Render the site home: what this wiki is, and where to start reading.
+    """Redirect the site root to the wiki's configured main page.
 
-    The home is a hub, not an index. It names the site, offers the one thing a
-    reader most often needs first (search), points at the main page when the
-    wiki has one, and shows what changed lately. The complete page list is a
-    special page, because browsing everything is a different job from arriving.
+    The title comes from ``MediaWiki:Mainpage`` (falling back to "Main Page"),
+    so a site changes its home by editing an interface page rather than by
+    editing code. The page itself owns the content, history and edit actions.
     """
-    if not can(request.user, "read"):
-        raise Http404
-
-    site = SiteConfig.get_solo()
-    main_page_url = None
+    raw_title = ui("Mainpage", "Main Page").strip().splitlines()[0].strip()
     try:
-        resolution = resolve_title("Main Page")
-    except (InvalidTitle, PageNotFound, RedirectLoop):
-        resolution = None
-    if resolution is not None and can(request.user, "read", resolution.page):
-        main_page_url = _page_url(resolution.page)
-
-    visible = visible_pages(request.user)
-    recent_revisions = (
-        Revision.objects.filter(
-            page_id__in=visible.values("pk"),
-            deleted=False,
-            suppressed=False,
+        normalized = normalize_title(raw_title or "Main Page")
+    except InvalidTitle:
+        normalized = normalize_title("Main Page")
+    return HttpResponseRedirect(
+        reverse(
+            "wiki-page",
+            kwargs={"title": _full_title(normalized.namespace, normalized.display)},
         )
-        .select_related("page", "author")
-        .order_by("-created_at", "-pk")[:8]
-    )
-    rows = [
-        {
-            "revision": revision,
-            "page_url": _page_url(revision.page),
-            "revision_url": reverse("wiki-revision", kwargs={"lookup": revision.pk}),
-        }
-        for revision in recent_revisions
-    ]
-    return render(
-        request,
-        "webui/home.html",
-        {
-            "site_name": site.site_name,
-            "main_page_url": main_page_url,
-            "rows": rows,
-            "page_count": visible.count(),
-            "revision_count": Revision.objects.filter(
-                page_id__in=visible.values("pk"),
-                deleted=False,
-            ).count(),
-        },
     )
 
 
@@ -350,6 +317,23 @@ def recent_changes_view(request) -> HttpResponse:
     page_params = request.GET.copy()
     page_params.pop("page", None)
 
+    active_filter_count = sum(
+        [
+            bool(hide_minor),
+            bool(hide_bots),
+            bool(hide_anons),
+            bool(hide_logged_in),
+            bool(hide_myself),
+            bool(hide_patrolled),
+            bool(user_filter),
+            bool(namespace_ids),
+        ]
+    )
+    namespace_choices = [
+        {"id": namespace["id"], "name": gettext(namespace["name"])}
+        for namespace in namespaces_info()
+    ]
+
     return render(
         request,
         "webui/recent_changes.html",
@@ -369,7 +353,11 @@ def recent_changes_view(request) -> HttpResponse:
                 "hide_myself": hide_myself,
                 "hide_patrolled": hide_patrolled,
             },
-            "namespaces": namespaces_info(),
+            "days_options": sorted({1, 3, 7, 14, 30, 90, 365, days}),
+            "limit_options": sorted({20, 50, 100, 250, 500, limit}),
+            "selected_namespace": namespace_ids[0] if len(namespace_ids) == 1 else None,
+            "active_filter_count": active_filter_count,
+            "namespaces": namespace_choices,
             "can_patrol": can(request.user, "patrol"),
             "since_last": since_last,
             "last_visit": defaults["last_visit"],

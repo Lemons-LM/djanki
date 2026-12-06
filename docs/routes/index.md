@@ -56,7 +56,7 @@ See [API app](../apps/api/index.md) for request/response details.
 | POST | `/internal/v1/parse` (shared internal token) |
 | GET | `/internal/v1/search` (shared internal token) |
 | GET/POST | `/api.php` |
-| GET | `/` (site home: masthead, search, recent saves, browse links) |
+| GET | `/` (redirects to the main page named by `MediaWiki:Mainpage`) |
 | GET/POST | `/login/` |
 | POST | `/logout/` |
 | GET/POST | `/register/` |
@@ -68,7 +68,7 @@ See [API app](../apps/api/index.md) for request/response details.
 | GET | `/user/{name}` |
 | GET | `/user/{name}/talk` |
 | GET/POST | `/user/{name}/email` |
-| POST | `/i18n/setlang/` (language switch) |
+| POST | `/i18n/setlang/` (language preference endpoint) |
 | GET | `/wiki/{title}` (`?oldid=`, `?diff=prev&oldid=`, `?diff=N&oldid=M`) |
 | GET | `/wiki/File:{name}` (file description page) |
 | GET | `/wiki/Special:AllMessages` (redirects to the message catalogue) |
@@ -131,6 +131,7 @@ content region during History API navigation (ADR 0017). No route is fragment-on
 and nothing requires JavaScript.
 
 The interface is translated through Django's `gettext` catalogs (`en`, `zh-hans`);
-`/i18n/setlang/` switches language and returns to the page the reader was on. Design
+a wiki has one working language, and `/i18n/setlang/` is the preference endpoint
+behind the language field in Preferences. The chrome has no language switcher. Design
 tokens, component rationale and breakpoints are documented in
-[the web UI design](../apps/webui/design.md).
+[the web UI design](../apps/webui/design/index.md).

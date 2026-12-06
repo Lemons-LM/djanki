@@ -7,8 +7,22 @@ from apps.core.constants import SlotRole
 from apps.core.services.moves import move_page
 from apps.core.services.pages import create_page, edit_page
 from apps.core.services.revisions import get_revision_state
+from apps.interface.services.messages import clear_interface_cache
 
 pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture(autouse=True)
+def _fresh_interface_cache():
+    """Keep the process-wide interface cache out of neighboring tests."""
+    clear_interface_cache()
+    yield
+    clear_interface_cache()
+
+
+def test_django_admin_is_not_routed():
+    """The Django admin is not part of the public surface."""
+    assert Client().get("/admin/").status_code == 404
 
 
 def test_page_view_renders_escaped_main_content(user):
@@ -142,35 +156,49 @@ def test_edit_view_forbids_user_without_edit_permission(plain_user, user):
     assert response.status_code == 403
 
 
-def test_home_links_to_a_readable_main_page(user):
-    """``/`` is a hub: it points at Main Page instead of becoming it."""
+def test_home_redirects_to_main_page(user):
+    """``/`` is the wiki's main page, not a separate hub."""
     create_page(title="Main Page", main_content="Welcome", author=user)
     client = Client()
     client.force_login(user)
 
     response = client.get("/")
+    followed = client.get("/", follow=True)
 
-    assert response.status_code == 200
-    assert b"/wiki/Main%20Page" in response.content
+    assert response.status_code == 302
+    assert response["Location"] == "/wiki/Main%20Page"
+    assert followed.status_code == 200
+    assert b"Welcome" in followed.content
 
 
-def test_home_orientates_a_reader_without_a_main_page(user):
-    """Without Main Page, ``/`` still shows what changed and where to browse."""
+def test_home_redirects_to_a_missing_main_page(user):
+    """A wiki without a main page sends ``/`` to the page's create affordance."""
     create_page(title="Beta Page", main_content="B", author=user)
-    create_page(title="Alpha Page", main_content="A", author=user)
     client = Client()
     client.force_login(user)
 
     response = client.get("/")
 
-    assert response.status_code == 200
-    assert b"Alpha Page" in response.content
-    assert b"Beta Page" in response.content
-    assert b"/special/all-pages/" in response.content
+    assert response.status_code == 302
+    assert response["Location"] == "/wiki/Main%20Page"
+    assert client.get("/", follow=True).status_code == 404
+
+
+def test_home_uses_mediawiki_mainpage(user):
+    """``MediaWiki:Mainpage`` chooses which page is the site home."""
+    create_page(title="MediaWiki:Mainpage", main_content="Home", author=user)
+    create_page(title="Home", main_content="Configured home", author=user)
+    client = Client()
+    client.force_login(user)
+
+    response = client.get("/")
+
+    assert response.status_code == 302
+    assert response["Location"] == "/wiki/Home"
 
 
 def test_home_respects_the_read_policy(user):
-    """The page index is unavailable when anonymous read is disabled."""
+    """The main page is unavailable when anonymous read is disabled."""
     from apps.core.models.site import SiteConfig
 
     create_page(title="Hidden Index", main_content="Text", author=user)
@@ -178,7 +206,7 @@ def test_home_respects_the_read_policy(user):
     config.anonymous_read = False
     config.save(update_fields=["anonymous_read"])
 
-    response = Client().get("/")
+    response = Client().get("/", follow=True)
 
     assert response.status_code == 404
 
@@ -360,7 +388,9 @@ def test_recent_changes_lists_visible_revisions(user):
 
     assert response.status_code == 200
     assert b"Changes Page" in response.content
-    assert b"rev " in response.content
+    assert b'class="rc-filters"' in response.content
+    assert b'name="days"' in response.content
+    assert b"rev " not in response.content
 
 
 def test_search_view_renders_results_and_empty_form(user):
@@ -713,7 +743,9 @@ def test_logout_requires_post(user):
 def test_registration_creates_an_account_and_signs_it_in():
     """Open registration creates the account, seeds the base group and signs in."""
     from apps.user.models import WikiUser
+    from tests.factories import make_page
 
+    make_page(title="Main Page", main="Welcome")
     client = Client()
 
     response = client.post(
@@ -726,7 +758,7 @@ def test_registration_creates_an_account_and_signs_it_in():
     assert list(newcomer.groups.values_list("name", flat=True)) == ["user"]
     assert client.get("/watchlist/").status_code == 200
     # The signed-in reader must be able to read the home page, not just sign in.
-    assert client.get("/").status_code == 200
+    assert client.get("/", follow=True).status_code == 200
 
 
 def test_registration_rejects_a_short_password():
@@ -782,6 +814,45 @@ def test_language_switch_keeps_the_reader_on_the_page(user):
     assert response.status_code == 302
     assert response["Location"] == "/recent-changes/"
     assert "搜索" in client.get("/recent-changes/").content.decode()
+
+
+def test_language_switch_is_not_in_the_chrome(user):
+    """A wiki has one working language; the preference lives in Preferences."""
+    client = Client()
+    client.force_login(user)
+
+    response = client.get("/recent-changes/")
+
+    assert b"lang-switch" not in response.content
+
+
+def test_recent_changes_uses_compact_filters_and_readable_rows(user):
+    """Recent changes leads with a compact filter bar and a scannable table."""
+    create_page(title="Compact Page", main_content="Text", author=user)
+    client = Client()
+    client.force_login(user)
+
+    response = client.get("/recent-changes/")
+    body = response.content.decode()
+
+    assert 'class="rc-filters"' in body
+    assert 'name="days"' in body
+    assert "<select" in body
+    assert "More filters" in body
+    assert "Δ bytes" in body
+    assert "rev " not in body
+
+
+def test_special_index_translates_listing_metadata(user):
+    """The special index translates section labels and listing titles."""
+    client = Client()
+    client.force_login(user)
+
+    response = client.get("/special/", HTTP_ACCEPT_LANGUAGE="zh-hans")
+
+    body = response.content.decode()
+    assert "维护" in body
+    assert "未使用文件" in body
 
 
 def test_fragment_request_returns_only_the_content_region(user):

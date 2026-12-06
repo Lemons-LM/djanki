@@ -6,12 +6,11 @@
 {% block special %}
   <header class="doc-head">
     <h1 class="doc-title">{% ui "Special pages" %}</h1>
-    <p class="doc-subtitle">{% ui "Reports and maintenance actions that look at the whole wiki, not at one page." %}</p>
   </header>
 
   {% for section, listings in sections %}
     <section class="section">
-      <h2 class="section__title">{{ section|title }}</h2>
+      <h2 class="section__title">{{ section }}</h2>
       <ul class="listing">
         {% for listing in listings %}
           <li class="listing__item">

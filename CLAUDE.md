@@ -60,7 +60,7 @@ DJANGO_DB_PATH=/tmp/djanki-fresh.sqlite3 uv run python manage.py shell -c \
   "from django.contrib.auth.models import Group; print({g.name: g.permissions.count() for g in Group.objects.all()})"
 ```
 
-Expected group counts: `user: 3`, `autoconfirmed: 5`, `sysop: 11`, `interface-admin: 5`, `bot: 4`, `suppress: 2`, `bureaucrat: 2`.
+Expected group counts: `user: 3`, `autoconfirmed: 5`, `sysop: 12`, `interface-admin: 5`, `bot: 4`, `suppress: 2`, `bureaucrat: 2`.
 
 ## Settings
 

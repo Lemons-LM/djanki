@@ -12,15 +12,15 @@
   </header>
 
   <nav class="tabs" aria-label="{% ui 'Preference sections' %}">
-    <a class="button {% if section == 'profile' %}button--primary{% endif %}" href="{% url 'wiki-preferences' %}?section=profile">{% ui "Profile" %}</a>
-    <a class="button {% if section == 'recent-changes' %}button--primary{% endif %}" href="{% url 'wiki-preferences' %}?section=recent-changes">{% ui "Recent changes" %}</a>
-    <a class="button {% if section == 'watchlist' %}button--primary{% endif %}" href="{% url 'wiki-preferences' %}?section=watchlist">{% ui "Watchlist" %}</a>
-    <a class="button {% if section == 'email' %}button--primary{% endif %}" href="{% url 'wiki-preferences' %}?section=email">{% ui "Email" %}</a>
-    <a class="button {% if section == 'password' %}button--primary{% endif %}" href="{% url 'wiki-preferences' %}?section=password">{% ui "Password" %}</a>
+    <a class="button" {% if section == 'profile' %}aria-current="page"{% endif %} href="{% url 'wiki-preferences' %}?section=profile">{% ui "Profile" %}</a>
+    <a class="button" {% if section == 'recent-changes' %}aria-current="page"{% endif %} href="{% url 'wiki-preferences' %}?section=recent-changes">{% ui "Recent changes" %}</a>
+    <a class="button" {% if section == 'watchlist' %}aria-current="page"{% endif %} href="{% url 'wiki-preferences' %}?section=watchlist">{% ui "Watchlist" %}</a>
+    <a class="button" {% if section == 'email' %}aria-current="page"{% endif %} href="{% url 'wiki-preferences' %}?section=email">{% ui "Email" %}</a>
+    <a class="button" {% if section == 'password' %}aria-current="page"{% endif %} href="{% url 'wiki-preferences' %}?section=password">{% ui "Password" %}</a>
   </nav>
 
   <section class="preference-panel" aria-labelledby="member-of">
-    <h2 class="section-title" id="member-of">{% ui "Account" %}</h2>
+    <h2 class="section__title" id="member-of">{% ui "Account" %}</h2>
     <dl class="running-head">
       <div class="running-head__pair"><dt>{% ui "Username" %}</dt><dd><a href="{% url 'wiki-contributions' username=user.username %}">{{ user.username }}</a></dd></div>
       <div class="running-head__pair"><dt>{% ui "Member of groups" %}</dt><dd>{{ rights.groups|join:", "|default:"—" }}</dd></div>
@@ -31,7 +31,7 @@
 
   {% if section == 'profile' %}
     <section class="preference-panel">
-      <h2 class="section-title">{% ui "Profile" %}</h2>
+      <h2 class="section__title">{% ui "Profile" %}</h2>
       <form class="form" method="post">
         {% csrf_token %}
         <input type="hidden" name="section" value="profile">
@@ -40,20 +40,23 @@
         <div class="field">{{ profile_form.signature.label_tag }}{{ profile_form.signature }}{{ profile_form.signature.errors }}<p class="field__hint">{{ profile_form.signature.help_text }}</p></div>
         <div class="field">{{ profile_form.language.label_tag }}{{ profile_form.language }}{{ profile_form.language.errors }}</div>
         <div class="field">
-          {{ profile_form.timezone.label_tag }}{{ profile_form.timezone }}{{ profile_form.timezone.errors }}
+          <div class="field__label-row">
+            {{ profile_form.timezone.label_tag }}
+            {% include "webui/_info.html" with info_text=profile_form.timezone.help_text %}
+          </div>
+          {{ profile_form.timezone }}{{ profile_form.timezone.errors }}
           <datalist id="timezone-list">
             <option value="UTC"></option><option value="Asia/Shanghai"></option><option value="Asia/Tokyo"></option>
             <option value="Europe/London"></option><option value="Europe/Berlin"></option><option value="America/New_York"></option>
             <option value="America/Los_Angeles"></option><option value="Australia/Sydney"></option>
           </datalist>
-          <p class="field__hint">{{ profile_form.timezone.help_text }}</p>
         </div>
         <div class="form-actions"><button class="button button--primary" type="submit">{% ui "Save profile" %}</button></div>
       </form>
     </section>
   {% elif section == 'recent-changes' %}
     <section class="preference-panel">
-      <h2 class="section-title">{% ui "Recent changes" %}</h2>
+      <h2 class="section__title">{% ui "Recent changes" %}</h2>
       <form class="form" method="post">
         {% csrf_token %}
         <input type="hidden" name="section" value="recent-changes">
@@ -70,7 +73,7 @@
     </section>
   {% elif section == 'watchlist' %}
     <section class="preference-panel">
-      <h2 class="section-title">{% ui "Watchlist" %}</h2>
+      <h2 class="section__title">{% ui "Watchlist" %}</h2>
       <form class="form" method="post">
         {% csrf_token %}
         <input type="hidden" name="section" value="watchlist">
@@ -85,7 +88,7 @@
     </section>
   {% elif section == 'email' %}
     <section class="preference-panel">
-      <h2 class="section-title">{% ui "Email address" %}</h2>
+      <h2 class="section__title">{% ui "Email address" %}</h2>
       <p class="muted">
         {% if user.email %}
           {{ user.email }}
@@ -107,11 +110,11 @@
         <input type="hidden" name="action" value="address">
         {% if email_address_form.non_field_errors %}<div class="notice notice--danger" role="alert">{{ email_address_form.non_field_errors }}</div>{% endif %}
         <div class="field">{{ email_address_form.email.label_tag }}{{ email_address_form.email }}{{ email_address_form.email.errors }}<p class="field__hint">{% ui "Changing the address sends a confirmation link; the old address stays until you open it." %}</p></div>
-        <div class="form-actions"><button class="button button--primary" type="submit">{% ui "Send confirmation" %}</button></div>
+        <div class="form-actions"><button class="button button--quiet" type="submit">{% ui "Send confirmation" %}</button></div>
       </form>
     </section>
     <section class="preference-panel">
-      <h2 class="section-title">{% ui "Email options" %}</h2>
+      <h2 class="section__title">{% ui "Email options" %}</h2>
       <form class="form" method="post">
         {% csrf_token %}
         <input type="hidden" name="section" value="email">
@@ -123,7 +126,7 @@
     </section>
   {% else %}
     <section class="preference-panel">
-      <h2 class="section-title">{% ui "Change password" %}</h2>
+      <h2 class="section__title">{% ui "Change password" %}</h2>
       <form class="form" method="post">
         {% csrf_token %}
         <input type="hidden" name="section" value="password">

@@ -10,6 +10,7 @@ from django.db.models import Count
 from django.http import HttpRequest, HttpResponse, HttpResponseForbidden
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils.translation import gettext
 from apps.interface.services.messages import ui as _
 
 from apps.core.permissions import can
@@ -42,7 +43,7 @@ def user_rights_view(request: HttpRequest) -> HttpResponse:
         else None
     )
     if request.method == "POST":
-        form = UserRightsForm(request.POST)
+        form = UserRightsForm(request.POST, actor=request.user)
         if target is None:
             form.add_error("user", _("No such account."))
         elif form.is_valid():
@@ -61,7 +62,10 @@ def user_rights_view(request: HttpRequest) -> HttpResponse:
                 messages.success(request, _("The user rights were changed."))
                 return redirect(f"{reverse('wiki-special-user-rights')}?user={target.username}")
     else:
-        form = UserRightsForm(initial={"user": target.username} if target is not None else {})
+        form = UserRightsForm(
+            initial={"user": target.username} if target is not None else {},
+            actor=request.user,
+        )
 
     state = user_rights_state(target) if target is not None else None
     grants = (
@@ -79,7 +83,7 @@ def user_rights_view(request: HttpRequest) -> HttpResponse:
             "target": target,
             "state": state,
             "grants": grants,
-            "group_options": assignable_group_options(),
+            "group_options": assignable_group_options(request.user),
         },
     )
 
@@ -100,8 +104,8 @@ def group_rights_view(request: HttpRequest) -> HttpResponse:
         rows.append(
             {
                 "name": group.name,
-                "label": metadata.label if metadata else group.name,
-                "description": metadata.description if metadata else "",
+                "label": gettext(metadata.label) if metadata else group.name,
+                "description": gettext(metadata.description) if metadata else "",
                 "implicit": metadata.implicit if metadata else False,
                 "members": group.member_count,
                 "permissions": sorted(
