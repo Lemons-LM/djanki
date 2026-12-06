@@ -205,6 +205,22 @@ Groups are seeded by a `post_migrate` receiver and can be rerun with:
 uv run python manage.py seed_groups
 ```
 
+### Who may change which group
+
+- **Administrators** (`sysop`) can grant and revoke ordinary groups (currently
+  `bot`).
+- **Bureaucrats** can grant and revoke every assignable group, including
+  `sysop`, `bureaucrat`, `interface-admin` and `suppress`.
+- The first live account on an empty wiki becomes a bureaucrat automatically, so a
+  fresh wiki is never locked out. An existing wiki with users but no bureaucrat is
+  repaired with `manage.py bootstrap_bureaucrat`.
+- Maintenance grants are attributed to the inactive `Maintenance script` account;
+  default content would be attributed to `MediaWiki default`. Create both with
+  `manage.py ensure_system_users`.
+
+See [maintenance scripts](../../development/maintenance.md) for the command-line
+equivalents of MediaWiki's `createAndPromote.php` and the bootstrap commands.
+
 Seeding is idempotent and replaces each group's permission set, so stale assignments
 are removed.
 

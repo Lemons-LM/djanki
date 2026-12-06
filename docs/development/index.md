@@ -12,6 +12,7 @@ in [docs/arch/decisions](../arch/decisions/index.md); app behaviour lives in
 | [type-safety.md](type-safety.md) | mypy/django-stubs conventions and common fixes |
 | [migrations.md](migrations.md) | Migration reset policy, review checklist, data migrations |
 | [i18n.md](i18n.md) | Supported languages, translation workflow and string policy |
+| [maintenance.md](maintenance.md) | Maintenance commands, system accounts and MediaWiki script mapping |
 
 ## Ground rules
 

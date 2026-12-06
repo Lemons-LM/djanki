@@ -58,7 +58,8 @@ GROUP_METADATA: dict[str, GroupMetadata] = {
     "sysop": GroupMetadata(
         label="Administrators",
         description=(
-            "Delete, protect, block, import and export; patrol new edits; " "manage user groups."
+            "Delete, protect, block, import and export; patrol new edits; "
+            "manage ordinary user groups."
         ),
     ),
     "interface-admin": GroupMetadata(
@@ -71,7 +72,10 @@ GROUP_METADATA: dict[str, GroupMetadata] = {
     ),
     "bureaucrat": GroupMetadata(
         label="Bureaucrats",
-        description="Grant and revoke user groups.",
+        description=(
+            "Grant and revoke user groups, including administrators, interface "
+            "administrators, suppressors and other bureaucrats."
+        ),
     ),
 }
 """Group descriptions shown by Special:UserRights and Special:ListGroupRights."""
@@ -80,6 +84,26 @@ ASSIGNABLE_GROUPS = frozenset(
     name for name, metadata in GROUP_METADATA.items() if metadata.assignable
 )
 """Groups an administrator may grant or revoke through the rights service."""
+
+PRIVILEGED_GROUPS = frozenset({"sysop", "bureaucrat", "interface-admin", "suppress"})
+"""Groups only bureaucrats may grant or revoke."""
+
+
+def actor_can_manage_group(actor, name: str) -> bool:
+    """Return whether ``actor`` may add or remove the group ``name``.
+
+    Administrators manage ordinary groups (currently bots). Privileged groups —
+    administrators, bureaucrats, interface administrators and suppressors — are
+    reserved for bureaucrats. Superusers bypass the group check.
+    """
+    metadata = GROUP_METADATA.get(name)
+    if metadata is None or not metadata.assignable:
+        return False
+    if getattr(actor, "is_superuser", False):
+        return True
+    if name in PRIVILEGED_GROUPS:
+        return bool(getattr(actor, "pk", None) and actor.groups.filter(name="bureaucrat").exists())
+    return True
 
 
 def _group_or_error(name: str) -> Group:
@@ -270,6 +294,9 @@ def change_user_groups(
         _validate_assignable(name)
     for name in removals:
         _validate_assignable(name, removing=True)
+    for name in additions | removals:
+        if not actor_can_manage_group(actor, name):
+            raise InvalidUserRights(f"Only bureaucrats can change the '{name}' group.")
     if "bureaucrat" in removals and _is_last_active_bureaucrat(target):
         raise InvalidUserRights("You cannot remove the last bureaucrat.")
 
@@ -338,10 +365,16 @@ def user_rights_state(user) -> dict[str, Any]:
     }
 
 
-def assignable_group_options() -> list[dict[str, Any]]:
-    """Return metadata for every group that Special:UserRights may change."""
+def assignable_group_options(actor=None) -> list[dict[str, Any]]:
+    """Return metadata for the groups ``actor`` may change.
+
+    With no actor, every assignable group is returned; the browser passes the
+    signed-in administrator so privileged groups stay hidden from non-bureaucrats.
+    """
     options = []
     for name in sorted(ASSIGNABLE_GROUPS):
+        if actor is not None and not actor_can_manage_group(actor, name):
+            continue
         metadata = GROUP_METADATA[name]
         options.append(
             {

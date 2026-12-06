@@ -2317,3 +2317,9 @@ msgstr "对读者隐藏版本和已删除内容。"
 
 msgid "Grant and revoke user groups."
 msgstr "授予和撤销用户组。"
+
+msgid "Delete, protect, block, import and export; patrol new edits; manage ordinary user groups."
+msgstr "删除、保护、封禁、导入和导出；巡查新编辑；管理普通用户组。"
+
+msgid "Grant and revoke user groups, including administrators, interface administrators, suppressors and other bureaucrats."
+msgstr "授予和撤销用户组，包括管理员、界面管理员、监督员和其他行政员。"

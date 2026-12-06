@@ -165,7 +165,7 @@ implementation section of the design.
 | `Special:ListUsers` filters | Group, prefix, creation | Listing exists, no filters | Group/prefix filters implemented |
 | `Special:UserRights` | Load user, check groups, reason, expiry, log | **Gap** | Implemented |
 | Group expiry | Relative/absolute, auto-expiry | **Gap** | Implemented (`GroupGrant.expires_at`, sync on login/command) |
-| Restrict who can add/remove a group | `addgroups`/`removegroups` | **Gap** | Code-level metadata; per-actor restrictions are a **Gap** |
+| Restrict who can add/remove a group | `addgroups`/`removegroups` | **Gap** | Implemented: administrators manage ordinary groups; bureaucrats manage privileged groups |
 | Self-rights restrictions | Cannot change own rights without the right config | **Gap** | Self-change refused |
 | User rights log | `Special:Log/rights` | **Gap** | Operation log event `user.rights_changed` |
 | Autoconfirmed thresholds | Age + edit count | **Gap** | Implemented (site-configurable) |

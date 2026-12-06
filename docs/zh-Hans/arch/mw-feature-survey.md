@@ -157,7 +157,7 @@ MediaWiki 的 `Special:RecentChanges` 远不止按时间排列的修订列表。
 | `Special:ListUsers` 筛选 | 组、前缀、创建时间 | 列表存在但无筛选 | 组/前缀筛选已实现 |
 | `Special:UserRights` | 载入用户、勾选组、原因、过期、日志 | **缺口** | 已实现 |
 | 用户组过期 | 相对/绝对时间、自动过期 | **缺口** | 已实现（`GroupGrant.expires_at`，登录/命令同步） |
-| 限制谁可添加/移除组 | `addgroups`/`removegroups` | **缺口** | 代码级元数据；逐操作者限制为**缺口** |
+| 限制谁可添加/移除组 | `addgroups`/`removegroups` | **缺口** | 已实现：管理员管理普通组；行政员管理特权组 |
 | 自我权限限制 | 默认不能修改自己的权限 | **缺口** | 拒绝自我变更 |
 | 用户权限日志 | `Special:Log/rights` | **缺口** | 操作日志事件 `user.rights_changed` |
 | 自动确认阈值 | 账户年龄 + 编辑数 | **缺口** | 已实现（站点可配置） |

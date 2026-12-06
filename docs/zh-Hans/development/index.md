@@ -12,6 +12,7 @@
 | [type-safety.md](type-safety.md) | mypy/django-stubs 约定与常见修复 |
 | [migrations.md](migrations.md) | 迁移重置策略、审查清单、数据迁移 |
 | [i18n.md](i18n.md) | 支持的语言、翻译流程与字符串策略 |
+| [maintenance.md](maintenance.md) | 维护命令、系统账号与 MediaWiki 脚本映射 |
 
 ## 基本规则
 

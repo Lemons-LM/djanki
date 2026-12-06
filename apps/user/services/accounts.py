@@ -58,4 +58,26 @@ def register_user(
     # self-service accounts start in the base group, mirroring MediaWiki.
     group, _ = Group.objects.get_or_create(name=DEFAULT_GROUP)
     user.groups.add(group)
+
+    # A fresh wiki must not be locked out: the first live account becomes a
+    # bureaucrat, so it can grant every later group. Existing wikis with users
+    # but no bureaucrat use ``manage.py bootstrap_bureaucrat`` instead.
+    from apps.user.services.rights import grant_group
+    from apps.user.services.system_users import MAINTENANCE_USERNAME, get_system_user
+
+    other_live = (
+        WikiUser.objects.exclude(pk=user.pk).filter(is_deleted=False, is_active=True).exists()
+    )
+    has_bureaucrat = WikiUser.objects.filter(
+        groups__name="bureaucrat",
+        is_deleted=False,
+        is_active=True,
+    ).exists()
+    if not other_live and not has_bureaucrat:
+        grant_group(
+            user=user,
+            group_name="bureaucrat",
+            granted_by=get_system_user(MAINTENANCE_USERNAME),
+            reason="First account bootstrap",
+        )
     return user

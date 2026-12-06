@@ -43,7 +43,7 @@ def user_rights_view(request: HttpRequest) -> HttpResponse:
         else None
     )
     if request.method == "POST":
-        form = UserRightsForm(request.POST)
+        form = UserRightsForm(request.POST, actor=request.user)
         if target is None:
             form.add_error("user", _("No such account."))
         elif form.is_valid():
@@ -62,7 +62,10 @@ def user_rights_view(request: HttpRequest) -> HttpResponse:
                 messages.success(request, _("The user rights were changed."))
                 return redirect(f"{reverse('wiki-special-user-rights')}?user={target.username}")
     else:
-        form = UserRightsForm(initial={"user": target.username} if target is not None else {})
+        form = UserRightsForm(
+            initial={"user": target.username} if target is not None else {},
+            actor=request.user,
+        )
 
     state = user_rights_state(target) if target is not None else None
     grants = (
@@ -80,7 +83,7 @@ def user_rights_view(request: HttpRequest) -> HttpResponse:
             "target": target,
             "state": state,
             "grants": grants,
-            "group_options": assignable_group_options(),
+            "group_options": assignable_group_options(request.user),
         },
     )
 

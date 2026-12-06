@@ -192,6 +192,24 @@ def test_sysop_can_manage_user_rights(plain_user):
     assert plain_user.groups.filter(name="bot").exists()
 
 
+def test_sysop_user_rights_form_hides_privileged_groups(plain_user):
+    """A sysop's form offers ordinary groups, not administrator groups."""
+    from django.contrib.auth.models import Group
+
+    from tests.factories import make_user
+
+    admin = make_user(username="sysop-form-admin")
+    admin.groups.add(Group.objects.get(name="sysop"))
+    client = Client()
+    client.force_login(admin)
+
+    body = client.get(f"/special/user-rights/?user={plain_user.username}").content.decode()
+
+    assert "Bots" in body
+    assert "Bureaucrats" not in body
+    assert 'value="sysop"' not in body
+
+
 def test_block_and_unblock_pages(user, plain_user):
     """The browser block form places and lifts a block."""
     client = Client()

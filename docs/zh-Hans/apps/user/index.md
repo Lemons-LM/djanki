@@ -92,6 +92,19 @@ Django 还会创建标准的 `add_*`、`change_*`、`delete_*`、`view_*` 权限
 uv run python manage.py seed_groups
 ```
 
+### 谁可以修改哪些用户组
+
+- **管理员**（`sysop`）可以授予和撤销普通用户组（目前是 `bot`）。
+- **行政员**可以授予和撤销所有可分配用户组，包括 `sysop`、`bureaucrat`、
+  `interface-admin` 和 `suppress`。
+- 空 wiki 的第一个有效账号会自动成为行政员，所以新 wiki 不会陷入无人可授权的状态。
+  已有用户但没有行政员的 wiki 用 `manage.py bootstrap_bureaucrat` 修复。
+- 维护操作的授权归属于非活动的 `Maintenance script` 账号；默认内容归属于
+  `MediaWiki default`。用 `manage.py ensure_system_users` 创建两者。
+
+命令行等价物（MediaWiki 的 `createAndPromote.php` 与引导命令）见
+[维护脚本](../../development/maintenance.md)。
+
 初始化是幂等的，并会替换每个用户组的权限集，因此过时的分配会被移除。
 
 自助注册（`register_user`）会在同一事务中将每个新账户加入 `user` 组，因此它可以立即
