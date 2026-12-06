@@ -2272,3 +2272,48 @@ msgstr "面包屑导航"
 
 msgid "Help"
 msgstr "帮助"
+
+msgid "Everyone"
+msgstr "所有人"
+
+msgid "Autoconfirmed users"
+msgstr "自动确认用户"
+
+msgid "Bots"
+msgstr "机器人"
+
+msgid "Administrators"
+msgstr "管理员"
+
+msgid "Interface administrators"
+msgstr "界面管理员"
+
+msgid "Suppressors"
+msgstr "监督员"
+
+msgid "Bureaucrats"
+msgstr "行政员"
+
+msgid "Every visitor, including readers who are not signed in."
+msgstr "每个访客，包括未登录的读者。"
+
+msgid "Every signed-in account. Read and edit rights."
+msgstr "每个已登录账号。拥有阅读和编辑权限。"
+
+msgid "Accounts that meet the age and edit-count thresholds."
+msgstr "达到账号年龄和编辑次数阈值的账号。"
+
+msgid "Automated accounts; their edits can be hidden from recent changes."
+msgstr "自动化账号；它们的编辑可以从最近更改中隐藏。"
+
+msgid "Delete, protect, block, import and export; patrol new edits; manage user groups."
+msgstr "删除、保护、封禁、导入和导出；巡查新编辑；管理用户组。"
+
+msgid "Edit interface messages, site CSS/JS and content models."
+msgstr "编辑界面消息、站点 CSS/JS 和内容模型。"
+
+msgid "Hide revisions and deleted material from readers."
+msgstr "对读者隐藏版本和已删除内容。"
+
+msgid "Grant and revoke user groups."
+msgstr "授予和撤销用户组。"

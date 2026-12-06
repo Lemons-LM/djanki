@@ -35,6 +35,7 @@ GROUP_PERMISSIONS = {
         "core.export_data",
         "user.block_user",
         "user.unblock_user",
+        "user.change_user_rights",
     ],
     "interface-admin": [
         "core.read",

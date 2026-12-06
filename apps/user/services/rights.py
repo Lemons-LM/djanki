@@ -9,6 +9,7 @@ from typing import Any
 from django.contrib.auth.models import Group
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from apps.core.hooks import emit_operation
 from apps.core.permissions import require
@@ -56,7 +57,9 @@ GROUP_METADATA: dict[str, GroupMetadata] = {
     ),
     "sysop": GroupMetadata(
         label="Administrators",
-        description="Delete, protect, block, import and export; patrol new edits.",
+        description=(
+            "Delete, protect, block, import and export; patrol new edits; " "manage user groups."
+        ),
     ),
     "interface-admin": GroupMetadata(
         label="Interface administrators",
@@ -321,6 +324,14 @@ def user_rights_state(user) -> dict[str, Any]:
         "user_id": user.pk,
         "username": user.get_username(),
         "groups": [group.name for group in groups],
+        "group_labels": [
+            (
+                gettext(GROUP_METADATA[group.name].label)
+                if group.name in GROUP_METADATA
+                else group.name
+            )
+            for group in groups
+        ],
         "implicit_groups": implicit,
         "grants": grants,
         "permissions": all_permissions,
@@ -335,8 +346,8 @@ def assignable_group_options() -> list[dict[str, Any]]:
         options.append(
             {
                 "name": name,
-                "label": metadata.label,
-                "description": metadata.description,
+                "label": gettext(metadata.label),
+                "description": gettext(metadata.description),
                 "removable": metadata.removable,
             }
         )

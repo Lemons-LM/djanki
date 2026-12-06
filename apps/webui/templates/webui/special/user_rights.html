@@ -22,7 +22,7 @@
     {% if target %}
       <div class="notice" role="status">
         <span class="notice__title">{{ target.username }}</span>
-        {% ui "Groups:" %} {{ state.groups|join:", "|default:"—" }}
+        {% ui "Groups:" %} {{ state.group_labels|join:", "|default:"—" }}
       </div>
       <fieldset class="field">
         <legend>{{ form.add.label }}</legend>

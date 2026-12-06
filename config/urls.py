@@ -15,7 +15,6 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 
-from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
@@ -23,7 +22,6 @@ from apps.api.mediawiki.views import MediaWikiActionView
 
 urlpatterns = [
     path("i18n/", include("django.conf.urls.i18n")),
-    path("admin/", admin.site.urls),
     path("api.php", MediaWikiActionView.as_view(), name="mediawiki-api"),
     path("api/v1/", include("apps.api.urls")),
     path("internal/v1/", include("apps.api.internal_urls")),

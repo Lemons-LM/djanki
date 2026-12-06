@@ -193,7 +193,7 @@ permissions. Page deletion uses the built-in `core.delete_page`.
 | --- | --- |
 | `user` | read, edit, move |
 | `autoconfirmed` | user + send_email, upload_file |
-| `sysop` | read, edit, move, delete, protect, patrol, autopatrol, import, export, block, unblock |
+| `sysop` | read, edit, move, delete, protect, patrol, autopatrol, import, export, block, unblock, change_user_rights |
 | `interface-admin` | read, edit, move, edit_interface, edit_content_model |
 | `bot` | read, edit, autopatrol, bot |
 | `suppress` | read, suppress_page |

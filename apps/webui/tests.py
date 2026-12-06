@@ -20,6 +20,11 @@ def _fresh_interface_cache():
     clear_interface_cache()
 
 
+def test_django_admin_is_not_routed():
+    """The Django admin is not part of the public surface."""
+    assert Client().get("/admin/").status_code == 404
+
+
 def test_page_view_renders_escaped_main_content(user):
     """Page content is rendered as escaped HTML."""
     create_page(

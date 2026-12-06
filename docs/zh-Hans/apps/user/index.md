@@ -80,7 +80,7 @@ Django 还会创建标准的 `add_*`、`change_*`、`delete_*`、`view_*` 权限
 | --- | --- |
 | `user` | 读取、编辑、移动 |
 | `autoconfirmed` | user + send_email、upload_file |
-| `sysop` | 读取、编辑、移动、删除、保护、巡查、自动巡查、导入、导出、封禁、解除封禁 |
+| `sysop` | 读取、编辑、移动、删除、保护、巡查、自动巡查、导入、导出、封禁、解除封禁、change_user_rights |
 | `interface-admin` | 读取、编辑、移动、edit_interface、edit_content_model |
 | `bot` | 读取、编辑、自动巡查、bot |
 | `suppress` | 读取、suppress_page |

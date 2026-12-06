@@ -170,6 +170,28 @@ def test_special_user_rights_and_group_rights(user, plain_user):
     assert b"Administrators" in matrix.content
 
 
+def test_sysop_can_manage_user_rights(plain_user):
+    """Administrators can load an account and grant a group without bureaucrat."""
+    from django.contrib.auth.models import Group
+
+    from tests.factories import make_user
+
+    admin = make_user(username="sysop-admin")
+    admin.groups.add(Group.objects.get(name="sysop"))
+    client = Client()
+    client.force_login(admin)
+
+    page = client.get(f"/special/user-rights/?user={plain_user.username}")
+    saved = client.post(
+        "/special/user-rights/",
+        {"user": plain_user.username, "add": ["bot"], "reason": "trusted"},
+    )
+
+    assert page.status_code == 200
+    assert saved.status_code == 302
+    assert plain_user.groups.filter(name="bot").exists()
+
+
 def test_block_and_unblock_pages(user, plain_user):
     """The browser block form places and lifts a block."""
     client = Client()

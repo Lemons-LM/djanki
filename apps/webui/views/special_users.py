@@ -10,6 +10,7 @@ from django.db.models import Count
 from django.http import HttpRequest, HttpResponse, HttpResponseForbidden
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils.translation import gettext
 from apps.interface.services.messages import ui as _
 
 from apps.core.permissions import can
@@ -100,8 +101,8 @@ def group_rights_view(request: HttpRequest) -> HttpResponse:
         rows.append(
             {
                 "name": group.name,
-                "label": metadata.label if metadata else group.name,
-                "description": metadata.description if metadata else "",
+                "label": gettext(metadata.label) if metadata else group.name,
+                "description": gettext(metadata.description) if metadata else "",
                 "implicit": metadata.implicit if metadata else False,
                 "members": group.member_count,
                 "permissions": sorted(
