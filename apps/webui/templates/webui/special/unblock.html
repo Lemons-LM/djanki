@@ -1,0 +1,36 @@
+{% extends "webui/special/base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Unblock" %} — Djanki{% endblock %}
+
+{% block special %}
+  <header class="doc-head">
+    <h1 class="doc-title">{% translate "Unblock" %}</h1>
+    <p class="doc-subtitle">{% translate "Lift every active block for a user, IP address or range." %}</p>
+  </header>
+
+  <form class="form" method="post">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="notice notice--danger" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="field">{{ form.target.label_tag }}{{ form.target }}{{ form.target.errors }}</div>
+    <div class="field">{{ form.reason.label_tag }}{{ form.reason }}{{ form.reason.errors }}</div>
+    <div class="form-actions">
+      <button class="button button--primary" type="submit">{% translate "Lift block" %}</button>
+      <a class="button button--link" href="{% url 'wiki-special-listing' 'blocks' %}">{% translate "Active blocks" %}</a>
+    </div>
+  </form>
+
+  {% if active %}
+    <section class="section">
+      <h2 class="section__title">{% translate "Currently active" %}</h2>
+      <ul class="list">
+        {% for block in active %}
+          <li class="list__item">
+            <span class="list__title">{{ block.display_target }}</span>
+            <span class="faint">{{ block.reason|default:"—" }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+{% endblock %}

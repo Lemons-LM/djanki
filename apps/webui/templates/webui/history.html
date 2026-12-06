@@ -1,5 +1,5 @@
 {% extends base_template|default:"webui/base.html" %}
-{% load i18n %}
+{% load i18n webui_tags %}
 
 {% block title %}{% blocktranslate %}History of {{ title }}{% endblocktranslate %} — Djanki{% endblock %}
 
@@ -34,12 +34,16 @@
                 </a>
               </td>
               <td class="is-nowrap">
-                {% if row.revision.author_name %}{{ row.revision.author_name }}{% else %}{% translate "Unknown" %}{% endif %}
+                {% if row.revision.author_name %}
+                  <a href="{% user_contributions_url row.revision.author_name %}">{{ row.revision.author_name }}</a>
+                  {% if row.revision.author_id %}<a class="faint" href="{% user_talk_url row.revision.author_name %}">{% translate "talk" %}</a>{% endif %}
+                {% else %}{% translate "Unknown" %}{% endif %}
               </td>
               <td>
                 {% if row.revision.comment %}{{ row.revision.comment }}{% else %}<span class="faint">{% translate "No edit summary" %}</span>{% endif %}
                 {% if row.revision.minor %}<span class="chip">{% translate "minor" %}</span>{% endif %}
                 {% if row.revision.bot %}<span class="chip">{% translate "bot" %}</span>{% endif %}
+                {% if row.revision.patrolled %}<span class="chip">{% translate "patrolled" %}</span>{% else %}<span class="chip chip--danger" title="{% translate 'unpatrolled' %}">!</span>{% endif %}
                 {% if row.revision.suppressed %}<span class="chip chip--danger">{% translate "suppressed" %}</span>{% endif %}
               </td>
               <td class="is-numeric is-nowrap">

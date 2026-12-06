@@ -45,6 +45,7 @@ class RevisionBriefSerializer(serializers.ModelSerializer):
             "bot",
             "deleted",
             "suppressed",
+            "patrolled",
         ]
 
 

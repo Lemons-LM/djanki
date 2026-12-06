@@ -22,6 +22,11 @@ class MediaWikiActionSerializer(serializers.Serializer):
             "protect",
             "upload",
             "watch",
+            "options",
+            "userrights",
+            "block",
+            "unblock",
+            "patrol",
         ]
     )
     format = serializers.ChoiceField(choices=["json"], required=False)
@@ -41,6 +46,39 @@ class MediaWikiActionSerializer(serializers.Serializer):
     expiry = serializers.CharField(required=False, allow_blank=True, default="")
     filename = serializers.CharField(required=False, allow_blank=False, max_length=255)
     unwatch = serializers.BooleanField(required=False, default=False)
+    user = serializers.CharField(required=False, allow_blank=True, default="")
+    add = serializers.CharField(required=False, allow_blank=True, default="")
+    remove = serializers.CharField(required=False, allow_blank=True, default="")
+    revid = serializers.IntegerField(required=False, min_value=1)
+    nocreate = serializers.BooleanField(required=False, default=False)
+    autoblock = serializers.BooleanField(required=False, default=False)
+    softblock = serializers.BooleanField(required=False, default=False)
+    patrolled = serializers.BooleanField(required=False, default=True)
+    language = serializers.CharField(required=False, allow_blank=True)
+    timezone = serializers.CharField(required=False, allow_blank=True)
+    signature = serializers.CharField(required=False, allow_blank=True)
+    rc_days = serializers.IntegerField(required=False, min_value=1, max_value=3650)
+    rc_limit = serializers.IntegerField(required=False, min_value=1, max_value=500)
+    hideminor = serializers.BooleanField(required=False)
+    hidebots = serializers.BooleanField(required=False)
+    hideanons = serializers.BooleanField(required=False)
+    hidepatrolled = serializers.BooleanField(required=False)
+    hidemyself = serializers.BooleanField(required=False)
+    ucuser = serializers.CharField(required=False, allow_blank=True, default="")
+    uclimit = serializers.IntegerField(required=False, default=10, min_value=1, max_value=500)
+    ucnamespace = serializers.CharField(required=False, allow_blank=True, default="")
+    ucstart = serializers.CharField(required=False, allow_blank=True, default="")
+    ucend = serializers.CharField(required=False, allow_blank=True, default="")
+    bkusers = serializers.CharField(required=False, allow_blank=True, default="")
+    bkip = serializers.CharField(required=False, allow_blank=True, default="")
+    bklimit = serializers.IntegerField(required=False, default=10, min_value=1, max_value=500)
+    augroup = serializers.CharField(required=False, allow_blank=True, default="")
+    auprefix = serializers.CharField(required=False, allow_blank=True, default="")
+    auprop = serializers.CharField(required=False, allow_blank=True, default="")
+    rchide = serializers.CharField(required=False, allow_blank=True, default="")
+    rcshow = serializers.CharField(required=False, allow_blank=True, default="")
+    rcnamespace = serializers.CharField(required=False, allow_blank=True, default="")
+    rcuser = serializers.CharField(required=False, allow_blank=True, default="")
     wllimit = serializers.IntegerField(required=False, default=10, min_value=1, max_value=500)
     aulimit = serializers.IntegerField(required=False, default=10, min_value=1, max_value=500)
     aufrom = serializers.CharField(required=False, allow_blank=True, default="")
@@ -120,6 +158,8 @@ class MediaWikiActionSerializer(serializers.Serializer):
             "prefixsearch",
             "logevents",
             "watchlist",
+            "usercontribs",
+            "blocks",
         }
     )
 
@@ -183,6 +223,12 @@ class MediaWikiActionSerializer(serializers.Serializer):
                 raise serializers.ValidationError({"srsearch": "Search requires a query."})
             if "prefixsearch" in list_modules and not attrs["pssearch"].strip():
                 raise serializers.ValidationError({"pssearch": "Prefix search requires a query."})
+            if "usercontribs" in list_modules and not attrs["ucuser"].strip():
+                raise serializers.ValidationError({"ucuser": "User contributions require a user."})
+            if "blocks" in list_modules and not (attrs["bkusers"].strip() or attrs["bkip"].strip()):
+                raise serializers.ValidationError(
+                    {"bkusers": "Block lists require bkusers or bkip."}
+                )
             props = self._csv_set(attrs["prop"])
             unknown_props = props - self.SUPPORTED_PROPS
             if unknown_props:
@@ -212,6 +258,7 @@ class MediaWikiActionSerializer(serializers.Serializer):
             raise serializers.ValidationError({"file": "This field is required."})
         if attrs["action"] == "protect":
             attrs["protection_set"] = self._parse_protections(attrs["protections"])
+        if attrs["action"] in {"protect", "userrights", "block"}:
             attrs["expiry_at"] = self._parse_expiry(attrs["expiry"])
         required_fields = {
             "query": () if list_modules or attrs.get("meta_set") else ("title",),
@@ -223,6 +270,11 @@ class MediaWikiActionSerializer(serializers.Serializer):
             "protect": ("title",),
             "upload": (),
             "watch": ("title",),
+            "options": (),
+            "userrights": ("user",),
+            "block": ("user",),
+            "unblock": ("user",),
+            "patrol": ("revid",),
         }[attrs["action"]]
         missing = [field for field in required_fields if field not in attrs]
         if missing:

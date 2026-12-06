@@ -23,7 +23,7 @@ remains for MediaWiki compatibility; `edit_page` preserves the current model and
 | `TitleBinding` | Rebuildable title projection with release history |
 | `LinkBinding` | Rebuildable `[[...]]`/`{{...}}` reference projection, resolved against active titles |
 | `ExternalLinkBinding` | Rebuildable absolute-URL projection with release history |
-| `SiteConfig` | Singleton for site name, anonymous read, site-level permissions |
+| `SiteConfig` | Singleton for site name, anonymous read, open registration, email switch, autoconfirm thresholds and site-level permissions |
 | `ParagraphLock` | Exclusive paragraph editing lock anchored to paragraph content |
 | `MergeProposal` | Auto-generated paragraph merge result pending editorial review |
 | `MergeProposalItem` | One paragraph change inside a proposal, with its review decision |
@@ -48,6 +48,7 @@ properties JSON.
 | `services/paragraphs.py` | `split_paragraph_segments`, `join_segments`, `apply_paragraph_ops`, `three_way_merge`, `hunks_from_ops` |
 | `services/locks.py` | `claim_paragraph_lock`, `release_paragraph_lock`, `active_paragraph_locks`, `locked_paragraph_conflicts` |
 | `services/proposals.py` | `submit_paragraph_edit`, `decide_merge_proposal`, `apply_merge_proposal`, `withdraw_merge_proposal` |
+| `services/patrol.py` | `patrol_revision`, `author_is_autopatrolled` — revision patrol |
 | `services/parser.py` | `parse_wikitext`, `parse_markdown_facts`, `parse_cache`, `render_wikitext`, `WikitextParser` protocol — the parser boundary |
 | `services/events.py` | `record_event`, payload builders — transactional outbox recording |
 | `services/outbox.py` | `relay_outbox`, `resolve_sink`, `log_sink` — outbox delivery |
@@ -73,6 +74,21 @@ them and fails with `TitleConflict` if a title was taken.
 Lifecycle hooks run synchronously inside the domain transaction; a hook failure
 rolls back the write. `apps.special` subscribes to the normalized `operation` event
 to persist the unified operation log.
+
+## Revision patrol
+
+`Revision` carries `patrolled`, `patrolled_by`/`patrolled_by_name` and `patrolled_at`.
+`Page` owns two permissions: `core.patrol_revision` (mark edits reviewed) and
+`core.autopatrol_revision` (the author's edits are created pre-patrolled).
+`services/patrol.py` exposes `patrol_revision(revision_id, actor, patrolled=True)` and
+`author_is_autopatrolled(author)`; `create_revision()` sets the patrol fields when the
+author holds the autopatrol right. Patrol writes a `page.patrolled` operation-log row
+and is exposed by `POST /api/v1/revisions/{lookup}/patrol`, MediaWiki `action=patrol`
+and the recent-changes "mark patrolled" button.
+
+`SiteConfig.autoconfirm_age_days` and `autoconfirm_edit_count` set the thresholds used
+by `apps.user.services.autoconfirm`. `SiteConfig.email_enabled` switches confirmation,
+reset and user-to-user email off without touching the mail backend.
 
 ## Structured protection
 

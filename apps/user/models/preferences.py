@@ -1,0 +1,62 @@
+"""Typed per-user preferences for the interface, email, watchlist and RC."""
+
+from __future__ import annotations
+
+from django.conf import settings
+from django.db import models
+
+
+class UserPreferences(models.Model):
+    """One user's editable preferences.
+
+    MediaWiki keeps these in a key/value ``user_properties`` table. Djanki uses
+    typed columns instead: every option is validated in
+    :mod:`apps.user.services.preferences`, and the read path never needs a JSON
+    lookup. A row is created lazily, so accounts that never open preferences keep
+    the model defaults.
+    """
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="preferences",
+    )
+
+    # Internationalisation. Empty means "follow the site default".
+    language = models.CharField(max_length=16, blank=True, default="")
+    timezone = models.CharField(max_length=64, blank=True, default="")
+
+    # User profile. ``real_name`` and ``email`` stay on ``WikiUser``.
+    signature = models.CharField(max_length=255, blank=True, default="")
+
+    # Email options.
+    email_allow = models.BooleanField(default=True)
+    email_allow_new_users = models.BooleanField(default=True)
+
+    # Watchlist options.
+    watch_on_edit = models.BooleanField(default=True)
+    watch_on_create = models.BooleanField(default=True)
+    watchlist_days = models.PositiveSmallIntegerField(default=7)
+    watchlist_limit = models.PositiveSmallIntegerField(default=50)
+    watchlist_hide_minor = models.BooleanField(default=False)
+    watchlist_hide_bots = models.BooleanField(default=False)
+
+    # Recent-changes options.
+    rc_days = models.PositiveSmallIntegerField(default=7)
+    rc_limit = models.PositiveSmallIntegerField(default=50)
+    rc_hide_minor = models.BooleanField(default=False)
+    rc_hide_bots = models.BooleanField(default=False)
+    rc_hide_anons = models.BooleanField(default=False)
+    rc_hide_patrolled = models.BooleanField(default=False)
+    rc_hide_myself = models.BooleanField(default=False)
+    rc_last_visit = models.DateTimeField(null=True, blank=True)
+
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "User preferences"
+        verbose_name_plural = "User preferences"
+
+    def __str__(self) -> str:
+        """Return the owner's username."""
+        return f"Preferences for {self.user.get_username()}"

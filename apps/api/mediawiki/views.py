@@ -1,5 +1,7 @@
 """Thin MediaWiki action API compatibility views."""
 
+import ipaddress
+
 from django.db.models import Q
 from django.urls import reverse
 from rest_framework import serializers
@@ -11,7 +13,7 @@ from apps.core.constants import ContentModel
 from apps.core.models.revision import Revision
 from apps.core.models.title_binding import TitleBinding
 from apps.core.namespaces import NAMESPACE_NAMES, namespace_name
-from apps.core.permissions import can_review_suppressed, can_view_deleted, require
+from apps.core.permissions import MW_RIGHTS, can_review_suppressed, can_view_deleted, require
 from apps.core.selectors import title_binding_history, visible_pages
 from apps.core.titles import normalize_title
 from apps.core.services.moves import move_page
@@ -22,6 +24,7 @@ from apps.core.services.parser import (
     render_markdown_text,
     render_wikitext,
 )
+from apps.core.services.patrol import patrol_revision
 from apps.core.services.protection import protect_page
 from apps.file.services.files import upload_file
 from apps.core.services.revisions import get_revision_state
@@ -30,6 +33,10 @@ from apps.search.services.index import search_documents, search_snippet
 from apps.special.models import OperationLog
 from apps.special.services.operations import DELETE_EVENTS
 from apps.template.services.transclusion import expand_templates
+from apps.user.models import Block, WikiUser
+from apps.user.services.blocks import block_ip, block_user, unblock_ip, unblock_user
+from apps.user.services.preferences import get_preferences, update_preferences
+from apps.user.services.rights import change_user_groups
 from apps.user.services.watchlist import unwatch_page, watch_page, watchlist_pages
 
 NAMESPACE_IDS_BY_NAME = {
@@ -118,6 +125,16 @@ class MediaWikiActionView(APIView):
             return self._upload(request, values)
         if action == "watch":
             return self._watch(request, values)
+        if action == "options":
+            return self._options(request, values)
+        if action == "userrights":
+            return self._user_rights(request, values)
+        if action == "block":
+            return self._block(request, values)
+        if action == "unblock":
+            return self._unblock(request, values)
+        if action == "patrol":
+            return self._patrol(request, values)
         return self._move(request, values)
 
     def _query(self, request, values: dict) -> Response:
@@ -272,18 +289,41 @@ class MediaWikiActionView(APIView):
             }
         )
 
-    def _all_users(self, limit: int, start: str, token: str) -> tuple[list[dict], str | None]:
-        """Return active users ordered by username."""
-        from apps.user.models import WikiUser
-
-        queryset = WikiUser.objects.filter(is_active=True, is_deleted=False)
+    def _all_users(
+        self,
+        limit: int,
+        start: str,
+        token: str,
+        *,
+        group: str = "",
+        prefix: str = "",
+        props: str = "",
+    ) -> tuple[list[dict], str | None]:
+        """Return active users ordered by username, optionally filtered."""
+        queryset = WikiUser.objects.filter(is_active=True, is_deleted=False).prefetch_related(
+            "groups"
+        )
         if start:
             queryset = queryset.filter(username__gte=start)
         if token:
             queryset = queryset.filter(username__gt=token)
-        users = list(queryset.order_by("username")[: limit + 1])
+        if group:
+            queryset = queryset.filter(groups__name=group)
+        if prefix:
+            queryset = queryset.filter(username__istartswith=prefix)
+        requested = {item.strip() for item in props.replace(",", "|").split("|") if item.strip()}
+        users = list(queryset.distinct().order_by("username")[: limit + 1])
         has_more = len(users) > limit
-        rows = [{"userid": user.pk, "name": user.username} for user in users[:limit]]
+        rows: list[dict] = []
+        for user in users[:limit]:
+            row: dict = {"userid": user.pk, "name": user.username}
+            if "groups" in requested:
+                row["groups"] = list(user.groups.values_list("name", flat=True))
+            if "editcount" in requested:
+                row["editcount"] = Revision.objects.filter(author=user, deleted=False).count()
+            if "registration" in requested:
+                row["registration"] = user.date_joined.isoformat()
+            rows.append(row)
         next_token = users[limit - 1].username if has_more and limit else None
         return rows, next_token
 
@@ -464,10 +504,31 @@ class MediaWikiActionView(APIView):
         if "userinfo" in metas:
             user = request.user
             if user.is_authenticated:
+                preferences = get_preferences(user)
+                rights = [
+                    mw_right
+                    for mw_right, django_permission in MW_RIGHTS.items()
+                    if user.has_perm(django_permission)
+                ]
                 payload["userinfo"] = {
                     "id": user.pk,
                     "name": user.username,
                     "groups": list(user.groups.values_list("name", flat=True)),
+                    "rights": rights,
+                    "editcount": Revision.objects.filter(author=user, deleted=False).count(),
+                    "registration": user.date_joined.isoformat(),
+                    "email": user.email,
+                    "options": {
+                        "language": preferences.language,
+                        "timezone": preferences.timezone,
+                        "rc_days": preferences.rc_days,
+                        "rc_limit": preferences.rc_limit,
+                        "hideminor": preferences.rc_hide_minor,
+                        "hidebots": preferences.rc_hide_bots,
+                        "hideanons": preferences.rc_hide_anons,
+                        "hidepatrolled": preferences.rc_hide_patrolled,
+                        "hidemyself": preferences.rc_hide_myself,
+                    },
                 }
             else:
                 payload["userinfo"] = {"id": 0, "name": "", "anon": ""}
@@ -493,7 +554,13 @@ class MediaWikiActionView(APIView):
                 continuation["srcontinue"] = next_offset
         if "recentchanges" in modules:
             rows, next_offset = self._recent_changes(
-                request, values["rclimit"], values["rccontinue"]
+                request,
+                values["rclimit"],
+                values["rccontinue"],
+                hide=values["rchide"],
+                show=values["rcshow"],
+                namespace=values["rcnamespace"],
+                user=values["rcuser"],
             )
             payload["recentchanges"] = rows
             if next_offset is not None:
@@ -517,10 +584,33 @@ class MediaWikiActionView(APIView):
             if next_offset is not None:
                 continuation["lecontinue"] = next_offset
         if "allusers" in modules:
-            rows, token = self._all_users(values["aulimit"], values["aufrom"], values["aucontinue"])
+            rows, token = self._all_users(
+                values["aulimit"],
+                values["aufrom"],
+                values["aucontinue"],
+                group=values["augroup"],
+                prefix=values["auprefix"],
+                props=values["auprop"],
+            )
             payload["allusers"] = rows
             if token:
                 continuation["aucontinue"] = token
+        if "usercontribs" in modules:
+            payload["usercontribs"] = self._user_contributions(
+                request,
+                values["ucuser"],
+                values["uclimit"],
+                values["ucnamespace"],
+                values["ucstart"],
+                values["ucend"],
+            )
+        if "blocks" in modules:
+            payload["blocks"] = self._blocks(
+                request,
+                values["bkusers"],
+                values["bkip"],
+                values["bklimit"],
+            )
         if "allcategories" in modules:
             rows, token = self._all_categories(
                 request,
@@ -643,7 +733,25 @@ class MediaWikiActionView(APIView):
         next_token = found[limit - 1].normalized_title if has_more and limit else None
         return rows, next_token
 
-    def _recent_changes(self, request, limit: int, offset: int) -> tuple[list[dict], int | None]:
+    def _split_flags(self, raw: str) -> set[str]:
+        """Split a MediaWiki pipe/comma-separated flag set."""
+        return {item.strip() for item in raw.replace(",", "|").split("|") if item.strip()}
+
+    def _namespace_filter(self, raw: str) -> list[int]:
+        """Parse a MediaWiki namespace list."""
+        return [int(item) for item in self._split_flags(raw) if item.isdigit()]
+
+    def _recent_changes(
+        self,
+        request,
+        limit: int,
+        offset: int,
+        *,
+        hide: str = "",
+        show: str = "",
+        namespace: str = "",
+        user: str = "",
+    ) -> tuple[list[dict], int | None]:
         """Return newest visible revisions in the MediaWiki recentchanges shape."""
         revisions = Revision.objects.filter(
             page_id__in=visible_pages(request.user).values("pk"),
@@ -651,6 +759,29 @@ class MediaWikiActionView(APIView):
         ).select_related("page", "author")
         if not can_review_suppressed(request.user):
             revisions = revisions.exclude(suppressed=True)
+
+        hidden = self._split_flags(hide)
+        shown = self._split_flags(show)
+        if "minor" in hidden and "minor" not in shown:
+            revisions = revisions.filter(minor=False)
+        if "bot" in hidden and "bot" not in shown:
+            revisions = revisions.filter(bot=False)
+        if "anons" in hidden:
+            revisions = revisions.filter(author__isnull=False)
+        if "liu" in hidden:
+            revisions = revisions.filter(author__isnull=True)
+        if "patrolled" in hidden:
+            revisions = revisions.filter(patrolled=False)
+        if "myself" in hidden and request.user.is_authenticated:
+            revisions = revisions.exclude(author=request.user)
+        namespaces = self._namespace_filter(namespace)
+        if namespaces:
+            revisions = revisions.filter(page__namespace__in=namespaces)
+        if user:
+            revisions = revisions.filter(
+                Q(author__username__iexact=user) | Q(author_name__iexact=user) | Q(author_ip=user)
+            )
+
         found = list(revisions.order_by("-created_at", "-pk")[offset : offset + limit + 1])
         has_more = len(found) > limit
         rows: list[dict] = []
@@ -673,9 +804,109 @@ class MediaWikiActionView(APIView):
                     "comment": revision.comment,
                     "minor": revision.minor,
                     "bot": revision.bot,
+                    "new": revision.parent_revision_id is None,
+                    "patrolled": revision.patrolled,
                 }
             )
         return rows, offset + limit if has_more else None
+
+    def _user_contributions(
+        self,
+        request,
+        username: str,
+        limit: int,
+        namespace: str,
+        start: str,
+        end: str,
+    ) -> list[dict]:
+        """Return one account's (or IP's) visible revisions."""
+        from django.utils.dateparse import parse_datetime
+
+        target = WikiUser.objects.filter(username__iexact=username).first()
+        revisions = Revision.objects.filter(
+            deleted=False,
+            page_id__in=visible_pages(request.user).values("pk"),
+        ).select_related("page", "author")
+        if target is not None:
+            revisions = revisions.filter(author=target)
+        else:
+            try:
+                address = str(ipaddress.ip_address(username))
+            except ValueError as exc:
+                raise serializers.ValidationError({"ucuser": "No such user."}) from exc
+            revisions = revisions.filter(author__isnull=True, author_ip=address)
+        namespaces = self._namespace_filter(namespace)
+        if namespaces:
+            revisions = revisions.filter(page__namespace__in=namespaces)
+        if start:
+            parsed_start = parse_datetime(start)
+            if parsed_start is None:
+                raise serializers.ValidationError({"ucstart": "Use an ISO-8601 timestamp."})
+            revisions = revisions.filter(created_at__gte=parsed_start)
+        if end:
+            parsed_end = parse_datetime(end)
+            if parsed_end is None:
+                raise serializers.ValidationError({"ucend": "Use an ISO-8601 timestamp."})
+            revisions = revisions.filter(created_at__lte=parsed_end)
+        if not can_review_suppressed(request.user):
+            revisions = revisions.filter(suppressed=False)
+
+        rows = []
+        for revision in revisions.order_by("-created_at", "-pk")[:limit]:
+            page = revision.page
+            rows.append(
+                {
+                    "revid": revision.pk,
+                    "pageid": page.pk,
+                    "ns": page.namespace,
+                    "title": (
+                        _full_title(page.primary_title, page.namespace)
+                        if page.primary_title
+                        else f"Page {page.pk}"
+                    ),
+                    "timestamp": revision.created_at.isoformat(),
+                    "comment": revision.comment,
+                    "user": revision.author_name or username,
+                    "userid": revision.author_id,
+                    "minor": revision.minor,
+                    "bot": revision.bot,
+                    "patrolled": revision.patrolled,
+                }
+            )
+        return rows
+
+    def _blocks(self, request, users: str, ip: str, limit: int) -> list[dict]:
+        """Return active blocks matching usernames or an IP address."""
+        require(request.user, "block")
+        if users:
+            names = self._split_flags(users)
+            blocks = list(
+                Block.active()
+                .filter(target__username__in=names)
+                .select_related("target", "blocked_by")[:limit]
+            )
+        else:
+            try:
+                address = str(ipaddress.ip_address(ip))
+            except ValueError as exc:
+                raise serializers.ValidationError({"bkip": "Enter a valid IP address."}) from exc
+            blocks = Block.active_blocks_for_ip(address)[:limit]
+        rows = []
+        for block in blocks:
+            rows.append(
+                {
+                    "id": block.pk,
+                    "user": block.display_target,
+                    "by": block.blocked_by_name,
+                    "timestamp": block.start_at.isoformat(),
+                    "expiry": block.expires_at.isoformat() if block.expires_at else "infinite",
+                    "reason": block.reason,
+                    "nocreate": block.no_create,
+                    "autoblock": block.autoblock,
+                    "soft": block.soft,
+                }
+            )
+        return rows
 
     def _allpages(self, request, limit: int, token: str) -> tuple[list[dict], str | None]:
         """Return active primary titles ordered by namespace and title."""
@@ -927,6 +1158,107 @@ class MediaWikiActionView(APIView):
                 }
             }
         )
+
+    def _options(self, request, values: dict) -> Response:
+        """Change the caller's preferences with MediaWiki option names."""
+        if not request.user.is_authenticated:
+            raise serializers.ValidationError("Sign in to change options.")
+        mapping = {
+            "language": "language",
+            "timezone": "timezone",
+            "signature": "signature",
+            "rc_days": "rc_days",
+            "rc_limit": "rc_limit",
+            "hideminor": "rc_hide_minor",
+            "hidebots": "rc_hide_bots",
+            "hideanons": "rc_hide_anons",
+            "hidepatrolled": "rc_hide_patrolled",
+            "hidemyself": "rc_hide_myself",
+        }
+        updates = {target: values[source] for source, target in mapping.items() if source in values}
+        if updates:
+            update_preferences(request.user, **updates)
+        return Response({"options": "success"})
+
+    def _user_rights(self, request, values: dict) -> Response:
+        """Add and remove groups for one account."""
+        target = WikiUser.objects.filter(
+            username__iexact=values["user"].strip(), is_deleted=False
+        ).first()
+        if target is None:
+            raise serializers.ValidationError({"user": "No such account."})
+        change_user_groups(
+            target=target,
+            actor=request.user,
+            add=self._split_flags(values.get("add", "")),
+            remove=self._split_flags(values.get("remove", "")),
+            reason=values.get("reason", ""),
+            expires_at=values.get("expiry_at"),
+        )
+        return Response(
+            {
+                "userrights": {
+                    "user": target.username,
+                    "added": sorted(self._split_flags(values.get("add", ""))),
+                    "removed": sorted(self._split_flags(values.get("remove", ""))),
+                }
+            }
+        )
+
+    def _resolve_block_target(self, value: str):
+        """Resolve a username, IP address or CIDR range for block actions."""
+        user = WikiUser.objects.filter(username__iexact=value, is_deleted=False).first()
+        if user is not None:
+            return "user", user
+        try:
+            return "ip", str(ipaddress.ip_address(value))
+        except ValueError:
+            pass
+        try:
+            return "range", Block.normalize_range(value)
+        except ValueError as exc:
+            raise serializers.ValidationError(
+                {"user": "Enter a username, an IP address or a CIDR range."}
+            ) from exc
+
+    def _block(self, request, values: dict) -> Response:
+        """Place a block through the user block services."""
+        kind, target = self._resolve_block_target(values["user"].strip())
+        kwargs = {
+            "blocked_by": request.user,
+            "reason": values.get("reason", ""),
+            "expires_at": values.get("expiry_at"),
+            "autoblock": values.get("autoblock", False),
+            "no_create": values.get("nocreate", False),
+        }
+        if kind == "user":
+            block_user(target=target, **kwargs)
+        elif kind == "ip":
+            block_ip(ip=target, soft=values.get("softblock", False), **kwargs)
+        else:
+            block_ip(range=target, soft=values.get("softblock", False), **kwargs)
+        return Response({"block": {"user": values["user"], "expiry": values.get("expiry")}})
+
+    def _unblock(self, request, values: dict) -> Response:
+        """Lift active blocks through the user block services."""
+        kind, target = self._resolve_block_target(values["user"].strip())
+        reason = values.get("reason", "")
+        if kind == "user":
+            lifted = unblock_user(target=target, unblocked_by=request.user, reason=reason)
+        elif kind == "ip":
+            lifted = unblock_ip(unblocked_by=request.user, reason=reason, ip=target)
+        else:
+            lifted = unblock_ip(unblocked_by=request.user, reason=reason, range=target)
+        return Response({"unblock": {"user": values["user"], "unblocked": lifted}})
+
+    def _patrol(self, request, values: dict) -> Response:
+        """Mark one revision patrolled."""
+        revision = patrol_revision(
+            revision_id=values["revid"],
+            actor=request.user,
+            patrolled=values.get("patrolled", True),
+        )
+        return Response({"patrol": {"revid": revision.pk, "patrolled": revision.patrolled}})
 
     def _move(self, request, values: dict) -> Response:
         """Move a page using the core move service."""

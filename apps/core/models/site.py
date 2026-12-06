@@ -17,6 +17,18 @@ class SiteConfig(models.Model):
         default=True,
         help_text="Allow readers to create their own accounts from the browser.",
     )
+    email_enabled = models.BooleanField(
+        default=True,
+        help_text="Allow confirmation, password-reset and user-to-user email.",
+    )
+    autoconfirm_age_days = models.PositiveSmallIntegerField(
+        default=4,
+        help_text="Account age required before autoconfirmed promotion.",
+    )
+    autoconfirm_edit_count = models.PositiveIntegerField(
+        default=10,
+        help_text="Edit count required before autoconfirmed promotion.",
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

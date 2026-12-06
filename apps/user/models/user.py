@@ -16,6 +16,7 @@ class WikiUser(AbstractUser):
     real_name = models.CharField(max_length=100, blank=True)
     is_deleted = models.BooleanField(default=False)
     last_used_ip = models.GenericIPAddressField(null=True, blank=True)
+    email_confirmed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         permissions = [

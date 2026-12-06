@@ -1,10 +1,45 @@
-"""Template filters used by the server-rendered wiki pages."""
+"""Template filters and tags used by the server-rendered wiki pages."""
 
 from __future__ import annotations
 
 from django import template
+from django.urls import reverse
 
 register = template.Library()
+
+
+@register.simple_tag
+def user_contributions_url(username: str) -> str:
+    """Return the contributions URL for a username or IP address."""
+    return reverse("wiki-contributions", kwargs={"username": username})
+
+
+@register.simple_tag
+def user_page_url(username: str) -> str:
+    """Return the canonical ``User:`` page URL for a username."""
+    return reverse("wiki-page", kwargs={"title": f"User:{username}"})
+
+
+@register.simple_tag
+def user_talk_url(username: str) -> str:
+    """Return the canonical ``User talk:`` page URL for a username."""
+    return reverse("wiki-page", kwargs={"title": f"User_talk:{username}"})
+
+
+@register.simple_tag
+def user_email_url(username: str) -> str:
+    """Return the wiki-mediated email form URL for a username."""
+    return reverse("wiki-email-user", kwargs={"username": username})
+
+
+@register.filter
+def signed_bytes(value) -> str:
+    """Format a byte delta with a leading sign for recent-changes rows."""
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        number = 0
+    return f"+{number}" if number >= 0 else str(number)
 
 
 @register.filter

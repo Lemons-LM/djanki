@@ -30,9 +30,15 @@
 | GET | `/api/v1/titles/bindings/?title=...` |
 | GET | `/api/v1/categories/members/?title=...&namespace=14` |
 | GET | `/api/v1/categories/bindings/?title=...&namespace=14` |
+| GET | `/api/v1/users/{id}/` |
 | POST | `/api/v1/users/{id}/block` |
 | POST | `/api/v1/users/{id}/unblock` |
 | GET | `/api/v1/users/{id}/blocks/` |
+| GET/POST | `/api/v1/users/{id}/rights/` |
+| GET/PATCH | `/api/v1/users/me/preferences/` |
+| GET | `/api/v1/users/{id}/contributions/` |
+| GET | `/api/v1/groups/` |
+| POST | `/api/v1/revisions/{lookup}/patrol` |
 | POST | `/api/v1/blocks/` |
 | POST | `/api/v1/blocks/lift` |
 | GET | `/api/v1/blocks/ip/?ip=...` |
@@ -54,6 +60,14 @@
 | GET/POST | `/login/` |
 | POST | `/logout/` |
 | GET/POST | `/register/` |
+| GET/POST | `/preferences/` |
+| GET/POST | `/password-reset/` |
+| GET/POST | `/password-reset/{uidb64}/{token}/` |
+| GET | `/confirm-email/{token}` |
+| GET | `/contributions/{username}` |
+| GET | `/user/{name}` |
+| GET | `/user/{name}/talk` |
+| GET/POST | `/user/{name}/email` |
 | POST | `/i18n/setlang/`（语言切换） |
 | GET | `/wiki/{title}`（`?oldid=`、`?diff=prev&oldid=`、`?diff=N&oldid=M`） |
 | GET | `/wiki/File:{name}`（文件描述页面） |
@@ -68,8 +82,11 @@
 | POST | `/paragraphs/{title}/proposals/{id}/apply` |
 | POST | `/paragraphs/{title}/proposals/{id}/withdraw` |
 | GET | `/r/{revid-or-slug}` |
-| GET | `/recent-changes/?page=...` |
+| GET | `/recent-changes/?days=&limit=&namespace=&user=&hideminor=&hidebots=&hideanons=&hideliu=&hidemyself=&hidepatrolled=&since=last` |
+| GET | `/recent-changes/feed/` |
+| POST | `/patrol/{revision_id}` |
 | GET | `/watchlist/` |
+| GET | `/watchlist/pages/` |
 | GET/POST | `/upload/` |
 | GET | `/wiki/Category:{name}` |
 | GET | `/search/?q=...` |
@@ -83,6 +100,10 @@
 | GET | `/special/namespaces/` |
 | GET | `/special/maintenance/` |
 | POST | `/special/maintenance/<slug>/` |
+| GET/POST | `/special/user-rights/` |
+| GET | `/special/group-rights/` |
+| GET/POST | `/special/block/` |
+| GET/POST | `/special/unblock/` |
 | GET | `/api/schema/`, `/api/docs/` |
 
 `{revid-or-slug}` 接受十进制全局 revid 或 `p{page_id}-r{page_rev_number}`。

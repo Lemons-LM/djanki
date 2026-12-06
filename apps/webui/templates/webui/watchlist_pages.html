@@ -1,0 +1,34 @@
+{% extends base_template|default:"webui/base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Watched pages" %} — Djanki{% endblock %}
+
+{% block content %}
+<div class="page-column">
+  <header class="doc-head">
+    <h1 class="doc-title">{% translate "Watched pages" %}</h1>
+    <p class="doc-subtitle">{% translate "The pages on your watchlist." %}</p>
+    <div class="doc-actions">
+      <a class="button" href="{% url 'wiki-watchlist' %}">{% translate "Watchlist changes" %}</a>
+    </div>
+  </header>
+
+  {% if rows %}
+    <ul class="list">
+      {% for row in rows %}
+        <li class="list__item">
+          <a class="list__title" href="{{ row.page_url }}">{{ row.title }}</a>
+        </li>
+      {% endfor %}
+    </ul>
+    {% translate "Previous" as prev_label %}
+    {% translate "Next" as next_label %}
+    {% include "webui/_pager.html" with prev_label=prev_label next_label=next_label %}
+  {% else %}
+    <div class="empty">
+      <span class="empty__title">{% translate "No watched pages." %}</span>
+      {% translate "Open a page and choose Watch to follow its changes." %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

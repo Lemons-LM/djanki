@@ -43,6 +43,19 @@ talk pages. `/special/page-info/`, `/special/category-tree/`,
 views built from the same projections; `/special/random/` redirects to a random
 visible page.
 
+## User and rights pages
+
+| Route | Permission | Behaviour |
+| --- | --- | --- |
+| `/special/user-rights/` | `user.change_user_rights` | Load an account, add/remove groups with a reason and optional expiry, and show grant history |
+| `/special/group-rights/` | `core.read` | Group × permission matrix with labels, descriptions and member counts |
+| `/special/block/` | `user.block_user` | Block a username, IP or CIDR range with reason, expiry, autoblock, no-create and soft options |
+| `/special/unblock/` | `user.unblock_user` | Lift active blocks for a username, IP or CIDR range |
+
+These pages call `apps.user.services.rights` and `apps.user.services.blocks`; they add
+no new write path. The `users` listing accepts `prefix` and `group` parameters, and
+`active-users`/`users` rows link to `/contributions/<name>`.
+
 ## Maintenance actions
 
 `GET /special/maintenance/` lists the six actions: rebuild title bindings, category
@@ -55,4 +68,5 @@ records one `maintenance.*` operation-log row. GC additionally requires
 ## Non-goals
 
 - No new write paths — special pages orchestrate existing services.
-- No user preferences or account management (belongs to the user app).
+- No user preferences or account self-service (belongs to the user app and
+  `/preferences/`).

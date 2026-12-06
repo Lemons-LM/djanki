@@ -6,6 +6,7 @@ from datetime import timedelta
 
 from django.contrib.auth.models import Group
 from django.db.models import Count, Max
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.core.models.revision import Revision
@@ -17,6 +18,7 @@ from apps.special.services.cells import (
     page_cell,
     revision_cell,
     text_cell,
+    url_cell,
 )
 from apps.special.services.listings import Column, Listing, Param
 from apps.special.services.operations import visible_operation_history
@@ -60,7 +62,10 @@ ACTIVE_USERS = Listing(
     ),
     source=lambda request, params: _active_users(request, params),
     row=lambda row: [
-        text_cell(row["author_name"]),
+        url_cell(
+            row["author_name"],
+            reverse("wiki-contributions", kwargs={"username": row["author_name"]}),
+        ),
         number_cell(row["edits"]),
         datetime_cell(row["last"]),
     ],
@@ -108,6 +113,19 @@ USER_CONTRIBUTIONS = Listing(
     params=(Param("user", "User"),),
 )
 
+
+def _users(request, params):
+    """Return accounts filtered by username prefix and group."""
+    queryset = WikiUser.objects.filter(is_deleted=False).prefetch_related("groups")
+    prefix = params.get("prefix", "")
+    if prefix:
+        queryset = queryset.filter(username__istartswith=prefix)
+    group = params.get("group", "")
+    if group:
+        queryset = queryset.filter(groups__name=group)
+    return queryset.distinct().order_by("username")
+
+
 USERS = Listing(
     slug="users",
     title="Users",
@@ -118,14 +136,16 @@ USERS = Listing(
         Column("groups", "Groups", "text"),
         Column("active", "Active", "text"),
     ),
-    source=lambda request, params: WikiUser.objects.filter(is_deleted=False)
-    .prefetch_related("groups")
-    .order_by("username"),
+    source=_users,
     row=lambda user: [
-        text_cell(user.username),
+        url_cell(
+            user.username,
+            reverse("wiki-contributions", kwargs={"username": user.username}),
+        ),
         text_cell(", ".join(group.name for group in user.groups.all()) or "—"),
         text_cell("yes" if user.is_active else "no"),
     ],
+    params=(Param("prefix", "Username prefix"), Param("group", "Group")),
 )
 
 GROUPS = Listing(

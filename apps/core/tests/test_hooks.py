@@ -15,7 +15,9 @@ def test_hooks_run_in_registration_order_and_replace_by_name():
     try:
         dispatch_hook("page.created", event="page.created")
         assert calls == ["replacement", "second"]
-        assert registered_hooks()["page.created"] == ("first", "second")
+        # The user app registers its own hooks at startup; this test only owns the
+        # two names it added, and they keep their insertion order at the end.
+        assert registered_hooks()["page.created"][-2:] == ("first", "second")
     finally:
         unregister_hook("page.created", "first")
         unregister_hook("page.created", "second")

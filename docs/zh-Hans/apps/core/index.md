@@ -19,7 +19,7 @@
 | `TitleBinding` | 带释放历史、可重建的标题投影 |
 | `LinkBinding` | 针对活跃标题解析、可重建的 `[[...]]`/`{{...}}` 引用投影 |
 | `ExternalLinkBinding` | 带释放历史、可重建的绝对 URL 投影 |
-| `SiteConfig` | 站点名称、匿名读取、站点级权限的单例 |
+| `SiteConfig` | 站点名称、匿名读取、开放注册、邮件开关、自动确认阈值与站点级权限的单例 |
 | `ParagraphLock` | 锚定段落内容的独占段落编辑锁 |
 | `MergeProposal` | 自动生成、等待编辑审核的段落合并结果 |
 | `MergeProposalItem` | 提议中的单个段落变更及其审核决定 |
@@ -42,6 +42,7 @@
 | `services/paragraphs.py` | `split_paragraph_segments`, `join_segments`, `apply_paragraph_ops`, `three_way_merge`, `hunks_from_ops` |
 | `services/locks.py` | `claim_paragraph_lock`, `release_paragraph_lock`, `active_paragraph_locks`, `locked_paragraph_conflicts` |
 | `services/proposals.py` | `submit_paragraph_edit`, `decide_merge_proposal`, `apply_merge_proposal`, `withdraw_merge_proposal` |
+| `services/patrol.py` | `patrol_revision`, `author_is_autopatrolled` —— 修订巡查 |
 | `services/parser.py` | `parse_wikitext`, `parse_markdown_facts`, `parse_cache`, `render_wikitext`, `WikitextParser` 协议 —— 解析器边界 |
 | `services/events.py` | `record_event`、载荷构建器 —— 事务性发件箱记录 |
 | `services/outbox.py` | `relay_outbox`, `resolve_sink`, `log_sink` —— 发件箱投递 |
@@ -51,6 +52,20 @@
 每个公共服务都是原子的并会做权限检查。编辑、移动、删除、恢复和保护变更都必须提供 `base_revid`；过期的值在所有地方都会抛出相同的 `edit_conflict` 载荷结构（由 `edit_conflict()` 构建）。成功的核心写入命令返回 `WriteResult[T]`；预期内的失败仍会抛出类型化的领域异常，调用方会显式解包命令值。修订始终包含 `main` 和 `properties` 槽位，也可以包含具有任意非空内容模型标识符的命名附加槽位。未变更的附加槽位会自动携带；写入可通过 REST 的 `additional_slots` 映射创建或替换它们。
 
 `create_revision()` 会调用投影注册表（`projections.py`），因此标题以及所有已注册投影（分类、文件使用、模板、链接和搜索）都在同一个事务中从同一个 properties 对象派生。参见 [ADR 0011](../../arch/decisions/0011-projection-registry-and-parser-boundary.md)。删除页面会释放标题绑定和分类绑定；恢复会重新同步它们，如果标题已被占用则会以 `TitleConflict` 失败。生命周期钩子在领域事务内同步运行；钩子失败会回滚写入。`apps.special` 订阅规范化的 `operation` 事件以持久化统一操作日志。
+
+## 修订巡查
+
+`Revision` 增加 `patrolled`、`patrolled_by`/名称和 `patrolled_at`。`Page` 拥有
+`core.patrol_revision`（标记已审核）和 `core.autopatrol_revision`（作者的编辑直接
+预标记为已巡查）两个权限。`services/patrol.py` 提供 `patrol_revision(...)` 与
+`author_is_autopatrolled(author)`；`create_revision()` 在作者拥有自动巡查权时设置巡查
+字段。巡查写入 `page.patrolled` 操作日志，并通过
+`POST /api/v1/revisions/{lookup}/patrol`、MediaWiki `action=patrol` 和最近更改中的
+“标记为已巡查”按钮暴露。
+
+`SiteConfig.autoconfirm_age_days` 与 `autoconfirm_edit_count` 设置
+`apps.user.services.autoconfirm` 使用的阈值；`SiteConfig.email_enabled` 可在不修改
+邮件后端的情况下关闭确认、重置和用户间邮件。
 
 ## 结构化保护
 

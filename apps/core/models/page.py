@@ -44,6 +44,8 @@ class Page(models.Model):
             ("move_page", "Can move pages"),
             ("protect_page", "Can protect pages"),
             ("suppress_page", "Can suppress pages"),
+            ("patrol_revision", "Can patrol revisions"),
+            ("autopatrol_revision", "Has edits patrolled automatically"),
         ]
         constraints = [
             models.CheckConstraint(

@@ -29,6 +29,17 @@ ALLOWED_HOSTS = [
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"
 
+# Use SMTP when a host is configured; otherwise keep the base console backend so a
+# deployment that does not offer mail still starts.
+if os.environ.get("DJANKI_EMAIL_HOST"):
+    EMAIL_BACKEND = os.environ.get(
+        "DJANKI_EMAIL_BACKEND",
+        "django.core.mail.backends.smtp.EmailBackend",
+    )
+    EMAIL_HOST = os.environ["DJANKI_EMAIL_HOST"]
+if os.environ.get("DJANKI_DEFAULT_FROM_EMAIL"):
+    DEFAULT_FROM_EMAIL = os.environ["DJANKI_DEFAULT_FROM_EMAIL"]
+
 SECURE_SSL_REDIRECT = True
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True

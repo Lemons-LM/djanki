@@ -8,12 +8,119 @@
 `WikiUser(AbstractUser)` adds:
 
 - `phone`, `real_name`
+- `email_confirmed_at` (null until an address is confirmed)
 - `is_deleted`, `last_used_ip`
 - `is_currently_blocked` property
 - `BotCredential` records, hashed passwords, expiry/revocation state and last use
+- `UserPreferences` (one-to-one) and `GroupGrant` records
 
 Block state is not stored on the user. It lives in the append-only `Block` model and
 is derived through `Block.active_for(user)`.
+
+## Preferences
+
+`UserPreferences` stores typed options rather than a JSON blob:
+
+- profile: `signature` (`real_name` stays on `WikiUser`)
+- interface: `language`, `timezone`
+- email: `email_allow`, `email_allow_new_users`
+- watchlist: `watch_on_edit`, `watch_on_create`, `watchlist_days`,
+  `watchlist_limit`, `watchlist_hide_minor`, `watchlist_hide_bots`
+- recent changes: `rc_days`, `rc_limit`, `rc_hide_minor`, `rc_hide_bots`,
+  `rc_hide_anons`, `rc_hide_patrolled`, `rc_hide_myself`, `rc_last_visit`
+
+`apps.user.services.preferences` exposes `get_preferences(user)` (lazy creation),
+`update_preferences(user, **fields)`, `recent_changes_defaults(user)`,
+`watchlist_defaults(user)` and `touch_recent_changes_visit(user)`. Unknown fields are
+ignored; invalid languages, timezones and out-of-range values raise
+`InvalidPreferences`. Language and timezone are copied into the session at login and
+on save, so `LocaleMiddleware` and `UserTimezoneMiddleware` read the session instead
+of issuing a query per request.
+
+## User rights and grants
+
+`GroupGrant` is append-only grant history:
+
+- `user`, `group`, `granted_by` / `granted_by_name`, `granted_at`, `expires_at`,
+  `reason`
+- revocation: `revoked_at`, `revoked_by` / `revoked_by_name`, `revoke_reason`
+
+A grant is active when it is not revoked and has not expired.
+`apps.user.services.rights` owns the write path:
+
+| Function | Behaviour |
+| --- | --- |
+| `grant_group` | Creates or updates an active grant and adds membership |
+| `revoke_group` | Revokes active grants and removes membership |
+| `change_user_groups` | Audited add/remove with reason and optional expiry; requires `user.change_user_rights`; refuses self-changes and removing the last bureaucrat |
+| `sync_user_groups` | Adds active grants, removes expired/revoked grant groups, leaves externally assigned groups alone |
+| `expire_group_grants` | Re-syncs every user with a just-expired grant |
+| `user_rights_state` | Groups, implicit groups, active grants and permissions |
+| `assignable_group_options` | Metadata for the groups `Special:UserRights` may change |
+
+`GroupGrant` history is exposed by `Special:UserRights`; every change writes a
+`user.rights_changed` operation-log row. `manage.py sync_user_rights` performs the
+expiry sweep (run it from cron if exact expiry timing matters). Expiry is applied at
+login, at the next rights change and by the command — no per-request query.
+
+`GROUP_METADATA` labels and describes every seeded group. `*`, `user` and
+`autoconfirmed` are implicit and cannot be assigned through the service.
+
+## Autoconfirmed promotion
+
+`apps.user.services.autoconfirm.maybe_autoconfirm(user)` promotes an account when both
+`SiteConfig.autoconfirm_age_days` and `SiteConfig.autoconfirm_edit_count` are met. It
+is idempotent and never demotes. The `page.created`/`page.edited` hooks registered by
+`UserConfig.ready()` call it after the revision exists, and the login signal calls it
+for accounts that qualify by age alone.
+
+## Email
+
+`apps.user.services.email` implements MediaWiki's optional email features:
+
+- `send_email_confirmation` / `confirm_email` — a signed, three-day token carries the
+  pending address; the stored address changes only when the link is opened.
+- `send_password_reset` — the view supplies a `default_token_generator` URL.
+- `send_user_email` — requires `user.send_email`, a confirmed sender address, and a
+  recipient who has not opted out; the site address hides both mailboxes.
+- `email_available` — `SiteConfig.email_enabled` plus a non-dummy Django backend.
+
+Configuration lives in `config/settings/base.py`: the console backend is the default
+(so a local wiki can exercise the flows), and production uses SMTP when
+`DJANKI_EMAIL_HOST` is set. Tests use the locmem backend through an autouse fixture.
+
+## Browser routes
+
+| Route | Behaviour |
+| --- | --- |
+| `GET/POST /preferences/` | Sections: profile, recent-changes, watchlist, email, password |
+| `GET/POST /password-reset/` | Request a reset link; always reports success |
+| `GET/POST /password-reset/<uidb64>/<token>/` | Set a new password |
+| `GET /confirm-email/<token>` | Confirm a pending address |
+| `GET /contributions/<username>` | Profile and paginated revisions; also accepts an IP |
+| `GET /user/<name>` / `/user/<name>/talk` | Redirect to the `User:`/`User talk:` page |
+| `GET/POST /user/<name>/email` | Wiki-mediated email (`user.send_email`) |
+| `GET/POST /special/user-rights/` | Load an account and change groups (`user.change_user_rights`) |
+| `GET /special/group-rights/` | Group × permission matrix |
+| `GET/POST /special/block/` | Place a block (`user.block_user`) |
+| `GET/POST /special/unblock/` | Lift blocks (`user.unblock_user`) |
+
+## API
+
+| Method | Route |
+| --- | --- |
+| GET | `/api/v1/users/{id}/` |
+| GET/POST | `/api/v1/users/{id}/rights/` |
+| GET/PATCH | `/api/v1/users/me/preferences/` |
+| GET | `/api/v1/users/{id}/contributions/` |
+| GET | `/api/v1/groups/` |
+| POST | `/api/v1/revisions/{lookup}/patrol` |
+
+The MediaWiki adapter exposes `meta=userinfo` (rights, options, edit count,
+registration, email), `action=options`, `action=userrights`, `action=block`,
+`action=unblock`, `action=patrol`, `list=usercontribs` and `list=blocks`; `list=allusers`
+accepts `augroup`/`auprefix`/`auprop`, and `list=recentchanges` accepts
+`rchide`/`rcshow`/`rcnamespace`/`rcuser`.
 
 ## Blocks
 
@@ -80,9 +187,9 @@ permissions. Page deletion uses the built-in `core.delete_page`.
 | --- | --- |
 | `user` | read, edit, move |
 | `autoconfirmed` | user + send_email, upload_file |
-| `sysop` | read, edit, move, delete, protect, import, export, block, unblock |
+| `sysop` | read, edit, move, delete, protect, patrol, autopatrol, import, export, block, unblock |
 | `interface-admin` | read, edit_interface, edit_content_model |
-| `bot` | read, edit, bot |
+| `bot` | read, edit, autopatrol, bot |
 | `suppress` | read, suppress_page |
 | `bureaucrat` | read, change_user_rights |
 
@@ -120,8 +227,9 @@ rejection; the service check remains authoritative.
 uv run pytest apps/user/tests -q
 ```
 
-Tests cover group seeding/idempotency, block/unblock, expiry, self-block rejection and
-permission checks.
+Tests cover group seeding/idempotency, block/unblock, expiry, self-block rejection,
+permissions, preference validation, grant/revoke/expiry/sync, autoconfirmed
+promotion, `no-create` registration and the email flows.
 
 
 ## Watchlist
@@ -141,6 +249,7 @@ through the core visibility rules so deleted/suppressed pages never appear.
 `transaction.atomic()` and refuses when:
 
 - `SiteConfig.open_registration` is false (registration closed by the site);
+- the request IP carries an active block with `no_create=True`;
 - the username is empty, longer than 150 characters, or already taken
   (case-insensitive);
 - the password is shorter than `MIN_PASSWORD_LENGTH` (8).
@@ -154,6 +263,7 @@ The service never starts a session. The browser views in
 | `POST /logout/` | Ends the session; GET returns 405 so a link cannot sign a reader out. |
 | `GET/POST /register/` | Renders `RegisterForm`, calls `register_user`, then signs the new account in. A closed site renders the page with an explanation and creates nothing. |
 
-No email round-trip is performed: the wiki has no verification mailer, so password
-length is the only enforced policy, and the form is the only self-service path.
-Administrators can still create accounts through the Django admin.
+Email is optional. Registration, sign-in, editing and rights management work without
+a mail backend; confirmation, password reset and user-to-user email need one. The
+registration form is the self-service path, and administrators can still create
+accounts through the Django admin.

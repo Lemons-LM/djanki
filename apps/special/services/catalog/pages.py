@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import quote
 
 from django.db.models import Count, Exists, F, OuterRef, Q, Subquery
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.core.constants import ProtectionLevel, SlotRole
@@ -23,6 +25,7 @@ from apps.special.services.cells import (
     page_url,
     text_cell,
     title_cell,
+    url_cell,
 )
 from apps.special.services.listings import Column, Listing, Param
 from apps.special.services.visibility import apply_visibility
@@ -184,7 +187,10 @@ BLOCKS = Listing(
     ),
     source=_active_blocks,
     row=lambda block: [
-        text_cell(_block_target(block)),
+        url_cell(
+            _block_target(block),
+            f"{reverse('wiki-special-unblock')}?target={quote(_block_target(block))}",
+        ),
         text_cell(block.reason or "—"),
         text_cell(block.blocked_by_name or "—"),
         datetime_cell(block.start_at),

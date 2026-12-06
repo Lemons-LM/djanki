@@ -1600,6 +1600,31 @@
     max-inline-size: 60ch;
   }
 
+  /* Preference sections and the tab strip that switches between them. */
+  .preference-panel {
+    margin-block-end: var(--s6);
+  }
+
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2);
+    margin-block-end: var(--s5);
+  }
+
+  /* Recent-changes byte deltas and watchlist emphasis. */
+  .is-positive {
+    color: var(--success);
+  }
+
+  .is-negative {
+    color: var(--danger);
+  }
+
+  .is-watched {
+    font-weight: 600;
+  }
+
   .prose .section__title {
     font-family: var(--font-prose);
   }

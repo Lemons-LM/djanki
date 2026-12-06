@@ -8,3 +8,4 @@ WARNING: If you write a code, you MUST write arch in the specific doc file in th
 - [New Architech](new_arch.md): Compare to MediaWiki, what's new in Djanki?
 - [Components](components.md): Component catalog, contracts and the replaceability checklist
 - [Architecture Decisions](decisions/index.md): ADRs for the revision, title, permission and API model
+- [MediaWiki feature survey](mw-feature-survey.md): feature comparison, the recent-changes checklist and gap priorities

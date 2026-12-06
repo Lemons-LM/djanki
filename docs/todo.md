@@ -8,6 +8,17 @@ the small follow-ups that remain unscheduled. Development guides are in
 
 ## Completed
 
+- User and user-rights module (2026-12-06): typed `UserPreferences` with profile,
+  language/timezone, email, recent-changes and watchlist defaults; `GroupGrant`
+  history with expiry and `sync_user_rights`; `Special:UserRights`,
+  `Special:GroupRights`, `Special:Block` and `Special:Unblock`; autoconfirmed
+  promotion; password change/reset, email confirmation and user-to-user email;
+  contributions/profile pages; revision patrol and autopatrol; recent-changes
+  filters, byte deltas, diff/history/author links, watch emphasis and an RSS feed;
+  REST plus `meta=userinfo`, `action=options/userrights/block/unblock/patrol` and
+  `list=usercontribs/blocks` parity. See
+  [ADR 0018](arch/decisions/0018-user-preferences-grants-and-patrol.md) and the
+  [feature survey](arch/mw-feature-survey.md).
 - Unified `Revision` + `Content` + `RevisionSlot`; one revision is a complete snapshot.
 - Global numeric revid plus readable `p{page_id}-r{number}` slug.
 - Page create/edit/move/delete/restore/protect/suppress services with transactions and
@@ -216,6 +227,13 @@ block the feature-complete status above:
 - Rate-limit style soft (edit-only) IP blocks (ADR 0012).
 - Protection expiry notifications and a dedicated protection-log search/special page
   (ADR 0009; cascading protection is implemented).
+- Run `manage.py sync_user_rights` from cron if expiring group grants must stop
+  granting exactly at their expiry rather than at the next login/rights change.
+- Partial blocks, `noemail`, talk-page block exceptions, block IDs and hide-user.
+- Change tags, tag filtering, log rows interleaved into recent changes, grouped
+  recent changes, saved filter bookmarks and live updates.
+- Watchlist email notifications (needs a notification subsystem).
+- A `Special:BotPasswords` browser UI (creation/revocation already exist as API).
 
 ## Historical note
 

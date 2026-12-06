@@ -24,7 +24,17 @@ before rendering. Linked uploaded files render through an image map, including `
 | `/` | `navigation.home_view` | Site home: masthead, search, main-page link, recent saves, browse links |
 | `/login/` | `accounts.login_view` | Sign-in form; starts a session and honours a safe `next` |
 | `/logout/` | `accounts.logout_view` | POST-only sign-out |
-| `/register/` | `accounts.register_view` | Self-service account creation, gated by `SiteConfig.open_registration` |
+| `/register/` | `accounts.register_view` | Self-service account creation, gated by `SiteConfig.open_registration` and `no-create` blocks |
+| `/preferences/` | `users.preferences_view` | Profile, recent-changes, watchlist, email and password sections |
+| `/password-reset/` | `users.password_reset_request_view` | Request a reset link (always reports success) |
+| `/password-reset/{uidb64}/{token}/` | `users.password_reset_confirm_view` | Set a new password from a reset link |
+| `/confirm-email/{token}` | `users.confirm_email_view` | Confirm a pending email address |
+| `/contributions/{username}` | `users.contributions_view` | Profile and paginated revisions; also accepts an IP |
+| `/user/{name}/email` | `users.email_user_view` | Wiki-mediated email (`user.send_email`) |
+| `/user/{name}` / `/user/{name}/talk` | `users.user_page_view` / `user_talk_view` | Redirect to the `User:`/`User talk:` page |
+| `/special/user-rights/` | `special_users.user_rights_view` | Load an account and change groups |
+| `/special/group-rights/` | `special_users.group_rights_view` | Group × permission matrix |
+| `/special/block/` / `/special/unblock/` | `special_users.block_view` / `unblock_view` | Place or lift a block |
 | `/wiki/{title}` | `pages.page_view` | Read a page, canonicalize titles, `?oldid=` permalink, `?diff=` unified diff |
 | `/wiki/File:{name}` | `pages.page_view` (`_file_view`) | File description page with metadata and download link |
 | `/history/{title}` | `navigation.history_view` | Paginated revision history with permalinks |
@@ -34,9 +44,12 @@ before rendering. Linked uploaded files render through an image map, including `
 | `/paragraphs/{title}/edit` | `paragraphs.paragraph_edit_view` | Submit a paragraph modification or deletion |
 | `/paragraphs/{title}/proposals/{id}/…` | `paragraphs.proposal_*` | Decide, apply or withdraw a merge proposal |
 | `/r/{revid-or-slug}` | `navigation.revision_view` | Render one revision with metadata |
-| `/recent-changes/` | `navigation.recent_changes_view` | Newest visible revisions across the wiki |
+| `/recent-changes/` | `navigation.recent_changes_view` | Newest visible revisions with MediaWiki-style filters, byte deltas and patrol state |
+| `/recent-changes/feed/` | `feeds.RecentChangesFeed` | RSS feed of the newest visible revisions |
+| `/patrol/{revision_id}` | `navigation.patrol_revision_view` | POST: mark a revision patrolled |
 | `/search/` | `navigation.search_view` | Search form and paginated current-revision results |
-| `/watchlist/` | `navigation.watchlist_view` | The signed-in user's watched pages |
+| `/watchlist/` | `navigation.watchlist_view` | Recent changes to the signed-in user's watched pages |
+| `/watchlist/pages/` | `navigation.watchlist_pages_view` | Plain list of watched pages |
 | `/upload/` | `pages.upload_view` | Upload a file and open its description page |
 | `/wiki/Category:{name}` | `navigation.category_view` | Category description and visible member pages |
 | `/watch/{title}` | `pages.watch_view` | POST: add/remove the page from the watchlist |
@@ -48,8 +61,15 @@ suppressed pages follow the same read-permission rules as the REST API.
 
 - Read paths use `apps.core.selectors` and the permission service; the app owns only
   presentation.
-- History and recent-changes lists paginate at 50 rows; search returns at most 50
-  hits with plain-text snippets.
+- History and search paginate at 50 rows; recent changes and the watchlist use the
+  signed-in reader's preference limit (bounded to 1–500) and fall back to 50 for
+  anonymous readers.
+- Recent changes understands `days`, `limit`, `namespace`, `user`, `hideminor`,
+  `hidebots`, `hideanons`, `hideliu`, `hidemyself`, `hidepatrolled` and `since=last`.
+  Rows carry diff/history links, byte deltas, new/minor/bot/patrolled flags,
+  user/talk/contributions links and watchlist emphasis.
+- Preferences are stored in `apps.user.models.UserPreferences`; the timezone is
+  activated by `apps.user.middleware.UserTimezoneMiddleware` from the session.
 
 ## Presentation
 

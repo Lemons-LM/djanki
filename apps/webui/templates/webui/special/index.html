@@ -55,6 +55,28 @@
         <a href="{% url 'wiki-special-version' %}">{% translate "Version" %}</a>
         <span class="listing__description">{% translate "Which Djanki, Django and Python are running." %}</span>
       </li>
+      <li class="listing__item">
+        <a href="{% url 'wiki-special-group-rights' %}">{% translate "Group rights" %}</a>
+        <span class="listing__description">{% translate "Which permissions each group carries." %}</span>
+      </li>
+      {% if perms.user.change_user_rights %}
+        <li class="listing__item">
+          <a href="{% url 'wiki-special-user-rights' %}">{% translate "User rights" %}</a>
+          <span class="listing__description">{% translate "Add or remove groups for an account." %}</span>
+        </li>
+      {% endif %}
+      {% if perms.user.block_user %}
+        <li class="listing__item">
+          <a href="{% url 'wiki-special-block' %}">{% translate "Block a user" %}</a>
+          <span class="listing__description">{% translate "Block a username, IP address or range." %}</span>
+        </li>
+      {% endif %}
+      {% if perms.user.unblock_user %}
+        <li class="listing__item">
+          <a href="{% url 'wiki-special-unblock' %}">{% translate "Unblock" %}</a>
+          <span class="listing__description">{% translate "Lift active blocks for a target." %}</span>
+        </li>
+      {% endif %}
     </ul>
     <p class="muted"><a href="{{ maintenance_url }}">{% translate "Maintenance actions" %}</a></p>
   </section>

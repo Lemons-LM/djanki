@@ -108,6 +108,15 @@ class Block(models.Model):
         return f"range:{self.target_range}"
 
     @property
+    def display_target(self) -> str:
+        """Return the username, IP address or range shown in listings."""
+        if self.target_id is not None and self.target is not None:
+            return self.target.get_username()
+        if self.target_ip:
+            return self.target_ip
+        return self.target_range
+
+    @property
     def is_expired(self) -> bool:
         """Return whether the block has an expiry in the past."""
         return self.expires_at is not None and self.expires_at <= timezone.now()
@@ -171,6 +180,11 @@ class Block(models.Model):
             if address.version == network.version and address in network:
                 matches.append(block)
         return matches
+
+    @classmethod
+    def blocks_account_creation_for_ip(cls, ip: str) -> bool:
+        """Return whether an active block for ``ip`` forbids new accounts."""
+        return any(block.no_create for block in cls.active_blocks_for_ip(ip))
 
     @classmethod
     def normalize_range(cls, value: str) -> str:

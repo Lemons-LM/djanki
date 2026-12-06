@@ -57,6 +57,12 @@ only edits wikitext pages and creates new pages as wikitext.
 | POST | `/api/v1/users/{id}/block` | Create a user block |
 | POST | `/api/v1/users/{id}/unblock` | Lift active user blocks |
 | GET | `/api/v1/users/{id}/blocks/` | Block history |
+| GET | `/api/v1/users/{id}/` | Public profile: groups, edit count, registration, block state |
+| GET/POST | `/api/v1/users/{id}/rights/` | Read groups/grants/permissions; add/remove groups with `add`, `remove`, `reason`, `expires_at` |
+| GET/PATCH | `/api/v1/users/me/preferences/` | Read or patch the caller's preferences |
+| GET | `/api/v1/users/{id}/contributions/` | Paginated contributions (`namespace`, `before`, `limit`) |
+| GET | `/api/v1/groups/` | Group metadata and permissions |
+| POST | `/api/v1/revisions/{lookup}/patrol` | Mark a revision patrolled/unpatrolled |
 | POST | `/api/v1/blocks/` | Block a user, IP or CIDR range (exactly one `target_*` field) |
 | POST | `/api/v1/blocks/lift` | Lift blocks for any target kind |
 | GET | `/api/v1/blocks/ip/?ip=...` | Active blocks covering an IP |
@@ -78,6 +84,12 @@ only edits wikitext pages and creates new pages as wikitext.
 ISO-8601 timestamps. Delete/restore events are hidden unless the caller holds the
 deleted-content review right (`core.delete_page` or `core.suppress_page`); `ip` and
 `ip_range` targets are hidden without `user.block_user`.
+
+The user-rights POST is audited as `user.rights_changed` and refuses self-changes and
+removing the last bureaucrat. Preferences cover language, timezone, signature, email
+opt-ins, watchlist defaults and recent-changes defaults; `rc_last_visit` is read-only.
+The contributions endpoint hides suppressed revisions without `core.suppress_page` and
+deleted pages through the normal visibility rules.
 
 Read endpoints require the `read` right: `/api/v1/categories/members/`,
 `/api/v1/categories/bindings/`, `/api/v1/titles/bindings/`,
@@ -195,8 +207,9 @@ Domain errors: 409 `paragraph_locked`, 404 `merge_proposal_not_found`, 409
 ## MediaWiki compatibility
 
 `/api.php` supports a deliberately small
-`action=query/parse/edit/move/delete/undelete/protect/upload` subset. Queries use
-GET; edits and moves use POST and require `baserevid`. Namespace prefixes from the
+`action=query/parse/edit/move/delete/undelete/protect/upload/watch/options/userrights/block/unblock/patrol`
+subset. Queries use GET; edits, moves and user-management actions use POST and
+require `baserevid` where applicable. Namespace prefixes from the
 current namespace registry are recognized. Requests are translated to the same core
 services as REST; unsupported actions and properties are not emulated. Success uses
 MediaWiki-style response objects, while errors keep Djanki's standard error envelope.
@@ -218,22 +231,35 @@ right).
 `action=watch` (POST) adds or removes a page from the caller's watchlist; pass
 `unwatch=true` to remove it.
 
+`action=options` (POST) changes the caller's preferences with MediaWiki-style names
+(`language`, `timezone`, `signature`, `rc_days`, `rc_limit`, `hideminor`, `hidebots`,
+`hideanons`, `hidepatrolled`, `hidemyself`). `action=userrights` (POST) takes `user`
+plus pipe-separated `add`/`remove`, an optional `expiry` and `reason`, and calls the
+audited rights service. `action=block`/`action=unblock` take `user` (username, IP or
+CIDR range) with `expiry`, `reason`, `autoblock`, `nocreate` and `softblock` where
+applicable. `action=patrol` takes `revid` and marks it patrolled.
+
 `action=parse` (GET or POST) takes `page` (or `title`) plus the namespace and
 returns `parse: {title, pageid, revid, text: {"*": html}}`, where the HTML is
 produced by `expand_templates` + `render_wikitext` under the caller's read rights.
 
 `action=query` supports
-`list=allpages|allimages|allusers|allcategories|search|recentchanges|prefixsearch|logevents|watchlist`
+`list=allpages|allimages|allusers|allcategories|search|recentchanges|prefixsearch|logevents|watchlist|usercontribs|blocks`
 as an alternative to `title`. `allpages` returns active primary titles ordered by
 namespace and title (with `aplimit`); `search` uses the search service with
 `srsearch`/`srlimit` and returns page ids, titles and snippets; `recentchanges`
 returns newest-first edit rows (`rclimit`) with revid, old_revid, user, timestamp,
-comment and flags; `prefixsearch` matches active titles by normalized prefix
-(`pssearch`/`pslimit`); `watchlist` lists the signed-in caller's watched pages (`wllimit`); `allusers` and
-`allcategories` enumerate active accounts and category titles (`aulimit`/`aufrom`,
-`aclimit`/`acfrom`); `allimages` lists active file records with `ailimit`/`aifrom`
-and download URLs; `logevents` maps operation-log entries to MediaWiki log
-type/action (`letype`/`lelimit`) and hides delete logs without the delete review right.
+comment, flags and patrol state, and accepts `rchide`/`rcshow` (`minor`, `bot`,
+`anons`, `liu`, `patrolled`, `myself`), `rcnamespace` and `rcuser`; `prefixsearch`
+matches active titles by normalized prefix (`pssearch`/`pslimit`); `watchlist` lists
+the signed-in caller's watched pages (`wllimit`); `allusers` accepts `augroup`,
+`auprefix` and `auprop=groups|editcount|registration`; `allcategories` enumerates
+category titles (`aclimit`/`acfrom`); `allimages` lists active file records with
+`ailimit`/`aifrom` and download URLs; `usercontribs` returns one account's or IP's
+edits (`ucuser`, `uclimit`, `ucnamespace`, `ucstart`, `ucend`); `blocks` lists active
+blocks by `bkusers` or `bkip` (`bklimit`); `logevents` maps operation-log entries to
+MediaWiki log type/action (`letype`/`lelimit`) and hides delete logs without the
+delete review right.
 Deleted and suppressed pages are hidden without the review rights; unknown list
 modules or log types are a `400`.
 
@@ -245,7 +271,8 @@ An exhausted module omits `continue`.
 
 `action=query` supports `meta=siteinfo|userinfo` without a title: `siteinfo` returns
 the site name, namespace registry and page/file counts; `userinfo` returns the
-caller's id/name/groups or the anonymous marker. Unknown metas are a `400`.
+caller's id/name/groups, held MediaWiki rights, edit count, registration timestamp,
+email and preference options, or the anonymous marker. Unknown metas are a `400`.
 
 `action=query` supports `prop=info|revisions|categories|links|images|imageinfo|fileusage`.
 `inprop=url|protection` adds `fullurl` and a MediaWiki-style

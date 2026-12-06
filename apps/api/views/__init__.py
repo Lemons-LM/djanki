@@ -35,6 +35,14 @@ from .paragraphs import (
 from .recent_changes import RecentChangesView
 from .revisions import RevisionDetailView, RevisionDiffView, RevisionSlotsView
 from .titles import TitleBindingsView, TitleResolveView
+from .user_rights import (
+    GroupsView,
+    PreferencesView,
+    RevisionPatrolView,
+    UserContributionsView,
+    UserDetailView,
+    UserRightsView,
+)
 from .users import (
     IpBlocksView,
     LiftBlockView,
@@ -54,6 +62,7 @@ __all__ = [
     "FileMoveView",
     "FileRevisionHistoryView",
     "FileUploadView",
+    "GroupsView",
     "IpBlocksView",
     "LiftBlockView",
     "NamespacesView",
@@ -76,13 +85,18 @@ __all__ = [
     "PageWatchView",
     "WatchlistView",
     "PlaceBlockView",
+    "PreferencesView",
     "RecentChangesView",
     "RevisionDetailView",
     "RevisionDiffView",
+    "RevisionPatrolView",
     "RevisionSlotsView",
     "TitleBindingsView",
     "TitleResolveView",
     "UserBlockView",
     "UserBlocksView",
+    "UserContributionsView",
+    "UserDetailView",
+    "UserRightsView",
     "UserUnblockView",
 ]

@@ -1,5 +1,5 @@
 {% extends base_template|default:"webui/base.html" %}
-{% load i18n %}
+{% load i18n webui_tags %}
 
 {% block title %}{% blocktranslate with rev=revision.pk %}Revision {{ rev }} of {{ title }}{% endblocktranslate %} — Djanki{% endblock %}
 
@@ -20,7 +20,12 @@
       </div>
       <div class="running-head__pair">
         <dt>{% translate "By" %}</dt>
-        <dd>{% if revision.author_name %}{{ revision.author_name }}{% else %}{% translate "Unknown" %}{% endif %}</dd>
+        <dd>
+          {% if revision.author_name %}
+            <a href="{% user_contributions_url revision.author_name %}">{{ revision.author_name }}</a>
+            {% if revision.author_id %}<a class="faint" href="{% user_talk_url revision.author_name %}">{% translate "talk" %}</a>{% endif %}
+          {% else %}{% translate "Unknown" %}{% endif %}
+        </dd>
       </div>
       <div class="running-head__pair">
         <dt>{% translate "Revision" %}</dt>
@@ -48,6 +53,7 @@
       <a href="{% url 'wiki-page' title=title %}?diff=prev&amp;oldid={{ revision.pk }}">{% translate "Compare with the previous revision" %}</a>
       {% if revision.minor %}<span class="chip">{% translate "minor" %}</span>{% endif %}
       {% if revision.bot %}<span class="chip">{% translate "bot" %}</span>{% endif %}
+      {% if revision.patrolled %}<span class="chip">{% translate "patrolled" %}</span>{% else %}<span class="chip chip--danger" title="{% translate 'unpatrolled' %}">!</span>{% endif %}
       {% if revision.suppressed %}<span class="chip chip--danger">{% translate "suppressed" %}</span>{% endif %}
     </div>
   </footer>
