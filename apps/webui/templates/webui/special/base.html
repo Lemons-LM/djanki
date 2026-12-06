@@ -1,9 +1,9 @@
 {% extends base_template|default:"webui/base.html" %}
-{% load i18n %}
+{% load i18n interface_tags %}
 
 {% block content %}
 <div class="page-column">
-  <p class="muted"><a href="{% url 'wiki-special-index' %}">{% translate "Special pages" %}</a></p>
+  <p class="muted"><a href="{% url 'wiki-special-index' %}">{% ui "Special pages" %}</a></p>
   {% block special %}{% endblock %}
 </div>
 {% endblock %}

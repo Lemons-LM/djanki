@@ -17,6 +17,7 @@ from django.http import (
 from django.shortcuts import render
 from django.urls import reverse
 
+from apps.interface.services.messages import ui
 from apps.core.constants import SlotRole
 from apps.core.exceptions import InvalidTitle, PageNotFound, RedirectLoop
 from apps.core.models.link_binding import LinkBinding
@@ -43,7 +44,7 @@ PAGE_SIZE = 50
 def special_index_view(request) -> HttpResponse:
     """Render the index of special pages."""
     if not can(request.user, "read"):
-        return HttpResponseForbidden("You may not read this wiki.")
+        return HttpResponseForbidden(ui("You may not read this wiki."))
     return render(
         request,
         "webui/special/index.html",
@@ -60,9 +61,9 @@ def special_listing_view(request, listing: str) -> HttpResponse:
     if entry is None:
         raise Http404
     if not can(request.user, "read"):
-        return HttpResponseForbidden("You may not read this wiki.")
+        return HttpResponseForbidden(ui("You may not read this wiki."))
     if entry.required_action and not can(request.user, entry.required_action):
-        return HttpResponseForbidden("You may not view this listing.")
+        return HttpResponseForbidden(ui("You may not view this listing."))
 
     params = resolve_params(entry, request.GET)
     page_obj = Paginator(entry.source(request, params), PAGE_SIZE).get_page(request.GET.get("page"))
@@ -91,7 +92,7 @@ def special_listing_view(request, listing: str) -> HttpResponse:
 def special_random_view(request) -> HttpResponse:
     """Redirect to a random visible page."""
     if not can(request.user, "read"):
-        return HttpResponseForbidden("You may not read this wiki.")
+        return HttpResponseForbidden(ui("You may not read this wiki."))
     queryset = visible_pages(request.user)
     count = queryset.count()
     if count == 0:
@@ -106,7 +107,7 @@ def special_random_view(request) -> HttpResponse:
 def special_page_info_view(request) -> HttpResponse:
     """Render a page's metadata summary from projections."""
     if not can(request.user, "read"):
-        return HttpResponseForbidden("You may not read this wiki.")
+        return HttpResponseForbidden(ui("You may not read this wiki."))
 
     title = (request.GET.get("title") or "").strip()
     context: dict[str, object] = {"title": title, "page": None}
@@ -169,7 +170,7 @@ def special_page_info_view(request) -> HttpResponse:
 def special_category_tree_view(request) -> HttpResponse:
     """Render the category tree."""
     if not can(request.user, "read"):
-        return HttpResponseForbidden("You may not read this wiki.")
+        return HttpResponseForbidden(ui("You may not read this wiki."))
     return render(
         request,
         "webui/special/category_tree.html",
@@ -180,21 +181,21 @@ def special_category_tree_view(request) -> HttpResponse:
 def special_statistics_view(request) -> HttpResponse:
     """Render site-wide counts."""
     if not can(request.user, "read"):
-        return HttpResponseForbidden("You may not read this wiki.")
+        return HttpResponseForbidden(ui("You may not read this wiki."))
     return render(request, "webui/special/statistics.html", statistics_context())
 
 
 def special_version_view(request) -> HttpResponse:
     """Render runtime and application versions."""
     if not can(request.user, "read"):
-        return HttpResponseForbidden("You may not read this wiki.")
+        return HttpResponseForbidden(ui("You may not read this wiki."))
     return render(request, "webui/special/version.html", version_context())
 
 
 def special_namespaces_view(request) -> HttpResponse:
     """Render the configured namespace registry."""
     if not can(request.user, "read"):
-        return HttpResponseForbidden("You may not read this wiki.")
+        return HttpResponseForbidden(ui("You may not read this wiki."))
     return render(
         request,
         "webui/special/namespaces.html",
@@ -205,7 +206,7 @@ def special_namespaces_view(request) -> HttpResponse:
 def special_maintenance_view(request) -> HttpResponse:
     """Render the maintenance-actions index."""
     if not can(request.user, "read"):
-        return HttpResponseForbidden("You may not read this wiki.")
+        return HttpResponseForbidden(ui("You may not read this wiki."))
     return render(
         request,
         "webui/special/action.html",
@@ -221,14 +222,14 @@ def special_action_view(request, action: str) -> HttpResponse:
     if request.method != "POST":
         return HttpResponseNotAllowed(["POST"])
     if not can(request.user, "import"):
-        return HttpResponseForbidden("You may not run maintenance actions.")
+        return HttpResponseForbidden(ui("You may not run maintenance actions."))
 
     mode = request.POST.get("mode", "run")
     if mode not in {"check", "run"}:
-        return HttpResponseBadRequest("mode must be 'check' or 'run'.")
+        return HttpResponseBadRequest(ui("mode must be 'check' or 'run'."))
     check_only = mode == "check"
     if mode == "run" and definition.requires_confirm and request.POST.get("confirm") != "yes":
-        return HttpResponseBadRequest("Confirmation is required: pass confirm=yes.")
+        return HttpResponseBadRequest(ui("Confirmation is required: pass confirm=yes."))
 
     report = definition.run(check_only)
     if not check_only:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from apps.core.constants import ProtectionLevel
 from apps.core.exceptions import PermissionDenied
+from apps.core.namespaces import MEDIAWIKI
 from apps.core.projections import cascading_protection_levels
 
 PERMISSION_MAP = {
@@ -18,6 +19,7 @@ PERMISSION_MAP = {
     "autopatrol": "core.autopatrol_revision",
     "import": "core.import_data",
     "export": "core.export_data",
+    "edit_interface": "core.edit_interface",
     "upload": "file.upload_file",
     "move_file": "file.move_file",
     "block": "user.block_user",
@@ -151,6 +153,14 @@ def can(user, action: str, page=None) -> bool:
 
     if page is None:
         return True
+
+    if page.namespace == MEDIAWIKI and not (
+        _is_superuser(user) or _has_perm(user, "core.edit_interface")
+    ):
+        # Interface messages and site CSS/JS are code-like content. Editing,
+        # moving, protecting or deleting them needs the interface right in
+        # addition to the action right, matching MediaWiki's editinterface gate.
+        return False
 
     if page.is_deleted and action not in ("delete", "restore"):
         return False

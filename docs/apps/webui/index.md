@@ -90,11 +90,14 @@ region alone (ADR 0017).
   rendered page; `context_processors.page_meta` supplies the canonical URL and language.
 - `templatetags/webui_tags.py` provides `diff_rows`, which classifies unified-diff lines
   for the diff view.
-- `base.html` exposes `{% block site_styles %}`, `{% block site_scripts %}` and
-  `{% block head_extra %}` as the insertion points for site-level CSS/JS
-  (`MediaWiki:Common.css`/`Common.js`, `MediaWiki:Gadget-*`), and navigation lives in
-  `webui/_site_nav.html` so a `MediaWiki:Sidebar` equivalent can replace its contents
-  without touching the layout.
+- Interface text renders through `{% ui %}` from `apps.interface`; the English
+  source string is the default and gettext msgid, while `MediaWiki:<key>` pages
+  override it. Form labels use `ui_lazy` for the same behavior.
+- `base.html` injects `MediaWiki:Common.css` and `MediaWiki:Common.js` through
+  `{% block site_styles %}`/`{% block site_scripts %}`; `{% block head_extra %}`
+  remains a free insertion point. Navigation lives in `webui/_site_nav.html` so a
+  `MediaWiki:Sidebar` equivalent can replace its contents without touching the
+  layout.
 
 The full design rationale — tokens, breakpoints, and why each component exists — is in
 [design.md](design.md).

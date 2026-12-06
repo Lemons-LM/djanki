@@ -25,3 +25,5 @@ Each ADR follows the same structure: status, context, decision, consequences, re
 - [0016: Link-graph projections and special pages](0016-link-graph-projections.md)
 - [0017: History API navigation over server-rendered pages](0017-history-api-navigation.md)
 - [0018: User preferences, grant history and revision patrol](0018-user-preferences-grants-and-patrol.md)
+- [0019: Interface messages in the MediaWiki namespace](0019-mediawiki-namespace-interface-messages.md)
+- [0020: Typed hook contracts and a plugin host](0020-typed-hooks-and-plugin-host.md)

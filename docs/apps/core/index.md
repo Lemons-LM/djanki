@@ -53,7 +53,7 @@ properties JSON.
 | `services/events.py` | `record_event`, payload builders — transactional outbox recording |
 | `services/outbox.py` | `relay_outbox`, `resolve_sink`, `log_sink` — outbox delivery |
 | `projections.py` | `register_projection_sync`, `register_projection_release`, `sync_projections`, `release_projections` — projection registry |
-| `hooks.py` | `register_hook`, `dispatch_hook`, `emit_operation` — synchronous event hooks |
+| `hooks.py` | `register_hook`, `dispatch_hook`, `emit_operation`, `apply_filters` — the domain façade over `common.hooks` (ADR 0020) |
 
 Every public service is atomic and permission-checked. `base_revid` is mandatory for
 edits, moves, deletes, restores and protection changes; a stale value raises the same
@@ -71,9 +71,11 @@ properties object in one transaction. See
 [ADR 0011](../../arch/decisions/0011-projection-registry-and-parser-boundary.md).
 Deleting a page releases both title and category bindings; restoring re-synchronizes
 them and fails with `TitleConflict` if a title was taken.
-Lifecycle hooks run synchronously inside the domain transaction; a hook failure
-rolls back the write. `apps.special` subscribes to the normalized `operation` event
-to persist the unified operation log.
+Lifecycle hooks are typed action contracts in `common/hooks.py`; they run
+synchronously inside the domain transaction in priority order, and a hook failure
+rolls back the write. `apps.special` subscribes to the normalized `operation`
+event to persist the unified operation log. Read/render boundaries also expose
+`interface.text`, `render.html` and `search.query` filters (ADR 0020).
 
 ## Revision patrol
 

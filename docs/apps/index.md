@@ -7,8 +7,9 @@ app-responsibility map, see [Apps Architecture](../arch/apps.md).
 | --- | --- |
 | api | [api/index.md](api/index.md) — DRF endpoints, auth, errors |
 | core | [core/index.md](core/index.md) — pages, revisions, slots, titles, services |
-| extension | [extension/index.md](extension/index.md) — synchronous named hooks |
+| extension | [extension/index.md](extension/index.md) — typed hooks and the plugin host |
 | file | [file/index.md](file/index.md) — storage, immutable revisions and permissions |
+| interface | [interface/index.md](interface/index.md) — MediaWiki-namespace interface text and site assets |
 | parser | [parser/index.md](parser/index.md) — parser boundary and regex engine |
 | property | [property/index.md](property/index.md) — category binding projection and rebuilds |
 | search | [search/index.md](search/index.md) — revision-synchronized search |

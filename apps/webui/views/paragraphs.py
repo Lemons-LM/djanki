@@ -13,6 +13,7 @@ from django.http import (
 from django.shortcuts import render
 from django.urls import reverse
 
+from apps.interface.services.messages import ui
 from apps.core.constants import MergeDecision
 from apps.core.exceptions import DomainError, InvalidTitle, PageNotFound, RedirectLoop
 from apps.core.models.page import Page
@@ -128,19 +129,19 @@ def paragraph_lock_view(request, title: str) -> HttpResponse:
         return HttpResponseNotAllowed(["POST"])
     _resolution, page = _resolve_page(request, title)
     if not can(request.user, "edit", page):
-        return HttpResponseForbidden("You may not edit this page.")
+        return HttpResponseForbidden(ui("You may not edit this page."))
     try:
         index = int(request.POST.get("paragraph_index", "-1"))
     except ValueError:
         index = -1
     if index < 0:
-        return HttpResponseBadRequest("paragraph_index is required.")
+        return HttpResponseBadRequest(ui("paragraph_index is required."))
     action = request.POST.get("action", "claim")
     try:
         if action == "claim":
             base_revid = _submitted_base_revid(request, page)
             if base_revid is None:
-                return HttpResponseBadRequest("base_revid must be a positive integer.")
+                return HttpResponseBadRequest(ui("base_revid must be a positive integer."))
             claim_paragraph_lock(
                 page_id=page.pk,
                 holder=request.user,
@@ -155,7 +156,7 @@ def paragraph_lock_view(request, title: str) -> HttpResponse:
                 paragraph_index=index,
             )
         else:
-            return HttpResponseBadRequest("action must be claim or release.")
+            return HttpResponseBadRequest(ui("action must be claim or release."))
     except DomainError as exc:
         return _service_error(exc)
     return HttpResponseRedirect(_paragraphs_url(page))
@@ -167,20 +168,20 @@ def paragraph_edit_view(request, title: str) -> HttpResponse:
         return HttpResponseNotAllowed(["POST"])
     _resolution, page = _resolve_page(request, title)
     if not can(request.user, "edit", page):
-        return HttpResponseForbidden("You may not edit this page.")
+        return HttpResponseForbidden(ui("You may not edit this page."))
     try:
         index = int(request.POST.get("paragraph_index", "-1"))
     except ValueError:
         index = -1
     if index < 0:
-        return HttpResponseBadRequest("paragraph_index is required.")
+        return HttpResponseBadRequest(ui("paragraph_index is required."))
     if request.POST.get("delete") == "1":
         operation = ParagraphOp(index=index, deleted=True)
     else:
         operation = ParagraphOp(index=index, text=request.POST.get("text", ""))
     base_revid = _submitted_base_revid(request, page)
     if base_revid is None:
-        return HttpResponseBadRequest("base_revid must be a positive integer.")
+        return HttpResponseBadRequest(ui("base_revid must be a positive integer."))
     try:
         submit_paragraph_edit(
             page_id=page.pk,
@@ -202,14 +203,14 @@ def proposal_decide_view(request, title: str, proposal_id: int) -> HttpResponse:
         return HttpResponseNotAllowed(["POST"])
     _resolution, page = _resolve_page(request, title)
     if not can(request.user, "edit", page):
-        return HttpResponseForbidden("You may not review this proposal.")
+        return HttpResponseForbidden(ui("You may not review this proposal."))
     decision = request.POST.get("decision", "")
     if decision not in {MergeDecision.ADOPTED, MergeDecision.REJECTED}:
-        return HttpResponseBadRequest("decision must be adopted or rejected.")
+        return HttpResponseBadRequest(ui("decision must be adopted or rejected."))
     try:
         item_id = int(request.POST.get("item_id", ""))
     except ValueError:
-        return HttpResponseBadRequest("item_id is required.")
+        return HttpResponseBadRequest(ui("item_id is required."))
     try:
         decide_merge_proposal(
             proposal_id=proposal_id,
@@ -228,7 +229,7 @@ def proposal_apply_view(request, title: str, proposal_id: int) -> HttpResponse:
         return HttpResponseNotAllowed(["POST"])
     _resolution, page = _resolve_page(request, title)
     if not can(request.user, "edit", page):
-        return HttpResponseForbidden("You may not apply this proposal.")
+        return HttpResponseForbidden(ui("You may not apply this proposal."))
     try:
         apply_merge_proposal(
             proposal_id=proposal_id,
@@ -248,7 +249,7 @@ def proposal_withdraw_view(request, title: str, proposal_id: int) -> HttpRespons
         return HttpResponseNotAllowed(["POST"])
     _resolution, page = _resolve_page(request, title)
     if not can(request.user, "edit", page):
-        return HttpResponseForbidden("You may not withdraw this proposal.")
+        return HttpResponseForbidden(ui("You may not withdraw this proposal."))
     try:
         withdraw_merge_proposal(
             proposal_id=proposal_id,

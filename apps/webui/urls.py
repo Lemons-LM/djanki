@@ -1,6 +1,7 @@
 """Browser-facing wiki routes."""
 
 from django.urls import path
+from django.views.generic import RedirectView
 
 from apps.webui.feeds import RecentChangesFeed
 from apps.webui.views.accounts import login_view, logout_view, register_view
@@ -14,6 +15,7 @@ from apps.webui.views.navigation import (
     watchlist_pages_view,
     watchlist_view,
 )
+from apps.webui.views.interface import all_messages_view
 from apps.webui.views.pages import edit_view, page_view, watch_view, upload_view
 from apps.webui.views.paragraphs import (
     paragraph_edit_view,
@@ -77,6 +79,7 @@ urlpatterns = [
     path("upload/", upload_view, name="wiki-upload"),
     path("search/", search_view, name="wiki-search"),
     path("special/", special_index_view, name="wiki-special-index"),
+    path("special/all-messages/", all_messages_view, name="wiki-special-all-messages"),
     path("special/user-rights/", user_rights_view, name="wiki-special-user-rights"),
     path("special/group-rights/", group_rights_view, name="wiki-special-group-rights"),
     path("special/block/", block_view, name="wiki-special-block"),
@@ -128,5 +131,9 @@ urlpatterns = [
     path("edit/<path:title>", edit_view, name="wiki-edit"),
     path("history/<path:title>", history_view, name="wiki-history"),
     path("watch/<path:title>", watch_view, name="wiki-watch"),
+    path(
+        "wiki/Special:AllMessages",
+        RedirectView.as_view(pattern_name="wiki-special-all-messages", permanent=False),
+    ),
     path("wiki/<path:title>", page_view, name="wiki-page"),
 ]

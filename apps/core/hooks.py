@@ -1,67 +1,69 @@
-"""Named synchronous hook registry for domain-service extension points."""
+"""Domain-facing hook façade over the shared typed hook registry.
+
+Core services emit lifecycle events through :func:`emit_operation`; the older
+``register_hook`` API remains as a compatibility layer for in-tree apps and for
+third-party code written before the typed plugin host existed. New code should use
+``apps.extension.plugins`` (the plugin API) or the ``hook_registry`` directly.
+"""
 
 from __future__ import annotations
 
 from typing import Any
 from collections.abc import Callable
 
-HOOK_NAMES = frozenset(
-    {
-        "operation",
-        "page.created",
-        "page.edited",
-        "page.moved",
-        "page.deleted",
-        "page.restored",
-        "page.protected",
-        "page.patrolled",
-        "user.blocked",
-        "user.unblocked",
-        "user.rights_changed",
-        "file.uploaded",
-        "file.moved",
-    }
+from common.hooks import (
+    BUILTIN_SPECS,
+    HookKind,
+    HookRegistry,
+    apply_filters,
+    emit,
+    hook_registry,
 )
 
 Hook = Callable[..., object]
-_REGISTRATIONS: dict[str, dict[str, Hook]] = {}
+
+HOOK_NAMES = frozenset(spec.name for spec in BUILTIN_SPECS if spec.kind is HookKind.ACTION)
+"""Backwards-compatible set of action hook names."""
 
 
 def register_hook(hook_name: str, registration_name: str, callback: Hook) -> None:
-    """Register or replace one named handler for a documented hook point."""
-    if hook_name not in HOOK_NAMES:
-        raise ValueError(f"Unknown hook name: {hook_name}")
-    if not registration_name.strip():
-        raise ValueError("A hook registration name is required")
-    if not callable(callback):
-        raise TypeError("Hook callbacks must be callable")
-    _REGISTRATIONS.setdefault(hook_name, {})[registration_name] = callback
+    """Register or replace one named handler for a documented action hook.
+
+    This is the pre-plugin API. It delegates to the typed registry with the
+    ``legacy`` plugin label and the default priority, so in-tree hooks and plugins
+    run through one deterministic ordering.
+    """
+    hook_registry.register(
+        hook_name,
+        registration_name,
+        callback,
+        plugin="legacy",
+    )
 
 
 def unregister_hook(hook_name: str, registration_name: str) -> bool:
     """Remove a named hook registration, returning whether one existed."""
-    if hook_name not in HOOK_NAMES:
-        raise ValueError(f"Unknown hook name: {hook_name}")
-    handlers = _REGISTRATIONS.get(hook_name)
-    if handlers is None or registration_name not in handlers:
-        return False
-    del handlers[registration_name]
-    if not handlers:
-        del _REGISTRATIONS[hook_name]
-    return True
+    return hook_registry.unregister(hook_name, registration_name)
 
 
 def dispatch_hook(hook_name: str, **context: Any) -> None:
-    """Run registered handlers synchronously in registration order."""
-    if hook_name not in HOOK_NAMES:
-        raise ValueError(f"Unknown hook name: {hook_name}")
-    for callback in _REGISTRATIONS.get(hook_name, {}).values():
-        callback(**context)
+    """Run registered handlers synchronously in priority and registration order."""
+    hook_registry.emit(hook_name, **context)
 
 
 def registered_hooks() -> dict[str, tuple[str, ...]]:
     """Return registered handler names by hook point for diagnostics."""
-    return {name: tuple(handlers) for name, handlers in _REGISTRATIONS.items()}
+    registered: dict[str, tuple[str, ...]] = {}
+    for spec_name in hook_registry.spec_names():
+        spec = hook_registry.get_spec(spec_name)
+        if spec.kind is not HookKind.ACTION:
+            continue
+        names = tuple(
+            implementation.name for implementation in hook_registry.implementations(spec_name)
+        )
+        if names:
+            registered[spec_name] = names
+    return registered
 
 
 def emit_operation(
@@ -86,3 +88,19 @@ def emit_operation(
     }
     dispatch_hook(event, **context)
     dispatch_hook("operation", **context)
+
+
+__all__ = [
+    "HOOK_NAMES",
+    "Hook",
+    "HookKind",
+    "HookRegistry",
+    "apply_filters",
+    "dispatch_hook",
+    "emit",
+    "emit_operation",
+    "hook_registry",
+    "register_hook",
+    "registered_hooks",
+    "unregister_hook",
+]

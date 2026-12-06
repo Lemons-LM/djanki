@@ -1,32 +1,32 @@
 {% extends base_template|default:"webui/base.html" %}
-{% load i18n webui_tags %}
+{% load i18n webui_tags interface_tags %}
 
-{% block title %}{% translate "Watchlist" %} — Djanki{% endblock %}
+{% block title %}{% ui "Watchlist" %} — Djanki{% endblock %}
 
 {% block content %}
 <div class="page-column">
   <header class="doc-head">
-    <h1 class="doc-title">{% translate "Watchlist" %}</h1>
-    <p class="doc-subtitle">{% translate "Changes to pages you asked to keep an eye on." %}</p>
+    <h1 class="doc-title">{% ui "Watchlist" %}</h1>
+    <p class="doc-subtitle">{% ui "Changes to pages you asked to keep an eye on." %}</p>
     <div class="doc-actions">
-      <a class="button" href="{% url 'wiki-watchlist-pages' %}">{% translate "Watched pages" %}</a>
-      <a class="button" href="{% url 'wiki-recent-changes' %}">{% translate "All recent changes" %}</a>
+      <a class="button" href="{% url 'wiki-watchlist-pages' %}">{% ui "Watched pages" %}</a>
+      <a class="button" href="{% url 'wiki-recent-changes' %}">{% ui "All recent changes" %}</a>
     </div>
   </header>
 
   <form class="form" method="get">
     <div class="inline-form">
       <div class="field">
-        <label class="field__label" for="watch-days">{% translate "Days" %}</label>
+        <label class="field__label" for="watch-days">{% ui "Days" %}</label>
         <input class="input" id="watch-days" type="number" min="1" max="3650" name="days" value="{{ filters.days }}">
       </div>
       <div class="field">
-        <label class="field__label" for="watch-limit">{% translate "Rows" %}</label>
+        <label class="field__label" for="watch-limit">{% ui "Rows" %}</label>
         <input class="input" id="watch-limit" type="number" min="1" max="500" name="limit" value="{{ filters.limit }}">
       </div>
-      <label class="field"><input type="checkbox" name="hideminor" value="1"{% if filters.hide_minor %} checked{% endif %}> {% translate "Hide minor" %}</label>
-      <label class="field"><input type="checkbox" name="hidebots" value="1"{% if filters.hide_bots %} checked{% endif %}> {% translate "Hide bots" %}</label>
-      <div class="form-actions"><button class="button" type="submit">{% translate "Apply filters" %}</button></div>
+      <label class="field"><input type="checkbox" name="hideminor" value="1"{% if filters.hide_minor %} checked{% endif %}> {% ui "Hide minor" %}</label>
+      <label class="field"><input type="checkbox" name="hidebots" value="1"{% if filters.hide_bots %} checked{% endif %}> {% ui "Hide bots" %}</label>
+      <div class="form-actions"><button class="button" type="submit">{% ui "Apply filters" %}</button></div>
     </div>
   </form>
 
@@ -35,47 +35,47 @@
       <table class="table">
         <thead>
           <tr>
-            <th scope="col">{% translate "Change" %}</th>
-            <th scope="col">{% translate "Page" %}</th>
-            <th scope="col" class="is-numeric">{% translate "Bytes" %}</th>
-            <th scope="col">{% translate "Editor" %}</th>
-            <th scope="col">{% translate "Summary" %}</th>
+            <th scope="col">{% ui "Change" %}</th>
+            <th scope="col">{% ui "Page" %}</th>
+            <th scope="col" class="is-numeric">{% ui "Bytes" %}</th>
+            <th scope="col">{% ui "Editor" %}</th>
+            <th scope="col">{% ui "Summary" %}</th>
           </tr>
         </thead>
         <tbody>
           {% for row in rows %}
             <tr>
               <td class="is-nowrap">
-                {% if row.diff_url %}<a href="{{ row.diff_url }}">{% translate "diff" %}</a>{% endif %}
-                {% if row.history_url %}<a href="{{ row.history_url }}">{% translate "hist" %}</a>{% endif %}
-                {% if row.is_new %}<span class="chip">{% translate "new" %}</span>{% endif %}
-                {% if row.revision.minor %}<span class="chip">{% translate "m" %}</span>{% endif %}
-                {% if row.revision.bot %}<span class="chip">{% translate "b" %}</span>{% endif %}
+                {% if row.diff_url %}<a href="{{ row.diff_url }}">{% ui "diff" %}</a>{% endif %}
+                {% if row.history_url %}<a href="{{ row.history_url }}">{% ui "hist" %}</a>{% endif %}
+                {% if row.is_new %}<span class="chip">{% ui "new" %}</span>{% endif %}
+                {% if row.revision.minor %}<span class="chip">{% ui "m" %}</span>{% endif %}
+                {% if row.revision.bot %}<span class="chip">{% ui "b" %}</span>{% endif %}
                 <time datetime="{{ row.revision.created_at|date:'c' }}">{{ row.revision.created_at|date:"j M Y, H:i" }}</time>
               </td>
               <td>{% if row.page_url %}<a href="{{ row.page_url }}">{{ row.page_title }}</a>{% else %}{{ row.page_title }}{% endif %}</td>
               <td class="is-numeric is-nowrap"><span class="{% if row.byte_change < 0 %}is-negative{% else %}is-positive{% endif %}">{{ row.byte_change|signed_bytes }}</span></td>
-              <td class="is-nowrap">{% if row.author_name %}<a href="{% user_contributions_url row.author_name %}">{{ row.author_name }}</a>{% else %}<span class="faint">{% translate "Unknown" %}</span>{% endif %}</td>
-              <td>{% if row.revision.comment %}{{ row.revision.comment }}{% else %}<span class="faint">{% translate "No edit summary" %}</span>{% endif %}</td>
+              <td class="is-nowrap">{% if row.author_name %}<a href="{% user_contributions_url row.author_name %}">{{ row.author_name }}</a>{% else %}<span class="faint">{% ui "Unknown" %}</span>{% endif %}</td>
+              <td>{% if row.revision.comment %}{{ row.revision.comment }}{% else %}<span class="faint">{% ui "No edit summary" %}</span>{% endif %}</td>
             </tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
-    {% translate "Newer" as prev_label %}
-    {% translate "Older" as next_label %}
+    {% ui "Newer" as prev_label %}
+    {% ui "Older" as next_label %}
     {% include "webui/_pager.html" with prev_label=prev_label next_label=next_label query_suffix=page_query %}
   {% else %}
     <div class="empty">
       {% if has_watched_pages %}
-        <span class="empty__title">{% translate "No changes to watched pages" %}</span>
-        {% translate "Your watched pages have not changed inside this window." %}
+        <span class="empty__title">{% ui "No changes to watched pages" %}</span>
+        {% ui "Your watched pages have not changed inside this window." %}
       {% else %}
-        <span class="empty__title">{% translate "No watched pages." %}</span>
-        {% translate "Open a page and choose Watch to follow its changes." %}
+        <span class="empty__title">{% ui "No watched pages." %}</span>
+        {% ui "Open a page and choose Watch to follow its changes." %}
       {% endif %}
       <div class="empty__actions">
-        <a class="button button--primary" href="{% url 'wiki-recent-changes' %}">{% translate "See what is changing" %}</a>
+        <a class="button button--primary" href="{% url 'wiki-recent-changes' %}">{% ui "See what is changing" %}</a>
       </div>
     </div>
   {% endif %}

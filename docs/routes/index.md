@@ -71,6 +71,7 @@ See [API app](../apps/api/index.md) for request/response details.
 | POST | `/i18n/setlang/` (language switch) |
 | GET | `/wiki/{title}` (`?oldid=`, `?diff=prev&oldid=`, `?diff=N&oldid=M`) |
 | GET | `/wiki/File:{name}` (file description page) |
+| GET | `/wiki/Special:AllMessages` (redirects to the message catalogue) |
 | GET | `/history/{title}` |
 | GET/POST | `/wiki/{title}?action=edit\|history\|watch` (MediaWiki compatibility) |
 | GET/POST | `/edit/{title}` (creates when missing) |
@@ -98,6 +99,7 @@ See [API app](../apps/api/index.md) for request/response details.
 | GET | `/special/statistics/` |
 | GET | `/special/version/` |
 | GET | `/special/namespaces/` |
+| GET | `/special/all-messages/?q=...` (MediaWiki-namespace interface catalogue) |
 | GET | `/special/maintenance/` |
 | POST | `/special/maintenance/<slug>/` |
 | GET/POST | `/special/user-rights/` |

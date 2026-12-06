@@ -11,7 +11,7 @@ Djanki is a MediaWiki rewrite in Django (Python >=3.12, Django >=6.0.3, GPL-3.0)
 3. MediaWiki tools/functions should remain usable on Djanki.
 4. RESTful API instead of `api.php?action=...`.
 
-The core write path (native Markdown content model, wikitext compatibility), `user`, the REST API, the MediaWiki compatibility adapter, server-rendered web UI including the `/special/` suite, revision-synchronized search, file upload/download, operation log, extension hooks, template transclusion, paragraph locks/merge proposals, the link-graph/external-link projections, the transactional outbox and the Rust parse-v1/markdown-parser/render-v1/markdown-v1/search-v1 services are implemented. The current release scope is complete; `docs/todo.md` lists deferred future goals such as Scribunto/Lua and full MediaWiki parity. The user & user-rights module (preferences, password reset/email confirmation, `Special:UserRights`, group grants with expiry, autoconfirmed promotion, patrol, block/unblock forms, contributions, and recent-changes filters/feeds) is implemented; see `docs/arch/mw-feature-survey.md` and ADR 0018.
+The core write path (native Markdown content model, wikitext compatibility), `user`, the REST API, the MediaWiki compatibility adapter, server-rendered web UI including the `/special/` suite, revision-synchronized search, file upload/download, operation log, MediaWiki-namespace interface messages, the typed hook/plugin host, template transclusion, paragraph locks/merge proposals, the link-graph/external-link projections, the transactional outbox and the Rust parse-v1/markdown-parser/render-v1/markdown-v1/search-v1 services are implemented. The current release scope is complete; `docs/todo.md` lists deferred future goals such as Scribunto/Lua and full MediaWiki parity. The user & user-rights module (preferences, password reset/email confirmation, `Special:UserRights`, group grants with expiry, autoconfirmed promotion, patrol, block/unblock forms, contributions, and recent-changes filters/feeds) is implemented; see `docs/arch/mw-feature-survey.md` and ADR 0018.
 
 ## Commands
 
@@ -28,6 +28,9 @@ uv run python manage.py rebuild_category_bindings --check
 uv run python manage.py rebuild_link_bindings --check
 uv run python manage.py relay_outbox        # deliver pending outbox events
 uv run python manage.py rebuild_file_usage --check
+uv run python manage.py rebuild_interface_messages --check
+uv run python manage.py extract_interface_messages --check  # generated {% ui %} key registry
+uv run python manage.py plugins [--hooks] [--json] [--check]
 uv run python manage.py push_search_index   # reset + push the Rust search index
 
 cargo test --manifest-path services/parser/Cargo.toml   # Rust parse-v1/render-v1
@@ -57,7 +60,7 @@ DJANGO_DB_PATH=/tmp/djanki-fresh.sqlite3 uv run python manage.py shell -c \
   "from django.contrib.auth.models import Group; print({g.name: g.permissions.count() for g in Group.objects.all()})"
 ```
 
-Expected group counts: `user: 3`, `autoconfirmed: 5`, `sysop: 11`, `interface-admin: 3`, `bot: 4`, `suppress: 2`, `bureaucrat: 2`.
+Expected group counts: `user: 3`, `autoconfirmed: 5`, `sysop: 11`, `interface-admin: 5`, `bot: 4`, `suppress: 2`, `bureaucrat: 2`.
 
 ## Settings
 
@@ -93,7 +96,8 @@ Domain responsibilities (from `docs/arch/apps.md`):
 | `special` | Operation log, `/special/` listings and maintenance actions |
 | `file` | File metadata, uploads/downloads, permissions, move events and the file-usage projection |
 | `property` | `CategoryBinding` projection and rebuild services |
-| `extension` | Synchronous named extension hooks |
+| `extension` | Typed action/filter hook contracts and the plugin host |
+| `interface` | MediaWiki-namespace interface messages, site CSS/JS and `Special:AllMessages` |
 | `template` | Bounded transclusion, parser functions/magic words and template bindings |
 
 `common/` holds cross-package helpers with no `apps.*` imports (`utils.actor_name`,
@@ -169,7 +173,14 @@ Permissions are attached to the model they govern:
 
 Django's built-in `delete_page`/`delete_file`/`view_*` permissions are also used. `apps/user/groups.py` seeds groups via a `post_migrate` receiver and the `seed_groups` command. Never seed groups from a migration.
 
-Object-level checks live in `apps/core/permissions.py` (`can()` / `require()`), combining global permissions, account state, blocks, page protection and `SiteConfig.anonymous_read`. Services call `require()`; DRF permission classes call `can()` for early rejection.
+Object-level checks live in `apps/core/permissions.py` (`can()` / `require()`), combining global permissions, account state, blocks, page protection and `SiteConfig.anonymous_read`. Services call `require()`; DRF permission classes call `can()` for early rejection. Pages in the `MediaWiki` namespace additionally require `core.edit_interface` for every modifying action; `create_page` checks it before the row exists.
+
+## Interface messages and plugins
+
+- UI text renders through `{% ui "key" %}` (`apps.interface`). The key is the English source string by default, so gettext msgids and catalogues keep working; `MediaWiki:<key>` overrides the site default and `MediaWiki:<key>/<lang>` overrides one language. `{% ui "key" "Default" name=value %}` supports dotted stable keys and parameters. Form labels use `ui_lazy`.
+- `InterfaceMessage` is a rebuildable projection synced inside the revision transaction; `rebuild_interface_messages --check` verifies it. `extract_interface_messages --check` keeps `apps/interface/contracts/messages.json` in sync with templates.
+- `MediaWiki:Common.css`/`Common.js` are injected into `base.html`; `Special:AllMessages` (`/special/all-messages/`) lists keys and overrides.
+- `common/hooks.py` declares typed action/filter/first contracts; `apps.extension.plugins` provides `Plugin`, `@hookimpl`, `PluginAPI`, entry-point discovery and `DJANKI_PLUGINS`/`DJANKI_PLUGIN_DISABLED`/`DJANKI_PLUGIN_ENTRY_POINTS`/`DJANKI_PLUGIN_STRICT`. The legacy `apps.core.hooks.register_hook` API delegates to the same registry. `manage.py plugins` introspects it.
 
 ### API
 
@@ -211,4 +222,5 @@ The old `Category`/`CategoryLog` raw-ID tables were removed.
 - Protection has no expiry notifications or dedicated log-search UI yet; cascading protection is implemented through template bindings (ADR 0009).
 - The web UI applies template transclusion and renders headings, internal links, lists and emphasis through the render-v1 contract; linked uploaded files render through an image map, including thumbnails and numeric widths. History, revision permalinks, revision diffs (`?diff=prev&oldid=`), recent changes and search are available under `/history/{title}`, `/r/{lookup}`, `/recent-changes/` and `/search/`; MediaWiki compatibility also accepts `/wiki/{title}?action=edit|history|watch`. The parser is deliberately small (redirect/link/template/section/category/image extraction plus render-v1 HTML) and is pinned by engine-neutral contracts in `docs/contracts/`; the Rust service in `services/parser` serves `POST /internal/v1/parse` and Django switches to it via `DJANKI_PARSER_SERVICE_URL`. Search scale and non-numeric image sizing are operational items; Scribunto/Lua and non-class/id table attributes are deferred future goals (`docs/todo.md`).
 - `LinkBinding`/`ExternalLinkBinding` are written inside the revision transaction and resolved against active `TitleBinding` rows; run `rebuild_link_bindings --check` after title-history surgery. The `/special/` suite is declarative (`apps/special/services/catalog/`) and applies `visible_pages` filters plus optional `required_action` permissions.
+- Interface messages cover template text and form labels; plural `{% blocktranslate %}` strings, `MediaWiki:Sidebar`, per-message protection defaults and a gadget registry remain follow-ups (ADR 0019). Plugin code is trusted in-process code: no sandbox and no runtime installation (ADR 0020).
 - A prioritized historical defect list and status update lives in `docs/todo.md`; development guides live in `docs/development/`.

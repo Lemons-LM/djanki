@@ -35,6 +35,8 @@ Legend:
 | Files | Upload, description pages, image maps, thumbnails, file history, usage | **Implemented** for storage, metadata, revisions, usage and thumbnails; file categories and non-numeric image sizing are **Gaps** |
 | Search | Full-text search, namespace filters, did-you-mean, prefix search | **Partial**: revision-synced search, prefix search and namespace-aware results; suggestions are a **Gap** |
 | Interlanguage links | Language links and language selector | **Gap** (interface language switching exists) |
+| Interface messages | `MediaWiki:` namespace, `editinterface`, language subpages, `Common.css`/`Common.js` | **Implemented** (ADR 0019); Sidebar/gadgets and plural override syntax are **Gaps** |
+| Extensions and hooks | `$wgHooks`/HookContainer, extension registration | **Implemented** as in-process typed action/filter contracts and a plugin host (ADR 0020); out-of-process extensions are **Out of scope** |
 | Page assessment / flagged revisions | Pending changes, stable versions | **Out of scope** (needs a review-queue subsystem) |
 
 ## 2. Page management

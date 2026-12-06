@@ -12,9 +12,11 @@ from apps.core.constants import SlotRole
 from apps.core.exceptions import ContentValidationError, PermissionDenied
 from apps.core.models.page import Page
 from apps.core.models.revision import Revision
+from apps.core.namespaces import MEDIAWIKI
 from apps.core.permissions import can
 from apps.core.services.revisions import get_revision_state
 from apps.search.models import SearchDocument
+from common.hooks import apply_filters
 
 
 def _primary_title(properties: dict[str, object]) -> str:
@@ -32,6 +34,11 @@ def sync_search_document(
     properties: dict[str, object],
 ) -> None:
     """Update a page's searchable snapshot within the revision transaction."""
+    if page.namespace == MEDIAWIKI:
+        # Interface messages are configuration, not content. Keep them out of
+        # results and remove any stale row left by an older projection.
+        SearchDocument.objects.filter(page=page).delete()
+        return
     state = get_revision_state(revision)
     main_text = state[SlotRole.MAIN].text
     title = _primary_title(properties)
@@ -59,8 +66,12 @@ def search_documents(*, query: str, user: object) -> QuerySet[SearchDocument]:
         return SearchDocument.objects.none()
     if not can(user, "read"):
         raise PermissionDenied("You may not search this wiki")
+    normalized_query = str(apply_filters("search.query", normalized_query, user=user)).strip()
+    if not normalized_query:
+        return SearchDocument.objects.none()
     return (
         SearchDocument.objects.select_related("page", "source_revision")
+        .exclude(page__namespace=MEDIAWIKI)
         .filter(page__is_deleted=False, page__is_suppressed=False)
         .filter(page__current_revision__suppressed=False)
         .filter(
@@ -104,6 +115,7 @@ def rebuild_search_index(*, check_only: bool = False) -> int:
 
     pages = (
         Page.objects.exclude(current_revision__isnull=True)
+        .exclude(namespace=MEDIAWIKI)
         .select_related("current_revision")
         .order_by("pk")
     )

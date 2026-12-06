@@ -1,19 +1,19 @@
 {% extends "webui/special/base.html" %}
-{% load i18n %}
+{% load i18n interface_tags %}
 
-{% block title %}{% translate "Category tree" %} — Djanki{% endblock %}
+{% block title %}{% ui "Category tree" %} — Djanki{% endblock %}
 
 {% block special %}
   <header class="doc-head">
-    <h1 class="doc-title">{% translate "Category tree" %}</h1>
-    <p class="doc-subtitle">{% translate "Categories nested the way they nest each other." %}</p>
+    <h1 class="doc-title">{% ui "Category tree" %}</h1>
+    <p class="doc-subtitle">{% ui "Categories nested the way they nest each other." %}</p>
   </header>
 
   <ul class="tree">
     {% for node in nodes %}
       {% include "webui/special/_category_node.html" with node=node %}
     {% empty %}
-      <li class="faint">{% translate "No categories." %}</li>
+      <li class="faint">{% ui "No categories." %}</li>
     {% endfor %}
   </ul>
 {% endblock %}

@@ -38,6 +38,8 @@ GROUP_PERMISSIONS = {
     ],
     "interface-admin": [
         "core.read",
+        "core.edit_page",
+        "core.move_page",
         "core.edit_interface",
         "core.edit_content_model",
     ],

@@ -1,21 +1,21 @@
 {% extends base_template|default:"webui/base.html" %}
-{% load i18n %}
+{% load i18n interface_tags %}
 
-{% block title %}{% translate "Email confirmation" %} — Djanki{% endblock %}
+{% block title %}{% ui "Email confirmation" %} — Djanki{% endblock %}
 {% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
 
 {% block content %}
 <div class="page-column page-column--narrow">
   <header class="doc-head">
-    <h1 class="doc-title">{% translate "Email confirmation" %}</h1>
+    <h1 class="doc-title">{% ui "Email confirmation" %}</h1>
   </header>
   {% if confirmed %}
-    <div class="notice notice--success" role="status">{% translate "Your email address is confirmed." %}</div>
+    <div class="notice notice--success" role="status">{% ui "Your email address is confirmed." %}</div>
   {% else %}
     <div class="notice notice--danger" role="alert">
-      {% translate "That confirmation link is invalid or has expired. Request a new one from your preferences." %}
+      {% ui "That confirmation link is invalid or has expired. Request a new one from your preferences." %}
     </div>
   {% endif %}
-  <p><a class="button button--link" href="{% url 'wiki-preferences' %}?section=email">{% translate "Back to preferences" %}</a></p>
+  <p><a class="button button--link" href="{% url 'wiki-preferences' %}?section=email">{% ui "Back to preferences" %}</a></p>
 </div>
 {% endblock %}

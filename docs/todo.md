@@ -8,6 +8,16 @@ the small follow-ups that remain unscheduled. Development guides are in
 
 ## Completed
 
+- MediaWiki-namespace interface messages and the typed plugin host (2026-12-06):
+  `apps.interface` projects `MediaWiki:<key>[/<language>]` pages into an
+  override table, resolves `{% ui %}` through gettext plus a site/language
+  fallback chain, injects `MediaWiki:Common.css`/`Common.js`, gated by
+  `core.edit_interface`, with `Special:AllMessages`, rebuild/extract commands and
+  search exclusion. `common/hooks.py` + `apps.extension` add typed action/filter
+  contracts, priorities, error policy, plugin manifests, entry-point discovery
+  and `manage.py plugins`, while the legacy hook API delegates to the same
+  registry. See [ADR 0019](arch/decisions/0019-mediawiki-namespace-interface-messages.md)
+  and [ADR 0020](arch/decisions/0020-typed-hooks-and-plugin-host.md).
 - User and user-rights module (2026-12-06): typed `UserPreferences` with profile,
   language/timezone, email, recent-changes and watchlist defaults; `GroupGrant`
   history with expiry and `sync_user_rights`; `Special:UserRights`,

@@ -7,7 +7,7 @@ from django.http import HttpRequest, HttpResponse, HttpResponseNotAllowed, HttpR
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
-from django.utils.translation import gettext as _
+from apps.interface.services.messages import ui as _
 
 from apps.core.models import SiteConfig
 from apps.user.exceptions import InvalidRegistration

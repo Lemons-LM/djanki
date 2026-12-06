@@ -1,0 +1,105 @@
+{% extends "webui/special/base.html" %}
+{% load i18n interface_tags %}
+
+{% block title %}{% ui "All messages" %} — Djanki{% endblock %}
+
+{% block special %}
+  <header class="doc-head">
+    <h1 class="doc-title">{% ui "All messages" %}</h1>
+    <p class="doc-subtitle">
+      {% ui "Almost every string in this interface can be overridden by a page in the MediaWiki namespace. Edit the page, and the change appears the next time a reader loads a page." %}
+    </p>
+  </header>
+
+  <form class="filter" method="get" action="{% url 'wiki-special-all-messages' %}" role="search">
+    <label class="visually-hidden" for="message-search">{% ui "Search messages" %}</label>
+    <input
+      class="filter__input"
+      id="message-search"
+      type="search"
+      name="q"
+      value="{{ query }}"
+      placeholder="{% ui 'Search keys or text' %}"
+      maxlength="255"
+    >
+    <button class="button" type="submit">{% ui "Search" %}</button>
+  </form>
+
+  <p class="muted">
+    {% ui "Current language" %}: <strong>{{ language|default:"—" }}</strong>.
+    {% ui "A language subpage such as MediaWiki:Edit/zh-hans overrides the site default for that language." %}
+  </p>
+
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th scope="col">{% ui "Key" %}</th>
+          <th scope="col">{% ui "Default" %}</th>
+          <th scope="col">{% ui "Current text" %}</th>
+          <th scope="col">{% ui "Source" %}</th>
+          {% if can_edit %}<th scope="col">{% ui "Actions" %}</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          <tr>
+            <th scope="row"><code>{{ row.key }}</code></th>
+            <td>{{ row.default }}</td>
+            <td>
+              {{ row.text }}
+              {% if row.is_site_asset %}<span class="chip">{% ui "site asset" %}</span>{% endif %}
+            </td>
+            <td>
+              {% if row.overridden %}
+                <span class="chip">{% if row.source_language %}MediaWiki:{{ row.key }}/{{ row.source_language }}{% else %}MediaWiki:{{ row.key }}{% endif %}</span>
+              {% else %}
+                <span class="faint">{% ui "default" %}</span>
+              {% endif %}
+            </td>
+            {% if can_edit %}
+              <td>
+                <a class="button button--link" href="{{ row.edit_url }}">
+                  {% if row.overridden %}{% ui "Edit" %}{% else %}{% ui "Create" %}{% endif %}
+                </a>
+                {% if language and not row.source_language %}
+                  <a class="button button--link" href="{{ row.language_edit_url }}">
+                    {% ui "Add language override" %}
+                  </a>
+                {% endif %}
+              </td>
+            {% endif %}
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="{% if can_edit %}5{% else %}4{% endif %}">
+              {% ui "No messages match this search." %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% include "webui/_pager.html" %}
+
+  <section class="section">
+    <h2 class="section__title">{% ui "Site assets" %}</h2>
+    <p class="muted">
+      {% ui "These pages are injected as trusted CSS and JavaScript for every visitor. Only interface administrators should edit them." %}
+    </p>
+    <ul class="listing">
+      {% for asset in assets %}
+        <li class="listing__item">
+          <code>MediaWiki:{{ asset.key }}</code>
+          <span class="listing__description">
+            {% if asset.text %}{{ asset.text|truncatechars:120 }}{% else %}{% ui "Not created yet." %}{% endif %}
+          </span>
+          {% if can_edit %}
+            <a href="{{ asset.edit_url }}">{% ui "Edit" %}</a>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endblock %}

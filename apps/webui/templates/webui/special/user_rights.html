@@ -1,12 +1,12 @@
 {% extends "webui/special/base.html" %}
-{% load i18n %}
+{% load i18n interface_tags %}
 
-{% block title %}{% translate "User rights" %} — Djanki{% endblock %}
+{% block title %}{% ui "User rights" %} — Djanki{% endblock %}
 
 {% block special %}
   <header class="doc-head">
-    <h1 class="doc-title">{% translate "User rights" %}</h1>
-    <p class="doc-subtitle">{% translate "Load an account, then add or remove groups. Every change is logged." %}</p>
+    <h1 class="doc-title">{% ui "User rights" %}</h1>
+    <p class="doc-subtitle">{% ui "Load an account, then add or remove groups. Every change is logged." %}</p>
   </header>
 
   <form class="form" method="post">
@@ -16,13 +16,13 @@
       <div class="field">
         {{ form.user.label_tag }}{{ form.user }}{{ form.user.errors }}
       </div>
-      <div class="form-actions"><button class="button" type="submit" name="lookup" value="1">{% translate "Load user" %}</button></div>
+      <div class="form-actions"><button class="button" type="submit" name="lookup" value="1">{% ui "Load user" %}</button></div>
     </div>
 
     {% if target %}
       <div class="notice" role="status">
         <span class="notice__title">{{ target.username }}</span>
-        {% translate "Groups:" %} {{ state.groups|join:", "|default:"—" }}
+        {% ui "Groups:" %} {{ state.groups|join:", "|default:"—" }}
       </div>
       <fieldset class="field">
         <legend>{{ form.add.label }}</legend>
@@ -36,32 +36,32 @@
       </fieldset>
       <div class="field">{{ form.reason.label_tag }}{{ form.reason }}{{ form.reason.errors }}</div>
       <div class="field">{{ form.expires.label_tag }}{{ form.expires }}{{ form.expires.errors }}<p class="field__hint">{{ form.expires.help_text }}</p></div>
-      <div class="form-actions"><button class="button button--primary" type="submit">{% translate "Save rights" %}</button></div>
+      <div class="form-actions"><button class="button button--primary" type="submit">{% ui "Save rights" %}</button></div>
     {% endif %}
   </form>
 
   {% if target %}
     <section class="section">
-      <h2 class="section__title">{% translate "Grant history" %}</h2>
+      <h2 class="section__title">{% ui "Grant history" %}</h2>
       {% if grants %}
         <div class="table-wrap">
           <table class="table">
-            <thead><tr><th scope="col">{% translate "Group" %}</th><th scope="col">{% translate "Granted" %}</th><th scope="col">{% translate "By" %}</th><th scope="col">{% translate "Expiry" %}</th><th scope="col">{% translate "State" %}</th></tr></thead>
+            <thead><tr><th scope="col">{% ui "Group" %}</th><th scope="col">{% ui "Granted" %}</th><th scope="col">{% ui "By" %}</th><th scope="col">{% ui "Expiry" %}</th><th scope="col">{% ui "State" %}</th></tr></thead>
             <tbody>
               {% for grant in grants %}
                 <tr>
                   <td>{{ grant.group.name }}</td>
                   <td class="is-nowrap">{{ grant.granted_at|date:"j M Y, H:i" }}</td>
                   <td>{{ grant.granted_by_name|default:"—" }}</td>
-                  <td class="is-nowrap">{% if grant.expires_at %}{{ grant.expires_at|date:"j M Y, H:i" }}{% else %}{% translate "indefinite" %}{% endif %}</td>
-                  <td>{% if grant.is_active %}<span class="chip">{% translate "active" %}</span>{% else %}<span class="faint">{% translate "inactive" %}</span>{% endif %}</td>
+                  <td class="is-nowrap">{% if grant.expires_at %}{{ grant.expires_at|date:"j M Y, H:i" }}{% else %}{% ui "indefinite" %}{% endif %}</td>
+                  <td>{% if grant.is_active %}<span class="chip">{% ui "active" %}</span>{% else %}<span class="faint">{% ui "inactive" %}</span>{% endif %}</td>
                 </tr>
               {% endfor %}
             </tbody>
           </table>
         </div>
       {% else %}
-        <p class="muted">{% translate "No grant history." %}</p>
+        <p class="muted">{% ui "No grant history." %}</p>
       {% endif %}
     </section>
   {% endif %}

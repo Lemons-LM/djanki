@@ -10,7 +10,7 @@ from django.db.models import Count
 from django.http import HttpRequest, HttpResponse, HttpResponseForbidden
 from django.shortcuts import redirect, render
 from django.urls import reverse
-from django.utils.translation import gettext as _
+from apps.interface.services.messages import ui as _
 
 from apps.core.permissions import can
 from apps.user.exceptions import InvalidBlock, InvalidUserRights

@@ -25,7 +25,7 @@ from apps.core.exceptions import (
     RevisionNotFound,
     TitleConflict,
 )
-from apps.core.namespaces import CATEGORY, FILE, namespace_name
+from apps.core.namespaces import CATEGORY, FILE, MEDIAWIKI, namespace_name
 from apps.core.permissions import can, can_review_suppressed
 from apps.core.services.diff import diff_revisions
 from apps.core.services.pages import create_page, edit_page
@@ -39,9 +39,11 @@ from apps.property.selectors import category_members
 from apps.user.services.watchlist import is_watching, unwatch_page, watch_page
 from apps.template.services.transclusion import expand_templates
 
+from apps.interface.services.messages import ui
 from apps.webui.forms import EditPageForm, UploadFileForm
 from apps.webui.links import wiki_edit_url
 from apps.webui.seo import article_json_ld, plain_text_summary
+from common.hooks import apply_filters
 
 
 def page_view(request, title: str) -> HttpResponse:
@@ -138,6 +140,14 @@ def page_view(request, title: str) -> HttpResponse:
         content = render_markdown_text(main_text, image_map=images)
     else:
         content = render_wikitext(main_text, image_map=images)
+    content = str(
+        apply_filters(
+            "render.html",
+            content,
+            page=page,
+            content_model=main_slot.content_model,
+        )
+    )
     watching = is_watching(user=request.user, page=page)
     category_rows = []
     if page.namespace == CATEGORY and page.primary_title:
@@ -214,7 +224,7 @@ def edit_view(request, title: str) -> HttpResponse:
     if request.method == "GET" and (resolution.is_alias or resolution.is_redirect):
         return HttpResponsePermanentRedirect(wiki_edit_url(canonical_title))
     if not can(request.user, "edit", page):
-        return HttpResponseForbidden("You do not have permission to edit this page.")
+        return HttpResponseForbidden(ui("You do not have permission to edit this page."))
 
     revision = page.current_revision
     if revision is None:
@@ -251,7 +261,7 @@ def edit_view(request, title: str) -> HttpResponse:
         form.add_error(None, exc.message)
         return _render_edit_form(request, canonical_title, form, status=400)
     except PermissionDenied:
-        return HttpResponseForbidden("You do not have permission to edit this page.")
+        return HttpResponseForbidden(ui("You do not have permission to edit this page."))
 
     return HttpResponseRedirect(reverse("wiki-page", kwargs={"title": canonical_title}))
 
@@ -354,7 +364,7 @@ def watch_view(request, title: str) -> HttpResponse:
     if not can(request.user, "read", page):
         raise Http404
     if not request.user.is_authenticated:
-        return HttpResponseForbidden("Sign in to manage your watchlist")
+        return HttpResponseForbidden(ui("Sign in to manage your watchlist"))
     if request.POST.get("action") == "unwatch":
         unwatch_page(user=request.user, page=page)
     else:
@@ -373,7 +383,9 @@ def _missing_edit_view(request, title: str) -> HttpResponse:
     except InvalidTitle as exc:
         raise Http404 from exc
     if not can(request.user, "edit"):
-        return HttpResponseForbidden("You do not have permission to create pages.")
+        return HttpResponseForbidden(ui("You do not have permission to create pages."))
+    if normalized.namespace == MEDIAWIKI and not can(request.user, "edit_interface"):
+        return HttpResponseForbidden(ui("You do not have permission to edit the interface."))
 
     if request.method == "GET":
         form = EditPageForm(initial={"main": "", "base_revid": 0})
@@ -395,7 +407,7 @@ def _missing_edit_view(request, title: str) -> HttpResponse:
         form.add_error(None, exc.message if hasattr(exc, "message") else str(exc))
         return _render_edit_form(request, normalized.full_title, form, status=400)
     except PermissionDenied:
-        return HttpResponseForbidden("You do not have permission to create pages.")
+        return HttpResponseForbidden(ui("You do not have permission to create pages."))
     return HttpResponseRedirect(reverse("wiki-page", kwargs={"title": normalized.full_title}))
 
 
@@ -404,7 +416,7 @@ def upload_view(request) -> HttpResponse:
     if request.method not in ("GET", "POST"):
         return HttpResponseNotAllowed(["GET", "POST"])
     if not request.user.is_authenticated or not can(request.user, "upload"):
-        return HttpResponseForbidden("You do not have permission to upload files.")
+        return HttpResponseForbidden(ui("You do not have permission to upload files."))
 
     context = {"form": UploadFileForm(), "max_bytes": settings.MAX_FILE_UPLOAD_BYTES}
     if request.method == "GET":

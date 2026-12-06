@@ -253,27 +253,30 @@ the fragment layer is an optimisation for the browser, never the only rendering.
 
 ## Internationalization
 
-Templates and forms are marked with `gettext`. `LANGUAGES` ships English and Simplified
-Chinese; `locale/zh_Hans/LC_MESSAGES/django.po` holds 241 messages with
-`nplurals=1` (Chinese has one plural form). The switcher is a POST to
-`set_language` that carries `next`, so the reader stays where they were. Dates are
-rendered through Django's localized `date` filter, and language-sensitive numerals use
-`tabular-nums`.
+Templates render interface text through `{% ui %}`, which layers the
+MediaWiki-namespace overrides of `apps.interface` over the same gettext catalogues
+described in [ADR 0019](../../arch/decisions/0019-mediawiki-namespace-interface-messages.md).
+The English source string remains the gettext msgid, and `ui_lazy` gives form labels
+the same runtime resolution. `LANGUAGES` ships English and Simplified Chinese;
+`locale/zh_Hans/LC_MESSAGES/django.po` holds 241 messages with `nplurals=1` (Chinese
+has one plural form). The switcher is a POST to `set_language` that carries `next`, so
+the reader stays where they were. Dates are rendered through Django's localized
+`date` filter, and language-sensitive numerals use `tabular-nums`.
 
 ## Extension seams
 
 Two things a MediaWiki site customises on its own are designed into the shell rather
 than bolted on later:
 
-- **Site-wide CSS and JS** (`MediaWiki:Common.css`, `MediaWiki:Common.js`,
-  `MediaWiki:Gadget-*.css/js`): `base.html` exposes `{% block site_styles %}`,
-  `{% block site_scripts %}` and `{% block head_extra %}`. The intended source is the
-  existing `MediaWiki` namespace — a page's main slot rendered with its own content
-  type — not a hard-coded file. A gadget registry is future work; the seam is here.
+- **Interface text and site assets** (`MediaWiki:*`): `apps.interface` resolves
+  message overrides from namespace 8, and `base.html` injects
+  `MediaWiki:Common.css` and `MediaWiki:Common.js` into the `site_styles` and
+  `site_scripts` blocks. `{% block head_extra %}` stays available for a future
+  gadget registry. Editing the pages requires `core.edit_interface`.
 - **Sidebar** (`MediaWiki:Sidebar`): navigation lives in `webui/_site_nav.html`, one
   partial rendered into both the desktop sidebar and the header menu. A site-editable
-  sidebar replaces that partial's contents; the containers, breakpoints and the
-  `aria-current` logic stay as they are.
+  sidebar can replace that partial's contents; the containers, breakpoints and the
+  `aria-current` logic stay as they are. This parser is not implemented yet.
 
 The sidebar slot is reserved in the responsive grid (12.5rem at ≥80rem, header menu
 below), so adding entries or replacing the tree with site-defined sections does not

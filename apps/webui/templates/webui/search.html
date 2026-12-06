@@ -1,18 +1,18 @@
 {% extends base_template|default:"webui/base.html" %}
-{% load i18n %}
+{% load i18n interface_tags %}
 
-{% block title %}{% translate "Search" %} — Djanki{% endblock %}
+{% block title %}{% ui "Search" %} — Djanki{% endblock %}
 
 {% block content %}
 <div class="page-column">
   <header class="doc-head">
-    <h1 class="doc-title">{% translate "Search" %}</h1>
+    <h1 class="doc-title">{% ui "Search" %}</h1>
     {% if query %}
       <p class="doc-subtitle">
         {% blocktranslate count counter=page_obj.paginator.count with term=query %}{{ counter }} page matches “{{ term }}”{% plural %}{{ counter }} pages match “{{ term }}”{% endblocktranslate %}
       </p>
     {% else %}
-      <p class="doc-subtitle">{% translate "Type in the search field above to look through page titles and text." %}</p>
+      <p class="doc-subtitle">{% ui "Type in the search field above to look through page titles and text." %}</p>
     {% endif %}
   </header>
 
@@ -28,16 +28,16 @@
       {% endfor %}
     </ul>
     {% with encoded=query|urlencode %}
-      {% translate "Previous" as prev_label %}
-      {% translate "Next" as next_label %}
+      {% ui "Previous" as prev_label %}
+      {% ui "Next" as next_label %}
       {% include "webui/_pager.html" with prev_label=prev_label next_label=next_label query_prefix="q="|add:encoded|add:"&" %}
     {% endwith %}
   {% elif query %}
     <div class="empty">
-      <span class="empty__title">{% blocktranslate %}Nothing matches “{{ query }}”{% endblocktranslate %}</span>
-      {% translate "Check the spelling, try fewer words, or start the page yourself." %}
+      <span class="empty__title">{% ui "Nothing matches “%(query)s”" query=query %}</span>
+      {% ui "Check the spelling, try fewer words, or start the page yourself." %}
       <div class="empty__actions">
-        <a class="button button--primary" href="{% url 'wiki-page' title=query %}">{% blocktranslate %}Create “{{ query }}”{% endblocktranslate %}</a>
+        <a class="button button--primary" href="{% url 'wiki-page' title=query %}">{% ui "Create “%(query)s”" query=query %}</a>
       </div>
     </div>
   {% endif %}

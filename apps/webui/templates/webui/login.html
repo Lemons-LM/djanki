@@ -1,20 +1,20 @@
 {% extends base_template|default:"webui/base.html" %}
-{% load i18n %}
+{% load i18n interface_tags %}
 
-{% block title %}{% translate "Sign in" %} — Djanki{% endblock %}
-{% block og_title %}{% translate "Sign in" %}{% endblock %}
+{% block title %}{% ui "Sign in" %} — Djanki{% endblock %}
+{% block og_title %}{% ui "Sign in" %}{% endblock %}
 {% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
 
 {% block content %}
 <div class="page-column page-column--narrow">
   <header class="doc-head">
-    <h1 class="doc-title">{% translate "Sign in" %}</h1>
-    <p class="doc-subtitle">{% translate "Every save is signed. Signing in puts your name on yours." %}</p>
+    <h1 class="doc-title">{% ui "Sign in" %}</h1>
+    <p class="doc-subtitle">{% ui "Every save is signed. Signing in puts your name on yours." %}</p>
   </header>
 
   {% if form.non_field_errors %}
     <div class="notice notice--danger" role="alert">
-      <span class="notice__title">{% translate "Could not sign you in" %}</span>
+      <span class="notice__title">{% ui "Could not sign you in" %}</span>
       {{ form.non_field_errors }}
     </div>
   {% endif %}
@@ -33,8 +33,8 @@
       {{ form.password.errors }}
     </div>
     <div class="form-actions">
-      <button class="button button--primary" type="submit">{% translate "Sign in" %}</button>
-      <a class="button button--link" href="{% url 'wiki-register' %}">{% translate "Create an account" %}</a>
+      <button class="button button--primary" type="submit">{% ui "Sign in" %}</button>
+      <a class="button button--link" href="{% url 'wiki-register' %}">{% ui "Create an account" %}</a>
     </div>
   </form>
 </div>
