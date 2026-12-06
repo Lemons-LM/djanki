@@ -287,20 +287,15 @@ class EmailUserForm(forms.Form):
 
 
 class UserRightsForm(forms.Form):
-    """Add and remove groups for one account."""
+    """Set the groups for one account."""
 
     user = forms.CharField(
         label=_("Username"),
         max_length=150,
         widget=forms.TextInput(attrs={"class": "input", "autocomplete": "off"}),
     )
-    add = forms.MultipleChoiceField(
-        label=_("Add groups"),
-        required=False,
-        widget=forms.CheckboxSelectMultiple,
-    )
-    remove = forms.MultipleChoiceField(
-        label=_("Remove groups"),
+    groups = forms.MultipleChoiceField(
+        label=_("Groups"),
         required=False,
         widget=forms.CheckboxSelectMultiple,
     )
@@ -321,8 +316,7 @@ class UserRightsForm(forms.Form):
         """Populate the group choices the acting account may change."""
         super().__init__(*args, **kwargs)
         choices = [(option["name"], option["label"]) for option in assignable_group_options(actor)]
-        cast(forms.MultipleChoiceField, self.fields["add"]).choices = choices
-        cast(forms.MultipleChoiceField, self.fields["remove"]).choices = choices
+        cast(forms.MultipleChoiceField, self.fields["groups"]).choices = choices
 
     def clean_expires(self):
         """Reject an expiry in the past."""
@@ -330,14 +324,6 @@ class UserRightsForm(forms.Form):
         if expires is not None and expires <= timezone.now():
             raise forms.ValidationError(_("The expiry must be in the future."))
         return expires
-
-    def clean(self):
-        """Reject a group selected for both addition and removal."""
-        cleaned = super().clean() or {}
-        overlap = set(cleaned.get("add") or ()) & set(cleaned.get("remove") or ())
-        if overlap:
-            raise forms.ValidationError(_("A group cannot be added and removed at the same time."))
-        return cleaned
 
 
 class BlockForm(forms.Form):

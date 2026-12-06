@@ -6,55 +6,98 @@
 {% block special %}
   <header class="doc-head">
     <h1 class="doc-title">{% ui "User rights" %}</h1>
-    <p class="doc-subtitle">{% ui "Load an account, then add or remove groups. Every change is logged." %}</p>
   </header>
 
-  <form class="form" method="post">
-    {% csrf_token %}
-    {% if form.non_field_errors %}<div class="notice notice--danger" role="alert">{{ form.non_field_errors }}</div>{% endif %}
-    <div class="inline-form">
-      <div class="field">
-        {{ form.user.label_tag }}{{ form.user }}{{ form.user.errors }}
-      </div>
-      <div class="form-actions"><button class="button" type="submit" name="lookup" value="1">{% ui "Load user" %}</button></div>
+  <form class="filter" method="get">
+    <div class="field">
+      <label class="field__label" for="rights-user">{% ui "Username" %}</label>
+      <input class="input" id="rights-user" name="user" value="{{ username }}" autocomplete="off">
     </div>
-
-    {% if target %}
-      <div class="notice" role="status">
-        <span class="notice__title">{{ target.username }}</span>
-        {% ui "Groups:" %} {{ state.group_labels|join:", "|default:"—" }}
-      </div>
-      <fieldset class="field">
-        <legend>{{ form.add.label }}</legend>
-        {{ form.add }}
-        {{ form.add.errors }}
-      </fieldset>
-      <fieldset class="field">
-        <legend>{{ form.remove.label }}</legend>
-        {{ form.remove }}
-        {{ form.remove.errors }}
-      </fieldset>
-      <div class="field">{{ form.reason.label_tag }}{{ form.reason }}{{ form.reason.errors }}</div>
-      <div class="field">{{ form.expires.label_tag }}{{ form.expires }}{{ form.expires.errors }}<p class="field__hint">{{ form.expires.help_text }}</p></div>
-      <div class="form-actions"><button class="button button--primary" type="submit">{% ui "Save rights" %}</button></div>
-    {% endif %}
+    <button class="button" type="submit">{% ui "Load user" %}</button>
   </form>
 
+  {% if username and not target %}
+    <div class="notice notice--attention" role="status">
+      {% ui "No account by that name." %}
+    </div>
+  {% endif %}
+
+  {% if form.non_field_errors or form.user.errors %}
+    <div class="notice notice--danger" role="alert">
+      {{ form.non_field_errors }}
+      {{ form.user.errors }}
+    </div>
+  {% endif %}
+
   {% if target %}
+    <section class="section">
+      <h2 class="section__title">{{ target.username }}</h2>
+      <div class="rc-badges">
+        {% for label in state.group_labels %}
+          <span class="chip">{{ label }}</span>
+        {% empty %}
+          <span class="faint">{% ui "No groups." %}</span>
+        {% endfor %}
+      </div>
+    </section>
+
+    <form class="form" method="post">
+      {% csrf_token %}
+      <input type="hidden" name="user" value="{{ target.username }}">
+
+      <fieldset class="choice-grid">
+        <legend class="visually-hidden">{% ui "Groups" %}</legend>
+        {% for option in group_options %}
+          <label class="choice">
+            <input type="checkbox" name="groups" value="{{ option.name }}"{% if option.selected %} checked{% endif %}>
+            <span class="choice__title">{{ option.label }}</span>
+            <span class="choice__description">{{ option.description }}</span>
+          </label>
+        {% empty %}
+          <p class="muted">{% ui "No groups are available to you." %}</p>
+        {% endfor %}
+      </fieldset>
+      {{ form.groups.errors }}
+
+      <div class="field">
+        {{ form.reason.label_tag }}
+        {{ form.reason }}
+        {{ form.reason.errors }}
+      </div>
+      <div class="field">
+        {{ form.expires.label_tag }}
+        {{ form.expires }}
+        {{ form.expires.errors }}
+        <p class="field__hint">{{ form.expires.help_text }}</p>
+      </div>
+
+      <div class="form-actions">
+        <button class="button button--primary" type="submit">{% ui "Save rights" %}</button>
+      </div>
+    </form>
+
     <section class="section">
       <h2 class="section__title">{% ui "Grant history" %}</h2>
       {% if grants %}
         <div class="table-wrap">
           <table class="table">
-            <thead><tr><th scope="col">{% ui "Group" %}</th><th scope="col">{% ui "Granted" %}</th><th scope="col">{% ui "By" %}</th><th scope="col">{% ui "Expiry" %}</th><th scope="col">{% ui "State" %}</th></tr></thead>
+            <thead>
+              <tr>
+                <th scope="col">{% ui "Group" %}</th>
+                <th scope="col">{% ui "Granted" %}</th>
+                <th scope="col">{% ui "By" %}</th>
+                <th scope="col">{% ui "Expiry" %}</th>
+                <th scope="col">{% ui "State" %}</th>
+              </tr>
+            </thead>
             <tbody>
-              {% for grant in grants %}
+              {% for row in grants %}
                 <tr>
-                  <td>{{ grant.group.name }}</td>
-                  <td class="is-nowrap">{{ grant.granted_at|date:"j M Y, H:i" }}</td>
-                  <td>{{ grant.granted_by_name|default:"—" }}</td>
-                  <td class="is-nowrap">{% if grant.expires_at %}{{ grant.expires_at|date:"j M Y, H:i" }}{% else %}{% ui "indefinite" %}{% endif %}</td>
-                  <td>{% if grant.is_active %}<span class="chip">{% ui "active" %}</span>{% else %}<span class="faint">{% ui "inactive" %}</span>{% endif %}</td>
+                  <td>{{ row.group_label }}</td>
+                  <td class="is-nowrap">{{ row.grant.granted_at|date:"Y-m-d H:i" }}</td>
+                  <td>{{ row.grant.granted_by_name|default:"—" }}</td>
+                  <td class="is-nowrap">{% if row.grant.expires_at %}{{ row.grant.expires_at|date:"Y-m-d H:i" }}{% else %}{% ui "indefinite" %}{% endif %}</td>
+                  <td>{% if row.grant.is_active %}<span class="chip">{% ui "active" %}</span>{% else %}<span class="faint">{% ui "inactive" %}</span>{% endif %}</td>
                 </tr>
               {% endfor %}
             </tbody>

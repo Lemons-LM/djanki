@@ -1587,6 +1587,56 @@
     color: var(--ink-2);
   }
 
+  /* A checkable set of options, each with a title and a one-line scope. */
+  .choice-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    gap: var(--s2);
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .choice {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--s1) var(--s2);
+    padding: var(--s3);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-control);
+    background: var(--surface);
+    cursor: pointer;
+    transition: border-color var(--duration) var(--ease);
+  }
+
+  .choice input {
+    margin-block-start: 0.2rem;
+  }
+
+  .choice__title {
+    color: var(--ink);
+    font-weight: 500;
+  }
+
+  .choice__description {
+    grid-column: 2;
+    color: var(--ink-2);
+    font-size: var(--text-xs);
+    line-height: var(--lh-ui);
+  }
+
+  .choice:hover {
+    border-color: var(--rule-2);
+  }
+
+  .choice:has(input:checked) {
+    border-color: var(--link);
+  }
+
+  .choice:has(input:checked) .choice__title {
+    color: var(--link);
+  }
+
   /* A GET filter bar: one growing control and the action that applies it. */
   .filter {
     display: flex;

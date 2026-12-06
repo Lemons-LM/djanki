@@ -269,6 +269,13 @@ a secondary action right.
 A checkbox and its label on one baseline, 13px UI text, muted ink. The native control
 keeps its keyboard behaviour and the global focus ring.
 
+### `.choice-grid`, `.choice`, `.choice__title`, `.choice__description`
+
+A checkable set of options, used by `Special:UserRights` for groups. An auto-fit grid
+of bordered labels; each label holds a checkbox, a title and a one-line description.
+The selected option gets the link border; the checkbox itself carries the state, so
+colour is never the only channel.
+
 ### `.filter`, `.filter__input`
 
 A GET filter bar: one growing control and the action that applies it. `.filter .field`

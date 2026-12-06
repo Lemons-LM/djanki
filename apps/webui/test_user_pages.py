@@ -159,7 +159,7 @@ def test_special_user_rights_and_group_rights(user, plain_user):
     page = client.get(f"/special/user-rights/?user={plain_user.username}")
     saved = client.post(
         "/special/user-rights/",
-        {"user": plain_user.username, "add": ["sysop"], "reason": "trusted"},
+        {"user": plain_user.username, "groups": ["sysop"], "reason": "trusted"},
     )
     matrix = client.get("/special/group-rights/")
 
@@ -184,7 +184,7 @@ def test_sysop_can_manage_user_rights(plain_user):
     page = client.get(f"/special/user-rights/?user={plain_user.username}")
     saved = client.post(
         "/special/user-rights/",
-        {"user": plain_user.username, "add": ["bot"], "reason": "trusted"},
+        {"user": plain_user.username, "groups": ["bot"], "reason": "trusted"},
     )
 
     assert page.status_code == 200
@@ -208,6 +208,24 @@ def test_sysop_user_rights_form_hides_privileged_groups(plain_user):
     assert "Bots" in body
     assert "Bureaucrats" not in body
     assert 'value="sysop"' not in body
+
+
+def test_user_rights_saves_the_checked_set(user, plain_user):
+    """Unchecking a group removes it; the checked set is the new state."""
+    from apps.user.services.rights import change_user_groups
+
+    change_user_groups(target=plain_user, actor=user, add=["sysop", "bot"])
+    client = Client()
+    client.force_login(user)
+
+    response = client.post(
+        "/special/user-rights/",
+        {"user": plain_user.username, "groups": ["sysop"], "reason": "cleanup"},
+    )
+
+    assert response.status_code == 302
+    assert plain_user.groups.filter(name="sysop").exists()
+    assert not plain_user.groups.filter(name="bot").exists()
 
 
 def test_block_and_unblock_pages(user, plain_user):
