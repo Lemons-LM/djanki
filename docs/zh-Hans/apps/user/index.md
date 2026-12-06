@@ -51,6 +51,9 @@ API：
 生成，仅在创建响应中显示，并且仅以 Django 密码哈希形式存储。凭据管理需要
 `user.change_user_rights`；目标用户必须持有 `user.bot`。
 
+`Special:UserRights` 展示一组可勾选的可分配用户组。保存时把勾选集合与当前成员关系
+比较，把差异发送给 `change_user_groups`；不再有独立的添加/移除列表。
+
 OAuth2 访问令牌使用 RFC 7662 风格的 introspection。需同时配置
 `DJANKI_OAUTH2_INTROSPECTION_URL`、`DJANKI_OAUTH2_CLIENT_ID` 和
 `DJANKI_OAUTH2_CLIENT_SECRET`。生产设置要求 HTTPS 的 introspection URL；只有通过

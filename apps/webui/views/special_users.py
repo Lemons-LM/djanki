@@ -32,7 +32,7 @@ def _forbidden(message: str) -> HttpResponse:
 
 
 def user_rights_view(request: HttpRequest) -> HttpResponse:
-    """Load an account, show its groups and apply additions/removals."""
+    """Load an account, show its groups and save the checked set."""
     if not can(request.user, "change_user_rights"):
         return _forbidden(_("You may not change user rights."))
 
@@ -42,17 +42,27 @@ def user_rights_view(request: HttpRequest) -> HttpResponse:
         if username
         else None
     )
+    allowed = {option["name"] for option in assignable_group_options(request.user)}
+    current: set[str] = set()
+    selected: set[str] = set()
+    if target is not None:
+        current = set(target.groups.filter(name__in=allowed).values_list("name", flat=True))
+        selected = current
+
     if request.method == "POST":
         form = UserRightsForm(request.POST, actor=request.user)
         if target is None:
             form.add_error("user", _("No such account."))
         elif form.is_valid():
+            selected = set(form.cleaned_data["groups"])
+            add = selected - current
+            remove = current - selected
             try:
                 change_user_groups(
                     target=target,
                     actor=request.user,
-                    add=form.cleaned_data["add"],
-                    remove=form.cleaned_data["remove"],
+                    add=add,
+                    remove=remove,
                     reason=form.cleaned_data["reason"],
                     expires_at=form.cleaned_data["expires"],
                 )
@@ -61,29 +71,49 @@ def user_rights_view(request: HttpRequest) -> HttpResponse:
             else:
                 messages.success(request, _("The user rights were changed."))
                 return redirect(f"{reverse('wiki-special-user-rights')}?user={target.username}")
+        else:
+            selected = set(request.POST.getlist("groups"))
     else:
         form = UserRightsForm(
-            initial={"user": target.username} if target is not None else {},
+            initial=(
+                {"user": target.username, "groups": sorted(selected)} if target is not None else {}
+            ),
             actor=request.user,
         )
 
+    group_options = [
+        {**option, "selected": option["name"] in selected}
+        for option in assignable_group_options(request.user)
+    ]
     state = user_rights_state(target) if target is not None else None
-    grants = (
+    grant_query = (
         GroupGrant.objects.filter(user=target)
         .select_related("group", "granted_by", "revoked_by")
         .order_by("-granted_at", "-id")[:50]
         if target is not None
         else []
     )
+    grants = [
+        {
+            "grant": grant,
+            "group_label": (
+                gettext(GROUP_METADATA[grant.group.name].label)
+                if grant.group.name in GROUP_METADATA
+                else grant.group.name
+            ),
+        }
+        for grant in grant_query
+    ]
     return render(
         request,
         "webui/special/user_rights.html",
         {
             "form": form,
             "target": target,
+            "username": username,
             "state": state,
             "grants": grants,
-            "group_options": assignable_group_options(request.user),
+            "group_options": group_options,
         },
     )
 

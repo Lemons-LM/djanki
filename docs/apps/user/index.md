@@ -163,6 +163,10 @@ secret is generated server-side, displayed only in the creation response, and st
 only as a Django password hash. Credential management requires
 `user.change_user_rights`; the target user must hold `user.bot`.
 
+`Special:UserRights` presents one checked set of assignable groups. Saving compares
+the checked set with the current membership and sends the difference to
+`change_user_groups`; there are no separate add/remove lists.
+
 OAuth2 access tokens use RFC 7662-style introspection. Configure
 `DJANKI_OAUTH2_INTROSPECTION_URL`, `DJANKI_OAUTH2_CLIENT_ID`, and
 `DJANKI_OAUTH2_CLIENT_SECRET` together. Production settings require an HTTPS

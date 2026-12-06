@@ -247,6 +247,12 @@ placeholder 和当前查询。输入框高 36px，共享控件 token。
 
 复选框和标签在同一基线，13px 界面文字，柔和墨色。原生控件保留键盘行为和全局焦点环。
 
+### `.choice-grid`, `.choice`, `.choice__title`, `.choice__description`
+
+可勾选的选项集合，`Special:UserRights` 用它展示用户组。带边框标签的自适应网格；
+每个标签包含复选框、标题和一行描述。选中的选项获得链接色边框；状态由复选框本身
+承载，所以颜色绝不是唯一通道。
+
 ### `.filter`, `.filter__input`
 
 GET 过滤栏：一个可增长控件和应用它的操作。`.filter .field` 是增长的 flex 项；
