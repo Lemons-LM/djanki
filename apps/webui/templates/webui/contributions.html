@@ -7,7 +7,6 @@
 <div class="page-column">
   <header class="doc-head">
     <h1 class="doc-title">{% if profile %}<a href="{% user_page_url identifier %}">{{ identifier }}</a>{% else %}{{ identifier }}{% endif %}</h1>
-    <p class="doc-subtitle">{% ui "Contributions" %}</p>
     <div class="doc-actions">
       {% if profile %}
         <a class="button" href="{% user_page_url identifier %}">{% ui "User page" %}</a>

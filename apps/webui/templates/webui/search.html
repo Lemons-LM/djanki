@@ -11,8 +11,6 @@
       <p class="doc-subtitle">
         {% blocktranslate count counter=page_obj.paginator.count with term=query %}{{ counter }} page matches “{{ term }}”{% plural %}{{ counter }} pages match “{{ term }}”{% endblocktranslate %}
       </p>
-    {% else %}
-      <p class="doc-subtitle">{% ui "Type in the search field above to look through page titles and text." %}</p>
     {% endif %}
   </header>
 

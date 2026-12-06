@@ -7,7 +7,6 @@
 <div class="page-column">
   <header class="doc-head">
     <h1 class="doc-title">{% ui "Recent changes" %}</h1>
-    <p class="doc-subtitle">{% ui "Every save across the wiki, newest first." %}</p>
     <div class="doc-actions">
       <a class="button" href="{% url 'wiki-recent-changes-feed' %}">{% ui "RSS feed" %}</a>
       {% if last_visit and filters.days %}
