@@ -115,12 +115,6 @@ takes over.
 
 ## Reading surface
 
-### `.masthead`, `.masthead__title`, `.masthead__lede`, `.masthead__search`, `.masthead__input`
-
-The home page's first screen: site name, page/save counts, and a search field whose
-submit button is the page's primary action. The lede is data (counts), not an
-explanation. The input is 40px tall.
-
 ### `.running-head`, `.running-head__pair`
 
 The page's colophon above the title: labelled pairs (last edited, editor, revisions)
@@ -220,7 +214,7 @@ without month-name translation, and chips use words (`new`, `minor`, `bot`,
 
 ### `.columns`
 
-A two-column grid for short, scannable groups (home browse links, special indexes).
+A two-column grid for short, scannable groups (special-page indexes and similar).
 Collapses to one column at ≤40rem.
 
 ## Feedback

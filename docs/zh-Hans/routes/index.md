@@ -56,7 +56,7 @@
 | POST | `/internal/v1/parse`（共享内部令牌） |
 | GET | `/internal/v1/search`（共享内部令牌） |
 | GET/POST | `/api.php` |
-| GET | `/`（站点首页：报头、搜索、最近保存、浏览链接） |
+| GET | `/`（重定向到 `MediaWiki:Mainpage` 指定的主页面） |
 | GET/POST | `/login/` |
 | POST | `/logout/` |
 | GET/POST | `/register/` |

@@ -56,7 +56,7 @@ See [API app](../apps/api/index.md) for request/response details.
 | POST | `/internal/v1/parse` (shared internal token) |
 | GET | `/internal/v1/search` (shared internal token) |
 | GET/POST | `/api.php` |
-| GET | `/` (site home: masthead, search, recent saves, browse links) |
+| GET | `/` (redirects to the main page named by `MediaWiki:Mainpage`) |
 | GET/POST | `/login/` |
 | POST | `/logout/` |
 | GET/POST | `/register/` |

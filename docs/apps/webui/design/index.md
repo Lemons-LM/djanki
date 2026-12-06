@@ -32,6 +32,10 @@ language is a preference, not a daily action. A reader who needs another interfa
 language changes it in Preferences; `MediaWiki:` messages resolve in the wiki's
 configured language, with per-language subpages kept as an advanced capability.
 
+The site root is not a separate homepage. `/` redirects to the wiki's main page; the
+title comes from `MediaWiki:Mainpage` (default "Main Page"), so the home is an
+ordinary document with a title, history and edit actions.
+
 ## The thesis: a document with a living margin
 
 A wiki's material is *text and its lineage*. Djanki goes further than MediaWiki: the
@@ -153,7 +157,6 @@ not in the interface. The class API, markup and states are in
 | **Account slot** | Signing in is what puts a name on a save. | Right of the search field, lowest prominence — most readers are anonymous. | Readers cannot tell whether their edits will be attributed. |
 | **Menu disclosure (`≡`)** | Carries the navigation below the sidebar breakpoint. | Header, only when the sidebar is not shown. | Narrow viewports lose every destination except search. |
 | **Sidebar / nav tree** | The site's persistent destinations, in one place. | A left column at ≥80rem; the same partial rendered into the menu below that. | Navigation would live only in a dropdown, invisible until opened. |
-| **Masthead** (home only) | Says what this wiki is, then gets out of the way. | The home page's first screen: name, size in one line, and a search field as the primary action. | The home page has to improvise an identity every visit. |
 | **Running head** | A reader needs provenance before trusting text: last save, who, how many revisions. | Directly above the title, as a labelled strip divided by hairlines. It is the page's colophon. | Freshness and authorship are hidden on a separate history page. |
 | **Page title** | The page's identity; aliases 301 to it. | The largest type on the page, once. | — |
 | **Action row** | The four things one can do to a document. | Under the title, where the reader decides what to do next. | Actions would be scattered between a menu and a footer. |
@@ -312,7 +315,7 @@ change the layout.
 | A dark-first palette | A reference work is read for hours; the paper-like light theme is the default, and dark follows the system. |
 | In-page theme toggle | The OS already knows the reader's preference. A toggle adds state, a control, and a thing to explain. |
 | A language switcher in the header or sidebar | A wiki has one working language; switching is a preference, not a daily action. The control belongs in Preferences. |
-| A hero with a big statistic | The home page's job is search and orientation, not a metric. |
+| A hero with a big statistic | A wiki's home is a page like any other; a metric hero is not its job. |
 | ALL-CAPS eyebrows and tracked labels | They appear on generated pages regardless of subject; sentence case carries labels here. |
 | Middle-dot metadata strings (`A · B · C`) | The running head uses labelled pairs and hairline dividers instead; a dot between two facts says nothing about where one ends. |
 | Icon-only buttons and an icon font | Every action here can be named in a word. The info disclosure is the single, documented exception. |

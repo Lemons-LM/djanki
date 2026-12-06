@@ -525,55 +525,6 @@
     font-weight: 600;
   }
 
-  /* --- Masthead --------------------------------------------------------- */
-
-  .masthead {
-    max-width: var(--measure);
-    margin-block: var(--s6) var(--s7);
-  }
-
-  .masthead__title {
-    font-family: var(--font-prose);
-    font-size: clamp(2.25rem, 1.5rem + 2.6vw, 3.25rem);
-    font-weight: 600;
-    line-height: 1.05;
-    letter-spacing: -0.03em;
-    text-wrap: balance;
-  }
-
-  .masthead__lede {
-    color: var(--ink-2);
-    margin-block-start: var(--s3);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .masthead__search {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--s2);
-    margin-block-start: var(--s5);
-  }
-
-  .masthead__input {
-    flex: 1 1 16rem;
-    min-width: 0;
-    min-height: var(--control-h-lg);
-    padding: var(--input-pad-y) var(--input-pad-x);
-    background: var(--surface);
-    color: var(--ink);
-    border: 1px solid var(--rule-2);
-    border-radius: var(--r-control);
-    font-size: var(--text-ui);
-  }
-
-  .masthead__input:hover {
-    border-color: var(--ink-3);
-  }
-
-  .masthead__input:focus {
-    border-color: var(--link);
-  }
-
   /* --- Site header ------------------------------------------------------ */
 
   .site-header {

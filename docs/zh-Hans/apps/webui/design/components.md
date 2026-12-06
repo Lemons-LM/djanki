@@ -108,11 +108,6 @@ placeholder 和当前查询。输入框高 36px，共享控件 token。
 
 ## 阅读表面
 
-### `.masthead`, `.masthead__title`, `.masthead__lede`, `.masthead__search`, `.masthead__input`
-
-首页第一屏：站点名称、页面/保存计数，以及一个提交按钮为页面主操作的搜索框。导语是
-数据（计数），不是说明。输入框高 40px。
-
 ### `.running-head`, `.running-head__pair`
 
 标题上方的页面版权页：标签对（最后编辑、编辑者、版本数），用细线分隔，等宽数字。
@@ -204,7 +199,7 @@ placeholder 和当前查询。输入框高 36px，共享控件 token。
 
 ### `.columns`
 
-用于短小、可扫读分组的双列网格（首页浏览链接、特殊页面索引）。≤40rem 时折叠为单列。
+用于短小、可扫读分组的双列网格（特殊页面索引及类似内容）。≤40rem 时折叠为单列。
 
 ## 反馈
 

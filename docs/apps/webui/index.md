@@ -1,7 +1,7 @@
 # Web UI App
 
-The browser routes include `/` for the home page, `/wiki/{title}` for reading and
-editing/history/watch actions under separate top-level prefixes (`/edit/{title}`,
+The browser routes include `/` (redirecting to the main page), `/wiki/{title}` for
+reading and editing/history/watch actions under separate top-level prefixes (`/edit/{title}`,
 `/history/{title}`, `/watch/{title}`) so a page title may itself be `edit/sth` or
 `sth/edit` without colliding. For MediaWiki compatibility, `/wiki/{title}` also
 accepts `?action=edit`, `?action=history` and `?action=watch`; both styles resolve
@@ -21,7 +21,7 @@ before rendering. Linked uploaded files render through an image map, including `
 
 | Route | View | Purpose |
 | --- | --- | --- |
-| `/` | `navigation.home_view` | Site home: masthead, search, main-page link, recent saves, browse links |
+| `/` | `navigation.home_view` | Redirects to the main page named by `MediaWiki:Mainpage` (default `Main Page`) |
 | `/login/` | `accounts.login_view` | Sign-in form; starts a session and honours a safe `next` |
 | `/logout/` | `accounts.logout_view` | POST-only sign-out |
 | `/register/` | `accounts.register_view` | Self-service account creation, gated by `SiteConfig.open_registration` and `no-create` blocks |
