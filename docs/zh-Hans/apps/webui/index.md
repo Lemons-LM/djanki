@@ -80,7 +80,7 @@ REST API 相同的读取权限规则。
   插入点。导航位于 `webui/_site_nav.html`，因此等价的 `MediaWiki:Sidebar` 可以在
   不改动布局的情况下替换其内容。
 
-完整的设计理由——令牌、断点以及每个组件为何存在——见 [design.md](design.md)。
+完整的设计理由——令牌、断点以及每个组件为何存在——见 [design/index.md](design/index.md)。
 
 ## 接口
 

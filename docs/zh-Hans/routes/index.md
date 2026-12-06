@@ -133,4 +133,4 @@ History API 导航期间替换内容区域（ADR 0017）。没有路由是仅片
 界面通过 Django 的 `gettext` 目录（`en`、`zh-hans`）翻译；
 `/i18n/setlang/` 切换语言并返回读者原先所在的页面。设计
 令牌、组件理由和断点记录在
-[Web UI 设计](../apps/webui/design.md)中。
+[Web UI 设计](../apps/webui/design/index.md)中。
