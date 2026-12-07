@@ -56,12 +56,47 @@ class UploadFileForm(forms.Form):
         max_length=255,
         widget=forms.TextInput(attrs={"class": "input"}),
     )
+    license = forms.CharField(
+        label=_("License"),
+        required=False,
+        max_length=100,
+        widget=forms.TextInput(attrs={"class": "input", "list": "license-options"}),
+    )
+    description = forms.CharField(
+        label=_("Description"),
+        required=False,
+        max_length=500,
+        widget=forms.TextInput(attrs={"class": "input"}),
+    )
+    author = forms.CharField(
+        label=_("Author"),
+        required=False,
+        max_length=255,
+        widget=forms.TextInput(attrs={"class": "input"}),
+    )
+    source = forms.CharField(
+        label=_("Source"),
+        required=False,
+        max_length=255,
+        widget=forms.TextInput(attrs={"class": "input"}),
+    )
+    categories = forms.CharField(
+        label=_("Categories"),
+        required=False,
+        max_length=1000,
+        widget=forms.TextInput(attrs={"class": "input"}),
+    )
     comment = forms.CharField(
         label=_("Comment"),
         required=False,
         max_length=500,
         widget=forms.TextInput(attrs={"class": "input"}),
     )
+
+
+def split_list(value: str) -> list[str]:
+    """Split a comma-separated form value into stripped, non-empty items."""
+    return [item.strip() for item in value.split(",") if item.strip()]
 
 
 class LoginForm(forms.Form):

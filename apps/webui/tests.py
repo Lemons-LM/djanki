@@ -880,3 +880,50 @@ def test_fragment_request_carries_the_document_title(user):
     response = client.get("/wiki/Titled_Page", HTTP_X_DJANKI_FRAGMENT="1")
 
     assert b'name="djanki-title" content="Titled Page' in response.content
+
+
+def test_upload_form_stores_file_metadata(user, settings, tmp_path):
+    """The browser upload form turns metadata fields into a description page."""
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from apps.core.services.revisions import get_revision_state
+    from apps.file.models import File
+    from apps.file.services.description import description_page
+
+    settings.MEDIA_ROOT = str(tmp_path)
+    client = Client()
+    client.force_login(user)
+
+    response = client.post(
+        "/upload/",
+        {
+            "file": SimpleUploadedFile("Browser Metadata.txt", b"content"),
+            "title": "Browser Metadata.txt",
+            "description": "From browser",
+            "license": "CC0-1.0",
+            "author": "Browser Author",
+            "source": "https://example.org",
+            "categories": "Manuals, Guides",
+        },
+    )
+
+    assert response.status_code == 302
+    record = File.objects.get(title="Browser Metadata.txt")
+    page = description_page(record.title)
+    assert page is not None
+    properties = get_revision_state(page.current_revision)["properties"].as_json()
+    assert properties["file"]["license"] == "CC0-1.0"
+    assert properties["file"]["description"] == "From browser"
+    assert properties["categories"] == ["Manuals", "Guides"]
+
+
+def test_upload_page_offers_license_presets(user):
+    """The upload form renders the license datalist and metadata inputs."""
+    client = Client()
+    client.force_login(user)
+
+    response = client.get("/upload/")
+    body = response.content.decode()
+
+    assert 'list="license-options"' in body
+    assert "CC-BY-4.0" in body

@@ -41,6 +41,11 @@ class FileUploadView(APIView):
             title=data.get("title"),
             base_revision=data.get("base_revision"),
             comment=data.get("comment", ""),
+            description=data.get("description", ""),
+            license=data.get("license", ""),
+            author_text=data.get("author", ""),
+            source=data.get("source", ""),
+            categories=data.get("categories", []),
         ).value
         return Response(FileSerializer(file_record).data, status=status.HTTP_201_CREATED)
 

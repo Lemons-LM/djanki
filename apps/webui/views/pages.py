@@ -40,7 +40,7 @@ from apps.user.services.watchlist import is_watching, unwatch_page, watch_page
 from apps.template.services.transclusion import expand_templates
 
 from apps.interface.services.messages import ui
-from apps.webui.forms import EditPageForm, UploadFileForm
+from apps.webui.forms import EditPageForm, UploadFileForm, split_list
 from apps.webui.links import wiki_edit_url
 from apps.webui.seo import article_json_ld, plain_text_summary
 from common.hooks import apply_filters
@@ -436,6 +436,11 @@ def upload_view(request) -> HttpResponse:
             author=request.user,
             title=form.cleaned_data["title"] or None,
             comment=form.cleaned_data["comment"],
+            description=form.cleaned_data["description"],
+            license=form.cleaned_data["license"],
+            author_text=form.cleaned_data["author"],
+            source=form.cleaned_data["source"],
+            categories=split_list(form.cleaned_data["categories"]),
         ).value
     except (FileConflict, ContentValidationError, InvalidTitle) as exc:
         form.add_error(None, exc.message if hasattr(exc, "message") else str(exc))

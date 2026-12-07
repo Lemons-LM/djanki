@@ -42,23 +42,23 @@ def description_page(title: str) -> Page | None:
     return page
 
 
-def file_description_properties(file) -> dict[str, str]:
-    """Return a file's ``properties.file`` object, or an empty dict."""
+def description_properties(file) -> dict:
+    """Return a file's description-page properties, or an empty dict."""
     page = description_page(file.title)
     if page is None or page.current_revision_id is None:
         return {}
-    properties = get_revision_state(page.current_revision)["properties"].as_json()
-    raw = properties.get("file")
+    return get_revision_state(page.current_revision)["properties"].as_json()
+
+
+def file_description_properties(file) -> dict[str, str]:
+    """Return a file's ``properties.file`` object, or an empty dict."""
+    raw = description_properties(file).get("file")
     return raw if isinstance(raw, dict) else {}
 
 
 def file_description_categories(file) -> list[str]:
     """Return a file's description-page categories, or an empty list."""
-    page = description_page(file.title)
-    if page is None or page.current_revision_id is None:
-        return []
-    properties = get_revision_state(page.current_revision)["properties"].as_json()
-    raw = properties.get("categories")
+    raw = description_properties(file).get("categories")
     return raw if isinstance(raw, list) else []
 
 
