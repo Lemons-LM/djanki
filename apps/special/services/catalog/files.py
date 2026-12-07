@@ -7,6 +7,7 @@ from django.db.models import Count, Q, Sum
 from apps.core.exceptions import InvalidTitle
 from apps.core.models.page import Page
 from apps.core.namespaces import CATEGORY, FILE, TEMPLATE
+from apps.core.models.title_binding import TitleBinding
 from apps.core.selectors import active_primary_bindings_prefetch
 from apps.core.titles import normalize_title
 from apps.file.models import File, FileUsageBinding
@@ -91,6 +92,38 @@ NEW_FILES = Listing(
         "-created_at", "-pk"
     ),
     row=lambda file: [_file_cell(file), datetime_cell(file.created_at)],
+)
+
+
+def _uncategorized_files(request, params):
+    """Return active files whose description page has no active category."""
+    categorized_page_ids = CategoryBinding.objects.filter(
+        released_at__isnull=True,
+        page__namespace=FILE,
+    ).values_list("page_id", flat=True)
+    categorized_keys = set(
+        TitleBinding.objects.filter(
+            page_id__in=categorized_page_ids,
+            is_primary=True,
+            released_at__isnull=True,
+        ).values_list("normalized_title", flat=True)
+    )
+    return [
+        file
+        for file in File.objects.filter(is_deleted=False).order_by("title", "pk")
+        if file_key(file.title) not in categorized_keys
+    ]
+
+
+UNCATEGORIZED_FILES = Listing(
+    slug="uncategorized-files",
+    title="Uncategorized files",
+    description="Files whose description page has no category.",
+    section="files",
+    columns=(Column("title", "File", "file"),),
+    source=_uncategorized_files,
+    row=lambda file: [_file_cell(file)],
+    empty_message="Every file has a category.",
 )
 
 
@@ -293,6 +326,7 @@ CATALOG: dict[str, Listing] = {
         FILES,
         NEW_FILES,
         UNUSED_FILES,
+        UNCATEGORIZED_FILES,
         DUPLICATE_FILES,
         MEDIA_STATISTICS,
         MIME_SEARCH,

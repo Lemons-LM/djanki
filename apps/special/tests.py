@@ -772,3 +772,56 @@ def test_redirect_listing_hides_a_suppressed_source_page(user):
     body = client.get("/special/redirects/").content.decode()
 
     assert "Hidden Redirect" not in body
+
+
+def test_uncategorized_files_lists_uncategorized_and_legacy(user, settings, tmp_path):
+    """Files without categories, including legacy files, are listed."""
+    settings.MEDIA_ROOT = str(tmp_path)
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from apps.file.models import File
+    from apps.file.services.files import upload_file
+
+    upload_file(
+        uploaded_file=SimpleUploadedFile("Categorized.txt", b"x"),
+        author=user,
+        categories=["Manuals"],
+    )
+    upload_file(uploaded_file=SimpleUploadedFile("Plain.txt", b"x"), author=user)
+    File.objects.create(
+        title="Legacy.txt",
+        namespace=6,
+        storage_key="uploads/legacy-special",
+        original_name="Legacy.txt",
+        mime_type="text/plain",
+        size=1,
+        sha1="0" * 40,
+    )
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/special/uncategorized-files/").content.decode()
+
+    assert "Plain.txt" in body
+    assert "Legacy.txt" in body
+    assert "Categorized.txt" not in body
+
+
+def test_category_page_lists_file_pages(user, settings, tmp_path):
+    """A categorized file description page appears as a category member."""
+    settings.MEDIA_ROOT = str(tmp_path)
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from apps.file.services.files import upload_file
+
+    upload_file(
+        uploaded_file=SimpleUploadedFile("Manuals File.txt", b"x"),
+        author=user,
+        categories=["Manuals"],
+    )
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/wiki/Category:Manuals").content.decode()
+
+    assert "Manuals File.txt" in body
