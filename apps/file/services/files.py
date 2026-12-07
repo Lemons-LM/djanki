@@ -14,21 +14,29 @@ from django.db import IntegrityError, transaction
 from django.db.models import QuerySet
 from django.utils.text import get_valid_filename
 
+from apps.core.constants import ContentModel
 from apps.core.exceptions import (
     ContentValidationError,
     InvalidTitle,
     PermissionDenied,
     RevisionStateError,
+    TitleConflict,
 )
 from apps.core.hooks import emit_operation
+from apps.core.models.title_binding import TitleBinding
 from apps.core.namespaces import FILE as FILE_NAMESPACE
 from apps.core.permissions import can, require
+from apps.core.services.content import default_properties
 from apps.core.services.moves import move_page
+from apps.core.services.pages import create_page
 from apps.core.services.results import WriteResult
 from apps.core.titles import normalize_title
 from apps.file.exceptions import FileConflict, FileNotFound
 from apps.file.models import File, FileRevision
-from apps.file.services.description import description_page
+from apps.file.services.description import (
+    build_file_properties,
+    description_page,
+)
 
 
 def _file_metadata(uploaded_file: UploadedFile) -> tuple[str, str, int]:
@@ -56,8 +64,21 @@ def upload_file(
     title: str | None = None,
     base_revision: int | None = None,
     comment: str = "",
+    main: str = "",
+    description: str = "",
+    license: str = "",
+    author_text: str = "",
+    source: str = "",
+    categories: list[str] | None = None,
 ) -> WriteResult[File]:
-    """Create or version a file, storing content before committing its metadata."""
+    """Create or version a file, optionally creating its description page.
+
+    ``description``/``license``/``author_text``/``source``/``categories`` become
+    the description page's properties; ``main`` becomes its Markdown body. A new
+    file gets an empty description page when the uploader may edit, and a version
+    upload creates one only when metadata is supplied. An existing description
+    page is never overwritten.
+    """
     require(author, "upload")
     sha1, original_name, size = _file_metadata(uploaded_file)
     normalized = normalize_title(title or original_name, FILE_NAMESPACE)
@@ -78,6 +99,7 @@ def upload_file(
                 )
                 .first()
             )
+            is_new = file_record is None
             if file_record is None:
                 if base_revision is not None:
                     raise FileConflict("A new file must not include base_revision")
@@ -134,6 +156,45 @@ def upload_file(
             )
             file_record.current_revision = revision
             file_record.save(update_fields=["current_revision"])
+
+            wants_metadata = bool(
+                main or description or license or author_text or source or categories
+            )
+            existing = description_page(normalized.display)
+            if existing is None:
+                occupied = TitleBinding.objects.filter(
+                    namespace=FILE_NAMESPACE,
+                    normalized_title=normalized.key,
+                    released_at__isnull=True,
+                ).exists()
+                if occupied:
+                    if wants_metadata:
+                        raise TitleConflict(details={"title": normalized.full_title})
+                elif not can(author, "edit"):
+                    if wants_metadata:
+                        raise PermissionDenied(
+                            "You do not have permission to create a description page"
+                        )
+                elif is_new or wants_metadata:
+                    properties = default_properties(normalized.display)
+                    properties["categories"] = list(categories or [])
+                    properties = build_file_properties(
+                        properties,
+                        description=description,
+                        license=license,
+                        author=author_text,
+                        source=source,
+                    )
+                    create_page(
+                        title=normalized.display,
+                        namespace=FILE_NAMESPACE,
+                        main_content=main,
+                        author=author,
+                        properties=properties,
+                        content_model=ContentModel.MARKDOWN,
+                        comment=f"Description for {normalized.full_title}",
+                    )
+
             emit_operation(
                 "file.uploaded",
                 target_type="file",

@@ -350,3 +350,104 @@ def test_move_page_swap_rejected_for_file_pages(user):
             base_revid=second_page.current_revision_id,
             conflict_policy="swap",
         )
+
+
+def test_upload_with_metadata_creates_description_page(user, tmp_path):
+    """Upload metadata becomes the file's description page."""
+    from apps.core.services.revisions import get_revision_state
+    from apps.file.services.description import description_page
+
+    with override_settings(MEDIA_ROOT=tmp_path):
+        record = upload_file(
+            uploaded_file=SimpleUploadedFile("Guide.txt", b"body"),
+            author=user,
+            description="A guide",
+            license="CC-BY-4.0",
+            categories=["Manuals"],
+        ).value
+
+    page = description_page(record.title)
+    assert page is not None
+    properties = get_revision_state(page.current_revision)["properties"].as_json()
+    assert properties["file"]["license"] == "CC-BY-4.0"
+    assert properties["categories"] == ["Manuals"]
+
+
+def test_upload_without_edit_permission_and_metadata_leaves_nothing(plain_user, tmp_path):
+    """An uploader who cannot edit gets no File row or stored object."""
+    from pathlib import Path
+
+    from django.contrib.auth.models import Permission
+
+    from apps.core.exceptions import PermissionDenied
+
+    plain_user.user_permissions.add(Permission.objects.get(codename="upload_file"))
+    with override_settings(MEDIA_ROOT=tmp_path):
+        with pytest.raises(PermissionDenied):
+            upload_file(
+                uploaded_file=SimpleUploadedFile("Denied.txt", b"x"),
+                author=plain_user,
+                description="nope",
+            )
+
+    assert not File.objects.exists()
+    assert not any(path.is_file() for path in Path(tmp_path).rglob("*"))
+
+
+def test_version_upload_with_metadata_creates_missing_description_page(user, tmp_path):
+    """A later version upload can add the description page a legacy file lacks."""
+    from django.contrib.auth.models import Permission
+
+    from apps.core.services.revisions import get_revision_state
+    from apps.file.services.description import description_page
+    from tests.factories import make_user
+
+    uploader = make_user(username="legacy-uploader")
+    uploader.user_permissions.add(Permission.objects.get(codename="upload_file"))
+    with override_settings(MEDIA_ROOT=tmp_path):
+        record = upload_file(
+            uploaded_file=SimpleUploadedFile("Legacy.txt", b"one"),
+            author=uploader,
+        ).value
+        assert description_page(record.title) is None
+
+        updated = upload_file(
+            uploaded_file=SimpleUploadedFile("Legacy.txt", b"two"),
+            author=user,
+            base_revision=record.current_revision_id,
+            description="Now described",
+        ).value
+
+    page = description_page(updated.title)
+    assert page is not None
+    properties = get_revision_state(page.current_revision)["properties"].as_json()
+    assert properties["file"]["description"] == "Now described"
+    assert updated.revision_count == 2
+
+
+def test_version_upload_leaves_existing_description_page_untouched(user, tmp_path):
+    """A binary version upload never overwrites the description page."""
+    from apps.core.services.revisions import get_revision_state
+    from apps.file.services.description import description_page
+
+    with override_settings(MEDIA_ROOT=tmp_path):
+        record = upload_file(
+            uploaded_file=SimpleUploadedFile("Kept.txt", b"one"),
+            author=user,
+            description="First description",
+        ).value
+        page = description_page(record.title)
+        assert page is not None
+        first_revision_id = page.current_revision_id
+
+        upload_file(
+            uploaded_file=SimpleUploadedFile("Kept.txt", b"two"),
+            author=user,
+            base_revision=record.current_revision_id,
+            description="Should not replace",
+        )
+
+    page.refresh_from_db()
+    assert page.current_revision_id == first_revision_id
+    properties = get_revision_state(page.current_revision)["properties"].as_json()
+    assert properties["file"]["description"] == "First description"
