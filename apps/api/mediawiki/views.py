@@ -13,7 +13,13 @@ from apps.core.constants import ContentModel
 from apps.core.models.revision import Revision
 from apps.core.models.title_binding import TitleBinding
 from apps.core.namespaces import NAMESPACE_NAMES, namespace_name
-from apps.core.permissions import MW_RIGHTS, can_review_suppressed, can_view_deleted, require
+from apps.core.permissions import (
+    MW_RIGHTS,
+    can,
+    can_review_suppressed,
+    can_view_deleted,
+    require,
+)
 from apps.core.selectors import title_binding_history, visible_pages
 from apps.core.titles import normalize_title
 from apps.core.services.moves import move_page
@@ -240,6 +246,8 @@ class MediaWikiActionView(APIView):
         try:
             page = resolve_title(full_title, file_namespace).page
         except PageNotFound:
+            page = None
+        if page is not None and not can(request.user, "read", page):
             page = None
 
         payload: dict = {"ns": file_namespace, "title": full_title}

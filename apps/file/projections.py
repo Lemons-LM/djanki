@@ -15,6 +15,9 @@ def sync_file_title(*, page, old_title: str, new_title: str) -> None:
     """
     if page.namespace != FILE or not old_title or not new_title:
         return
+    if page.redirect_target_id is not None:
+        # A redirect page sharing the file's title is not its description page.
+        return
     if old_title == new_title:
         return
     file_record = (

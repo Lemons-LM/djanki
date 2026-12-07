@@ -235,24 +235,16 @@ def move_file(*, file_id: int, new_title: str, author) -> WriteResult[File]:
     try:
         with transaction.atomic():
             try:
-                file_record = File.objects.select_for_update().get(pk=file_id, is_deleted=False)
+                file_record = File.objects.get(pk=file_id, is_deleted=False)
             except File.DoesNotExist as exc:
                 raise FileNotFound(details={"file_id": file_id}) from exc
-            if (
-                File.objects.filter(
-                    namespace=FILE_NAMESPACE,
-                    title=normalized.display,
-                    is_deleted=False,
-                )
-                .exclude(pk=file_record.pk)
-                .exists()
-            ):
-                raise FileConflict(details={"title": normalized.full_title})
             old_title = file_record.title
             page = description_page(old_title)
             if page is not None:
                 if page.current_revision_id is None:
                     raise RevisionStateError("The description page has no current revision")
+                # Lock order is Page -> File: the title-change projection locks the
+                # File row inside move_page. Never take the File lock first here.
                 move_page(
                     page_id=page.pk,
                     new_title=normalized.display,
@@ -263,6 +255,17 @@ def move_file(*, file_id: int, new_title: str, author) -> WriteResult[File]:
                 )
                 file_record.refresh_from_db()
             else:
+                file_record = File.objects.select_for_update().get(pk=file_id, is_deleted=False)
+                if (
+                    File.objects.filter(
+                        namespace=FILE_NAMESPACE,
+                        title=normalized.display,
+                        is_deleted=False,
+                    )
+                    .exclude(pk=file_record.pk)
+                    .exists()
+                ):
+                    raise FileConflict(details={"title": normalized.full_title})
                 file_record.title = normalized.display
                 file_record.save(update_fields=["title"])
             emit_operation(

@@ -1166,3 +1166,76 @@ def test_create_file_description_page_for_existing_file(user, settings, tmp_path
     properties = get_revision_state(page.current_revision)["properties"].as_json()
     assert properties["titles"]["aliases"] == ["New Alias"]
     assert properties["categories"] == ["Manuals"]
+
+
+def test_upload_view_without_edit_permission_returns_forbidden(plain_user, settings, tmp_path):
+    """A metadata upload by a user who cannot edit is a permission response, not a crash."""
+    settings.MEDIA_ROOT = str(tmp_path)
+    from django.contrib.auth.models import Permission
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    plain_user.user_permissions.add(Permission.objects.get(codename="upload_file"))
+    client = Client()
+    client.force_login(plain_user)
+
+    response = client.post(
+        "/upload/",
+        {"file": SimpleUploadedFile("Denied.txt", b"x"), "description": "nope"},
+    )
+
+    assert response.status_code == 403
+
+
+def test_upload_view_occupied_title_returns_error(user, settings, tmp_path):
+    """Uploading metadata to a redirect-occupied title is a form error, not a crash."""
+    settings.MEDIA_ROOT = str(tmp_path)
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from apps.core.services.content import default_properties
+    from apps.core.services.pages import create_page
+
+    target = create_page(
+        title="Redirect Target.txt", namespace=6, main_content="", author=user
+    ).value
+    properties = default_properties("Occupied.txt")
+    properties["redirect"] = {"target_page_id": target.pk}
+    create_page(
+        title="Occupied.txt",
+        namespace=6,
+        main_content="#REDIRECT [[File:Redirect Target.txt]]",
+        author=user,
+        properties=properties,
+    )
+    client = Client()
+    client.force_login(user)
+
+    response = client.post(
+        "/upload/",
+        {
+            "file": SimpleUploadedFile("x.txt", b"x"),
+            "title": "Occupied.txt",
+            "description": "nope",
+        },
+    )
+
+    assert response.status_code == 400
+
+
+def test_file_page_shows_watch_control(user, settings, tmp_path):
+    """A signed-in reader can watch the file page from its actions."""
+    settings.MEDIA_ROOT = str(tmp_path)
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from apps.file.services.files import upload_file
+
+    upload_file(
+        uploaded_file=SimpleUploadedFile("Watch Me.txt", b"x"),
+        author=user,
+    )
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/wiki/File:Watch_Me.txt").content.decode()
+
+    assert "/watch/File:" in body
+    assert 'name="action"' in body

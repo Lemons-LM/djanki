@@ -20,6 +20,13 @@
       {% if has_page %}
         <a class="button" href="{% url 'wiki-history' title=title %}">{% ui "History" %}</a>
       {% endif %}
+      {% if has_page and user.is_authenticated %}
+        <form class="doc-actions__form" method="post" action="{% url 'wiki-watch' title=title %}">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="{{ watch_action }}">
+          <button class="button" type="submit">{% if watching %}{% ui "Unwatch" %}{% else %}{% ui "Watch" %}{% endif %}</button>
+        </form>
+      {% endif %}
     </div>
   </header>
 

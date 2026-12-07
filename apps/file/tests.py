@@ -570,3 +570,62 @@ def test_backfill_file_pages_check_reports_orphans(user):
         call_command("backfill_file_pages", check=True)
 
     assert description_page("Check Missing.txt") is None
+
+
+def test_redirect_page_rename_does_not_rename_file(user):
+    """Changing a redirect page's title never renames the File at the same title."""
+    from apps.core.services.content import copy_properties, default_properties
+    from apps.core.services.pages import create_page, edit_page
+    from apps.core.services.revisions import get_revision_state
+
+    record = _make_file("Shared.txt")
+    target = create_page(
+        title="Redirect Target.txt", namespace=6, main_content="", author=user
+    ).value
+    properties = default_properties("Shared.txt")
+    properties["redirect"] = {"target_page_id": target.pk}
+    redirect_page = create_page(
+        title="Shared.txt",
+        namespace=6,
+        main_content="#REDIRECT [[File:Redirect Target.txt]]",
+        author=user,
+        properties=properties,
+    ).value
+    assert redirect_page.current_revision is not None
+    state = get_revision_state(redirect_page.current_revision)
+    updated = copy_properties(state["properties"].as_json())
+    updated["titles"]["primary"] = "Shared Renamed.txt"
+    assert redirect_page.current_revision_id is not None
+
+    edit_page(
+        page_id=redirect_page.pk,
+        author=user,
+        base_revid=redirect_page.current_revision_id,
+        properties=updated,
+    )
+
+    record.refresh_from_db()
+    assert record.title == "Shared.txt"
+
+
+def test_move_file_requires_page_move_permission(plain_user):
+    """A user with no move/edit rights cannot rename a file."""
+    from apps.core.exceptions import PermissionDenied
+    from apps.file.services.files import move_file
+
+    record = _make_file("No Perm.txt")
+
+    with pytest.raises(PermissionDenied):
+        move_file(file_id=record.pk, new_title="No Perm Renamed.txt", author=plain_user)
+
+
+def test_move_file_conflict_raises(user):
+    """Renaming onto another active file's title is a conflict."""
+    from apps.file.exceptions import FileConflict
+    from apps.file.services.files import move_file
+
+    first = _make_file("Move Conflict A.txt")
+    _make_file("Move Conflict B.txt")
+
+    with pytest.raises(FileConflict):
+        move_file(file_id=first.pk, new_title="Move Conflict B.txt", author=user)

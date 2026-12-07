@@ -601,7 +601,7 @@ def upload_view(request) -> HttpResponse:
             source=form.cleaned_data["source"],
             categories=split_list(form.cleaned_data["categories"]),
         ).value
-    except (FileConflict, ContentValidationError, InvalidTitle) as exc:
+    except (FileConflict, ContentValidationError, InvalidTitle, TitleConflict) as exc:
         form.add_error(None, exc.message if hasattr(exc, "message") else str(exc))
         return render(
             request,
@@ -609,6 +609,8 @@ def upload_view(request) -> HttpResponse:
             {"form": form, "max_bytes": settings.MAX_FILE_UPLOAD_BYTES},
             status=400,
         )
+    except PermissionDenied:
+        return HttpResponseForbidden(ui("You do not have permission to create a description page."))
     return HttpResponseRedirect(
         reverse(
             "wiki-page",

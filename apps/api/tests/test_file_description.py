@@ -143,3 +143,49 @@ def test_file_serving_safety(user, settings, tmp_path):
             assert served["Content-Type"] == "application/octet-stream"
             assert served["Content-Disposition"].startswith("attachment;")
             assert served["X-Content-Type-Options"] == "nosniff"
+
+
+def test_mediawiki_file_page_props_respect_suppression(user, settings, tmp_path):
+    """Page-derived props are withheld from readers who cannot see the page."""
+    settings.MEDIA_ROOT = str(tmp_path)
+    from django.contrib.auth.models import Group
+
+    from apps.file.services.description import description_page
+    from tests.factories import make_user
+
+    upload = APIClient()
+    upload.force_authenticate(user=user)
+    response = upload.post(
+        "/api/v1/files/",
+        {
+            "file": SimpleUploadedFile("Hidden.txt", b"x"),
+            "categories": ["Hidden Category"],
+        },
+        format="multipart",
+    )
+    page = description_page(response.data["title"])
+    assert page is not None
+    page.is_suppressed = True
+    page.save(update_fields=["is_suppressed"])
+    revision = page.current_revision
+    assert revision is not None
+    revision.suppressed = True
+    revision.save(update_fields=["suppressed"])
+
+    member = make_user(username="suppress-reader")
+    member.groups.add(Group.objects.get(name="user"))
+    client = APIClient()
+    client.force_authenticate(user=member)
+
+    payload = client.get(
+        "/api.php",
+        {
+            "action": "query",
+            "title": f"File:{response.data['title']}",
+            "prop": "imageinfo|categories",
+        },
+    )
+
+    page_payload = next(iter(payload.data["query"]["pages"].values()))
+    assert "imageinfo" in page_payload
+    assert "categories" not in page_payload
