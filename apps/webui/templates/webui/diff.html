@@ -6,13 +6,14 @@
 {% block content %}
 <div class="page-column">
   <header class="doc-head">
+    <p class="faint"><a href="{% url 'wiki-page' title=title %}">{{ title }}</a></p>
     <h1 class="doc-title">{% ui "Changes to %(title)s" title=title %}</h1>
     <p class="doc-subtitle">
       {% ui "From revision %(old)s to revision %(new)s." old=old_revid new=new_revid %}
     </p>
     <div class="doc-actions">
-      <a class="button button--primary" href="{% url 'wiki-revision' lookup=new_revid %}">{% ui "View the newer revision" %}</a>
-      <a class="button" href="{% url 'wiki-revision' lookup=old_revid %}">{% ui "View the older revision" %}</a>
+      <a class="button button--primary" href="{% url 'wiki-revision' lookup=new_revid %}">{% icon "arrow-right" %}{% ui "View the newer revision" %}</a>
+      <a class="button" href="{% url 'wiki-revision' lookup=old_revid %}">{% icon "arrow-left" %}{% ui "View the older revision" %}</a>
     </div>
   </header>
 
@@ -27,7 +28,7 @@
   {% else %}
     <div class="empty">
       <span class="empty__title">{% ui "No textual difference" %}</span>
-      {% ui "The two revisions have the same text in this slot." %}
+      <p>{% ui "The two revisions have the same text in this slot." %}</p>
     </div>
   {% endif %}
 </div>

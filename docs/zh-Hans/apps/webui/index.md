@@ -25,7 +25,9 @@
 | `/wiki/{title}` | `pages.page_view` | 阅读页面、规范化标题、`?oldid=` 永久链接、`?diff=` 统一差异 |
 | `/wiki/File:{name}` | `pages.page_view` (`_file_view`) | 带元数据和下载链接的文件描述页 |
 | `/history/{title}` | `navigation.history_view` | 带永久链接的分页修订历史 |
+| `/new/` | `pages.create_view` | 输入标题后跳转到编辑器；标题已存在则跳转到该页面 |
 | `/edit/{title}` | `pages.edit_view` | 编辑主槽位；标题缺失时创建新的 Markdown 页面 |
+| POST `/edit/{title}/preview` | `pages.edit_preview_view` | 用阅读路径的渲染器渲染编辑框文本并返回 `{"html": …}`；不写入数据库 |
 | `/paragraphs/{title}` | `paragraphs.paragraphs_view` | 段落列表、锁状态和待处理的合并提议 |
 | `/paragraphs/{title}/lock` | `paragraphs.paragraph_lock_view` | 获取或释放段落锁 |
 | `/paragraphs/{title}/edit` | `paragraphs.paragraph_edit_view` | 提交段落修改或删除 |
@@ -65,16 +67,24 @@ REST API 相同的读取权限规则。
 
 - `static/webui/djanki.css` 承载设计系统：令牌、布局和组件，按级联层（`reset`、
   `tokens`、`base`、`layout`、`components`、`utilities`）组织，因此没有选择器会与
-  其他选择器冲突。
-- `static/webui/djanki.js` 添加标题锚点和页边大纲，并将同源链接点击升级为客户端
-  转场。这两项功能都是可选的。
+  其他选择器冲突。外壳由粘性搜索页头、分组导航侧栏（64rem 以下为抽屉）、
+  带可选页边大纲的阅读列，以及带语言切换的页脚组成。
+- `static/webui/djanki.js` 添加可记忆的亮/暗主题、移动抽屉与披露控件、标题锚点与
+  页边大纲、编辑器工具栏与预览、上传拖放、可移除属性行，以及同源 History API 转场。
+  每项功能都是可选的。
 - `static/webui/fonts/` 自托管 Literata 和 Schibsted Grotesk（OFL，latin 与
   latin-ext woff2）。CJK 回退到平台的衬线/无衬线字体栈。
+- `templatetags/webui_tags.py` 还提供 `{% icon "name" %}`；图标符号集中在
+  `webui/_icons.html` 的内联 SVG sprite 中，不需要网络请求或图标字体。
+- 页脚语言表单携带 `next` POST 到 Django 的 `set_language`；已登录读者的
+  `UserPreferences.language` 仍会在下次保存偏好时优先生效。
 - `seo.py` 从渲染后的页面推导元描述、规范 URL 和 `Article` JSON-LD；
   `context_processors.page_meta` 提供规范 URL 和语言。
 - `templatetags/webui_tags.py` 提供 `diff_rows`，为差异视图对统一差异行进行分类。
 - 界面文本通过 `apps.interface` 的 `{% ui %}` 渲染；英文源字符串是默认值与
   gettext msgid，`MediaWiki:<key>` 页面可覆盖它。表单标签使用 `ui_lazy` 获得相同行为。
+  每个新增 `{% ui %}` 字符串都必须同时加入 `locale/zh_Hans/LC_MESSAGES/django.po`；
+  提取器会维护 `apps/interface/contracts/messages.json`。
 - `base.html` 通过 `{% block site_styles %}`/`{% block site_scripts %}` 注入
   `MediaWiki:Common.css` 与 `MediaWiki:Common.js`；`{% block head_extra %}` 仍是自由
   插入点。导航位于 `webui/_site_nav.html`，因此等价的 `MediaWiki:Sidebar` 可以在

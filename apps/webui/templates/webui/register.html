@@ -1,54 +1,67 @@
 {% extends base_template|default:"webui/base.html" %}
-{% load i18n interface_tags %}
+{% load i18n interface_tags webui_tags %}
 
 {% block title %}{% ui "Create an account" %} — Djanki{% endblock %}
 {% block og_title %}{% ui "Create an account" %}{% endblock %}
 {% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
 
 {% block content %}
-<div class="page-column page-column--narrow">
-  <header class="doc-head">
-    <h1 class="doc-title">{% ui "Create an account" %}</h1>
-  </header>
+<div class="auth-layout">
+  <div class="auth-card">
+    <a class="auth-card__brand" href="{% url 'wiki-home' %}">
+      <span class="brand__mark" aria-hidden="true">D</span>
+      <span>Djanki</span>
+    </a>
+    <h1 class="auth-card__title">{% ui "Create an account" %}</h1>
+    <p class="auth-card__lede">{% ui "An account lets you edit pages, keep a watchlist and receive messages from other editors." %}</p>
 
-  {% if not registration_open %}
-    <div class="notice notice--attention" role="status">
-      <span class="notice__title">{% ui "Registration is closed" %}</span>
-      {% ui "This wiki is not accepting new accounts right now. Ask an administrator to create one for you." %}
-    </div>
-  {% else %}
-    {% if form.non_field_errors %}
-      <div class="notice notice--danger" role="alert">
-        <span class="notice__title">{% ui "The account was not created" %}</span>
-        {{ form.non_field_errors }}
+    {% if not registration_open %}
+      <div class="notice notice--attention" role="status">
+        <span class="notice__icon" aria-hidden="true">{% icon "alert" %}</span>
+        <span class="notice__text">
+          <span class="notice__title">{% ui "Registration is closed" %}</span>
+          {% ui "This wiki is not accepting new accounts right now. Ask an administrator to create one for you." %}
+        </span>
       </div>
+    {% else %}
+      {% if form.non_field_errors %}
+        <div class="notice notice--danger" role="alert">
+          <span class="notice__icon" aria-hidden="true">{% icon "x-circle" %}</span>
+          <span class="notice__text">
+            <span class="notice__title">{% ui "The account was not created" %}</span>
+            {{ form.non_field_errors }}
+          </span>
+        </div>
+      {% endif %}
+
+      <form class="form" method="post">
+        {% csrf_token %}
+        <div class="field">
+          {{ form.username.label_tag }}
+          {{ form.username }}
+          {{ form.username.errors }}
+        </div>
+        <div class="field">
+          {{ form.email.label_tag }}
+          {{ form.email }}
+          {{ form.email.errors }}
+        </div>
+        <div class="field">
+          {{ form.password.label_tag }}
+          {{ form.password }}
+          {{ form.password.errors }}
+          <p class="field__hint">
+            {% blocktranslate count counter=min_password_length %}At least {{ counter }} character.{% plural %}At least {{ counter }} characters.{% endblocktranslate %}
+          </p>
+        </div>
+        <div class="form-actions">
+          <button class="button button--primary" type="submit">{% ui "Create account" %}</button>
+          <a class="button button--link" href="{% url 'wiki-login' %}">{% ui "I already have one" %}</a>
+        </div>
+      </form>
     {% endif %}
 
-    <form class="form" method="post">
-      {% csrf_token %}
-      <div class="field">
-        {{ form.username.label_tag }}
-        {{ form.username }}
-        {{ form.username.errors }}
-      </div>
-      <div class="field">
-        {{ form.email.label_tag }}
-        {{ form.email }}
-        {{ form.email.errors }}
-      </div>
-      <div class="field">
-        {{ form.password.label_tag }}
-        {{ form.password }}
-        {{ form.password.errors }}
-        <p class="field__hint">
-          {% blocktranslate count counter=min_password_length %}At least {{ counter }} character.{% plural %}At least {{ counter }} characters.{% endblocktranslate %}
-        </p>
-      </div>
-      <div class="form-actions">
-        <button class="button button--primary" type="submit">{% ui "Create account" %}</button>
-        <a class="button button--link" href="{% url 'wiki-login' %}">{% ui "I already have one" %}</a>
-      </div>
-    </form>
-  {% endif %}
+    <p class="auth-card__foot">{% ui "Djanki — a free wiki engine under GPL-3.0." %}</p>
+  </div>
 </div>
 {% endblock %}

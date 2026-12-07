@@ -1,22 +1,21 @@
 {% extends "webui/special/base.html" %}
-{% load i18n interface_tags %}
+{% load i18n interface_tags webui_tags %}
 
 {% block title %}{% ui "Statistics" %} — Djanki{% endblock %}
 
 {% block special %}
   <header class="doc-head">
     <h1 class="doc-title">{% ui "Statistics" %}</h1>
+    <p class="doc-subtitle">{% ui "How much there is: pages, revisions, files, users." %}</p>
   </header>
 
-  <dl class="facts">
-    <dt>{% ui "Pages" %}</dt><dd>{{ pages }}</dd>
-    <dt>{% ui "Revisions" %}</dt><dd>{{ revisions }}</dd>
-    <dt>{% ui "Files" %}</dt><dd>{{ files }}</dd>
-    <dt>{% ui "Users" %}</dt><dd>{{ users }}</dd>
-    <dt>{% ui "Active blocks" %}</dt><dd>{{ active_blocks }}</dd>
-  </dl>
+  <div class="stat-grid">
+    <div class="stat"><span class="stat__value">{{ pages }}</span><span class="stat__label">{% ui "Pages" %}</span></div>
+    <div class="stat"><span class="stat__value">{{ revisions }}</span><span class="stat__label">{% ui "Revisions" %}</span></div>
+    <div class="stat"><span class="stat__value">{{ files }}</span><span class="stat__label">{% ui "Files" %}</span></div>
+    <div class="stat"><span class="stat__value">{{ users }}</span><span class="stat__label">{% ui "Users" %}</span></div>
+    <div class="stat"><span class="stat__value">{{ active_blocks }}</span><span class="stat__label">{% ui "Active blocks" %}</span></div>
+  </div>
 
-  <p class="faint">
-    {% ui "Generated %(when)s." when=generated_at|date:"j M Y, H:i" %}
-  </p>
+  <p class="faint">{% ui "Generated %(when)s." when=generated_at|date:"Y-m-d H:i" %}</p>
 {% endblock %}

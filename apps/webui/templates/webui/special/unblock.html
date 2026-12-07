@@ -1,5 +1,5 @@
 {% extends "webui/special/base.html" %}
-{% load i18n interface_tags %}
+{% load i18n interface_tags webui_tags %}
 
 {% block title %}{% ui "Unblock" %} — Djanki{% endblock %}
 
@@ -9,28 +9,35 @@
     <p class="doc-subtitle">{% ui "Lift every active block for a user, IP address or range." %}</p>
   </header>
 
-  <form class="form" method="post">
+  <form class="form card form-card" method="post">
     {% csrf_token %}
-    {% if form.non_field_errors %}<div class="notice notice--danger" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+    {% if form.non_field_errors %}
+      <div class="notice notice--danger" role="alert">
+        <span class="notice__icon" aria-hidden="true">{% icon "x-circle" %}</span>
+        <span class="notice__text">{{ form.non_field_errors }}</span>
+      </div>
+    {% endif %}
     <div class="field">{{ form.target.label_tag }}{{ form.target }}{{ form.target.errors }}</div>
     <div class="field">{{ form.reason.label_tag }}{{ form.reason }}{{ form.reason.errors }}</div>
     <div class="form-actions">
       <button class="button button--primary" type="submit">{% ui "Lift block" %}</button>
-      <a class="button button--link" href="{% url 'wiki-special-listing' 'blocks' %}">{% ui "Active blocks" %}</a>
+      <a class="button button--quiet" href="{% url 'wiki-special-listing' 'blocks' %}">{% ui "Active blocks" %}</a>
     </div>
   </form>
 
   {% if active %}
-    <section class="section">
-      <h2 class="section__title">{% ui "Currently active" %}</h2>
-      <ul class="list">
-        {% for block in active %}
-          <li class="list__item">
-            <span class="list__title">{{ block.display_target }}</span>
-            <span class="faint">{{ block.reason|default:"—" }}</span>
-          </li>
-        {% endfor %}
-      </ul>
+    <section class="card">
+      <div class="card__header"><h2 class="card__title">{% ui "Currently active" %}</h2></div>
+      <div class="card__body">
+        <ul class="list">
+          {% for block in active %}
+            <li class="list__item">
+              <span class="list__title">{{ block.display_target }}</span>
+              <span class="faint">{{ block.reason|default:"—" }}</span>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
     </section>
   {% endif %}
 {% endblock %}

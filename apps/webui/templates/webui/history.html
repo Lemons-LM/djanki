@@ -7,53 +7,61 @@
 <div class="page-column">
   <header class="doc-head">
     <h1 class="doc-title">{{ title }}</h1>
-    <div class="doc-actions">
-      <a class="button button--primary" href="{% url 'wiki-page' title=title %}">{% ui "Back to the page" %}</a>
-      <a class="button" href="{% url 'wiki-paragraphs' title=title %}">{% ui "Paragraphs" %}</a>
-    </div>
+    <p class="doc-subtitle">{% ui "Every saved revision, newest first." %}</p>
   </header>
 
+  <nav class="page-tabs" aria-label="{% ui 'Page actions' %}">
+    <a class="page-tabs__link" href="{% url 'wiki-page' title=title %}">{% ui "Read" %}</a>
+    <a class="page-tabs__link" href="{% url 'wiki-history' title=title %}" aria-current="page">{% icon "history" %}{% ui "History" %}</a>
+    <span class="page-tabs__spacer"></span>
+    <a class="button button--quiet button--small" href="{% url 'wiki-page' title=title %}">{% icon "arrow-left" %}{% ui "Back to the page" %}</a>
+  </nav>
+
   {% if rows %}
-    <div class="table-wrap">
-      <table class="table">
-        <thead>
-          <tr>
-            <th scope="col">{% ui "Date" %}</th>
-            <th scope="col">{% ui "Editor" %}</th>
-            <th scope="col">{% ui "Summary" %}</th>
-            <th scope="col" class="is-numeric">{% ui "Revision" %}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for row in rows %}
+    <div class="table-card">
+      <div class="table-wrap">
+        <table class="table table--responsive">
+          <thead>
             <tr>
-              <td class="is-nowrap">
-                <a href="{{ row.revision_url }}">
-                  <time datetime="{{ row.revision.created_at|date:'c' }}">{{ row.revision.created_at|date:"j M Y, H:i" }}</time>
-                </a>
-              </td>
-              <td class="is-nowrap">
-                {% if row.revision.author_name %}
-                  <a href="{% user_contributions_url row.revision.author_name %}">{{ row.revision.author_name }}</a>
-                  {% if row.revision.author_id %}<a class="faint" href="{% user_talk_url row.revision.author_name %}">{% ui "talk" %}</a>{% endif %}
-                {% else %}{% ui "Unknown" %}{% endif %}
-              </td>
-              <td>
-                {% if row.revision.comment %}{{ row.revision.comment }}{% else %}<span class="faint">{% ui "No edit summary" %}</span>{% endif %}
-                {% if row.revision.minor %}<span class="chip">{% ui "minor" %}</span>{% endif %}
-                {% if row.revision.bot %}<span class="chip">{% ui "bot" %}</span>{% endif %}
-                {% if row.revision.patrolled %}<span class="chip">{% ui "patrolled" %}</span>{% else %}<span class="chip chip--danger" title="{% ui 'unpatrolled' %}">!</span>{% endif %}
-                {% if row.revision.suppressed %}<span class="chip chip--danger">{% ui "suppressed" %}</span>{% endif %}
-              </td>
-              <td class="is-numeric is-nowrap">
-                <a href="{% url 'wiki-page' title=title %}?diff=prev&amp;oldid={{ row.revision.pk }}">{% ui "compare" %}</a>
-                <span class="faint">#{{ row.revision.page_rev_number }}</span>
-                <span class="faint">{{ row.revision.pk }}</span>
-              </td>
+              <th scope="col">{% ui "Date" %}</th>
+              <th scope="col">{% ui "Editor" %}</th>
+              <th scope="col">{% ui "Summary" %}</th>
+              <th scope="col" class="is-numeric">{% ui "Revision" %}</th>
             </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+              <tr>
+                <td class="is-nowrap" data-label="{% ui 'Date' %}">
+                  <a href="{{ row.revision_url }}">
+                    <time datetime="{{ row.revision.created_at|date:'c' }}">{{ row.revision.created_at|date:"Y-m-d H:i" }}</time>
+                  </a>
+                </td>
+                <td class="is-nowrap" data-label="{% ui 'Editor' %}">
+                  {% if row.revision.author_name %}
+                    <a href="{% user_contributions_url row.revision.author_name %}">{{ row.revision.author_name }}</a>
+                    {% if row.revision.author_id %}<a class="faint" href="{% user_talk_url row.revision.author_name %}">{% ui "talk" %}</a>{% endif %}
+                  {% else %}{% ui "Unknown" %}{% endif %}
+                </td>
+                <td data-label="{% ui 'Summary' %}">
+                  {% if row.revision.comment %}{{ row.revision.comment }}{% else %}<span class="faint">{% ui "No edit summary" %}</span>{% endif %}
+                  <span class="rc-badges">
+                    {% if row.revision.minor %}<span class="chip">{% ui "minor" %}</span>{% endif %}
+                    {% if row.revision.bot %}<span class="chip">{% ui "bot" %}</span>{% endif %}
+                    {% if row.revision.patrolled %}<span class="chip chip--success">{% ui "patrolled" %}</span>{% else %}<span class="chip chip--attention" title="{% ui 'unpatrolled' %}">{% ui "unpatrolled" %}</span>{% endif %}
+                    {% if row.revision.suppressed %}<span class="chip chip--danger">{% ui "suppressed" %}</span>{% endif %}
+                  </span>
+                </td>
+                <td class="is-numeric is-nowrap" data-label="{% ui 'Revision' %}">
+                  <a href="{% url 'wiki-page' title=title %}?diff=prev&amp;oldid={{ row.revision.pk }}">{% ui "compare" %}</a>
+                  <span class="faint">#{{ row.revision.page_rev_number }}</span>
+                  <span class="faint">{{ row.revision.pk }}</span>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
     </div>
     {% ui "Newer" as prev_label %}
     {% ui "Older" as next_label %}
@@ -61,7 +69,7 @@
   {% else %}
     <div class="empty">
       <span class="empty__title">{% ui "No revisions yet" %}</span>
-      {% ui "This page has never been saved." %}
+      <p>{% ui "This page has never been saved." %}</p>
     </div>
   {% endif %}
 </div>

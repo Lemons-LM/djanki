@@ -1,5 +1,5 @@
 {% extends "webui/special/base.html" %}
-{% load i18n interface_tags %}
+{% load i18n interface_tags webui_tags %}
 
 {% block title %}{{ listing.title }} — Djanki{% endblock %}
 
@@ -10,42 +10,44 @@
   </header>
 
   {% if param_inputs %}
-    <form class="form" method="get">
-      <div class="inline-form">
-        {% for param in param_inputs %}
-          <div class="field">
-            <label class="field__label" for="param-{{ param.name }}">{{ param.label }}</label>
-            <input class="input" id="param-{{ param.name }}" name="{{ param.name }}" value="{{ param.value }}">
-          </div>
-        {% endfor %}
-        <button class="button button--quiet" type="submit">{% ui "Filter" %}</button>
+    <form class="toolbar" method="get">
+      <div class="toolbar__row">
+      {% for param in param_inputs %}
+        <div class="field">
+          <label class="field__label" for="param-{{ param.name }}">{{ param.label }}</label>
+          <input class="input" id="param-{{ param.name }}" name="{{ param.name }}" value="{{ param.value }}">
+        </div>
+      {% endfor %}
+      <button class="button button--primary" type="submit">{% icon "filter" %}{% ui "Filter" %}</button>
       </div>
     </form>
   {% endif %}
 
-  <div class="table-wrap">
-    <table class="table">
-      <thead>
-        <tr>
-          {% for column in columns %}<th scope="col">{{ column.label }}</th>{% endfor %}
-        </tr>
-      </thead>
-      <tbody>
-        {% for row in rows %}
+  <div class="table-card">
+    <div class="table-wrap">
+      <table class="table table--responsive">
+        <thead>
           <tr>
-            {% for cell in row %}
-              <td data-kind="{{ cell.kind }}">{% if cell.url %}<a href="{{ cell.url }}">{{ cell.text }}</a>{% else %}{{ cell.text }}{% endif %}</td>
-            {% endfor %}
+            {% for column in columns %}<th scope="col">{{ column.label }}</th>{% endfor %}
           </tr>
-        {% empty %}
-          <tr>
-            <td colspan="{{ columns|length }}">
-              <span class="faint">{{ listing.empty_message }}</span>
-            </td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            <tr>
+              {% for cell in row %}
+                <td data-kind="{{ cell.kind }}" data-label="{{ cell.label }}">{% if cell.url %}<a href="{{ cell.url }}">{{ cell.text }}</a>{% else %}{{ cell.text }}{% endif %}</td>
+              {% endfor %}
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="{{ columns|length }}">
+                <span class="faint">{{ listing.empty_message }}</span>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </div>
 
   {% ui "Newer" as prev_label %}

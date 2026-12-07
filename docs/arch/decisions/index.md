@@ -29,3 +29,4 @@ Each ADR follows the same structure: status, context, decision, consequences, re
 - [0020: Typed hook contracts and a plugin host](0020-typed-hooks-and-plugin-host.md)
 - [0021: File description pages](0021-file-description-pages.md)
 - [0022: Separate browser editors for content and properties](0022-browser-content-and-property-editing.md)
+- [0023: Interface redesign around wiki conventions](0023-interface-redesign.md)

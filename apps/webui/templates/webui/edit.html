@@ -1,61 +1,110 @@
 {% extends base_template|default:"webui/base.html" %}
-{% load i18n interface_tags %}
+{% load i18n interface_tags webui_tags %}
 
 {% block title %}{% ui "Editing %(title)s" title=title %} — Djanki{% endblock %}
 
 {% block content %}
 <div class="page-column">
   <header class="doc-head">
+    <p class="faint"><a href="{% url 'wiki-page' title=title %}">{{ title }}</a></p>
     <h1 class="doc-title">{% ui "Editing %(title)s" title=title %}</h1>
-    <p class="doc-subtitle">
-      <a href="{% url 'wiki-page' title=title %}">{% ui "Back to the page" %}</a>
-      {% if page_exists %}
-        <a href="{% url 'wiki-properties' title=title %}">{% ui "Edit properties instead" %}</a>
-      {% endif %}
-    </p>
   </header>
+
+  <nav class="editor-tabs" aria-label="{% ui 'Editor sections' %}">
+    <a class="editor-tabs__link" href="{% url 'wiki-edit' title=title %}" aria-current="page">{% icon "edit" %}{% ui "Content" %}</a>
+    {% if page_exists %}
+      <a class="editor-tabs__link" href="{% url 'wiki-properties' title=title %}">{% icon "tag" %}{% ui "Properties" %}</a>
+    {% endif %}
+  </nav>
 
   {% if form.non_field_errors %}
     <div class="notice notice--danger" role="alert">
-      <span class="notice__title">{% ui "Your changes were not saved" %}</span>
-      {{ form.non_field_errors }}
+      <span class="notice__icon" aria-hidden="true">{% icon "x-circle" %}</span>
+      <span class="notice__text">
+        <span class="notice__title">{% ui "Your changes were not saved" %}</span>
+        {{ form.non_field_errors }}
+      </span>
     </div>
   {% endif %}
 
-  <form class="form" method="post">
+  <form
+    class="editor-layout"
+    method="post"
+    data-editor-form
+    data-preview-url="{% url 'wiki-edit-preview' title=title %}"
+    data-dirty-message="{% ui 'You have unsaved changes. Leave this page anyway?' %}"
+  >
     {% csrf_token %}
     {{ form.base_revid }}
 
-    <div class="field">
-      {{ form.main.label_tag }}
-      {{ form.main }}
+    <div class="editor-main">
+      <div class="editor-card" data-editor-surface-wrap>
+        <div class="editor-toolbar">
+          <div class="editor-toolbar-format">
+            <button class="editor-toolbar__button" type="button" data-md="bold" aria-label="{% ui 'Bold' %}" title="{% ui 'Bold' %}"><strong>B</strong></button>
+            <button class="editor-toolbar__button" type="button" data-md="italic" aria-label="{% ui 'Italic' %}" title="{% ui 'Italic' %}"><em>I</em></button>
+            <button class="editor-toolbar__button" type="button" data-md="link" aria-label="{% ui 'Link' %}" title="{% ui 'Link' %}">{% icon "link" %}</button>
+            <button class="editor-toolbar__button" type="button" data-md="code" aria-label="{% ui 'Inline code' %}" title="{% ui 'Inline code' %}">{% icon "code" %}</button>
+            <span class="editor-toolbar__sep" aria-hidden="true"></span>
+            <button class="editor-toolbar__button" type="button" data-md="heading" aria-label="{% ui 'Heading' %}" title="{% ui 'Heading' %}">{% icon "type" %}</button>
+            <button class="editor-toolbar__button" type="button" data-md="list" aria-label="{% ui 'Bulleted list' %}" title="{% ui 'Bulleted list' %}">{% icon "list" %}</button>
+            <button class="editor-toolbar__button" type="button" data-md="quote" aria-label="{% ui 'Quote' %}" title="{% ui 'Quote' %}">{% icon "quote" %}</button>
+          </div>
+          <div class="editor-toolbar__modes" role="group" aria-label="{% ui 'Editor mode' %}">
+            <button class="editor-toolbar__mode" type="button" data-editor-mode="write" aria-pressed="true">{% ui "Write" %}</button>
+            <button class="editor-toolbar__mode" type="button" data-editor-mode="preview" aria-pressed="false">{% ui "Preview" %}</button>
+          </div>
+        </div>
+
+        <div class="editor-surface" data-mode="write">
+          {{ form.main }}
+          <div class="editor-preview prose" data-editor-preview data-error="{% ui 'The preview could not be loaded.' %}" aria-live="polite"></div>
+        </div>
+
+        <div class="editor-status">
+          <span>{% ui "Markdown is supported. Press Ctrl or Cmd + Enter to publish." %}</span>
+          <span class="editor-status__count"><span data-editor-count>0</span> {% ui "characters" %}</span>
+        </div>
+      </div>
       {{ form.main.errors }}
-      <p class="field__hint">{% ui "The whole page is replaced by what you save here." %}</p>
+
+      <details class="editor-help">
+        <summary>{% ui "Formatting help" %}</summary>
+        <ul>
+          <li><code>**bold**</code> · <code>*italic*</code> · <code>`code`</code></li>
+          <li><code>[link text](https://example.com)</code></li>
+          <li><code>## Heading</code> · <code>- list item</code> · <code>&gt; quote</code></li>
+          <li><code>[[Page title]]</code> {% ui "links to another wiki page" %}</li>
+          <li><code>[[Category:Name]]</code> {% ui "adds the page to a category" %}</li>
+        </ul>
+      </details>
     </div>
 
-    <div class="field field--checkbox">
-      <label>
-        {{ form.minor }}
-        {% ui "This is a minor edit" %}
-      </label>
-      {{ form.minor.errors }}
-    </div>
-
-    <div class="field">
-      {{ form.comment.label_tag }}
-      {{ form.comment }}
-      {{ form.comment.errors }}
-      <p class="field__hint">{% ui "One line, shown in the history and in recent changes." %}</p>
-    </div>
-
-    <div class="form-actions">
-      <button class="button button--primary" type="submit">{% ui "Publish changes" %}</button>
-      <a class="button button--link" href="{% url 'wiki-page' title=title %}">{% ui "Cancel" %}</a>
-      <span class="form-actions__spacer"></span>
-      {% if form.base_revid.value %}
-        <span class="faint">{% ui "Editing revision %(rev)s" rev=form.base_revid.value %}</span>
-      {% endif %}
-    </div>
+    <aside class="editor-aside">
+      <div class="card publish-card">
+        <h2 class="card__title">{% ui "Publish" %}</h2>
+        <div class="field">
+          {{ form.comment.label_tag }}
+          {{ form.comment }}
+          {{ form.comment.errors }}
+          <p class="field__hint">{% ui "One line, shown in the history and in recent changes." %}</p>
+        </div>
+        <div class="field field--checkbox">
+          <label>
+            {{ form.minor }}
+            {% ui "This is a minor edit" %}
+          </label>
+          {{ form.minor.errors }}
+        </div>
+        <div class="form-actions">
+          <button class="button button--primary" type="submit">{% ui "Publish changes" %}</button>
+          <a class="button button--quiet" href="{% url 'wiki-page' title=title %}">{% ui "Cancel" %}</a>
+          {% if form.base_revid.value %}
+            <span class="faint">{% ui "Editing revision %(rev)s" rev=form.base_revid.value %}</span>
+          {% endif %}
+        </div>
+      </div>
+    </aside>
   </form>
 </div>
 {% endblock %}

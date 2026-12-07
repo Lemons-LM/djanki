@@ -7,68 +7,87 @@
 <div class="page-column">
   <header class="doc-head">
     <h1 class="doc-title">{% if profile %}<a href="{% user_page_url identifier %}">{{ identifier }}</a>{% else %}{{ identifier }}{% endif %}</h1>
+    <p class="doc-subtitle">{% ui "Revisions by this account, newest first." %}</p>
     <div class="doc-actions">
       {% if profile %}
-        <a class="button" href="{% user_page_url identifier %}">{% ui "User page" %}</a>
-        <a class="button" href="{% user_talk_url identifier %}">{% ui "Talk" %}</a>
-        {% if profile.email_allowed %}<a class="button" href="{% user_email_url identifier %}">{% ui "Email" %}</a>{% endif %}
-        {% if can_block %}<a class="button button--danger" href="{% url 'wiki-special-block' %}?target={{ identifier|urlencode }}">{% ui "Block" %}</a>{% endif %}
+        <a class="button" href="{% user_page_url identifier %}">{% icon "user" %}{% ui "User page" %}</a>
+        <a class="button" href="{% user_talk_url identifier %}">{% icon "message" %}{% ui "Talk" %}</a>
+        {% if profile.email_allowed %}<a class="button" href="{% user_email_url identifier %}">{% icon "message" %}{% ui "Email" %}</a>{% endif %}
+        {% if can_block %}<a class="button button--danger" href="{% url 'wiki-special-block' %}?target={{ identifier|urlencode }}">{% icon "shield" %}{% ui "Block" %}</a>{% endif %}
       {% endif %}
     </div>
   </header>
 
   {% if profile %}
-    <dl class="running-head">
-      <div class="running-head__pair"><dt>{% ui "Groups" %}</dt><dd>{{ profile.groups|join:", "|default:"—" }}</dd></div>
-      <div class="running-head__pair"><dt>{% ui "Edits" %}</dt><dd>{{ profile.edit_count }}</dd></div>
-      <div class="running-head__pair"><dt>{% ui "Registered" %}</dt><dd>{{ profile.joined|date:"j M Y" }}</dd></div>
-      {% if profile.blocked %}<div class="running-head__pair"><dt>{% ui "Status" %}</dt><dd><span class="chip chip--danger">{% ui "blocked" %}</span></dd></div>{% endif %}
-    </dl>
+    <div class="stat-grid">
+      <div class="stat">
+        <span class="stat__value">{{ profile.edit_count }}</span>
+        <span class="stat__label">{% ui "Edits" %}</span>
+      </div>
+      <div class="stat">
+        <span class="stat__value">{{ profile.groups|join:", "|default:"—" }}</span>
+        <span class="stat__label">{% ui "Groups" %}</span>
+      </div>
+      <div class="stat">
+        <span class="stat__value">{{ profile.joined|date:"Y-m-d" }}</span>
+        <span class="stat__label">{% ui "Registered" %}</span>
+      </div>
+      {% if profile.blocked %}
+        <div class="stat">
+          <span class="stat__value"><span class="chip chip--danger">{% ui "blocked" %}</span></span>
+          <span class="stat__label">{% ui "Status" %}</span>
+        </div>
+      {% endif %}
+    </div>
   {% endif %}
 
   <form class="filter" method="get" action="{% url 'wiki-contributions' username=identifier %}">
     <div class="field">
-      <label for="namespace-filter">{% ui "Namespace" %}</label>
-      <select class="input filter__input" id="namespace-filter" name="namespace">
+      <label class="field__label" for="namespace-filter">{% ui "Namespace" %}</label>
+      <select class="select filter__input" id="namespace-filter" name="namespace">
         <option value="">{% ui "All" %}</option>
         {% for ns in namespaces %}
           <option value="{{ ns.id }}"{% if ns.id == namespace %} selected{% endif %}>{% if ns.name %}{{ ns.name }}{% else %}{% ui "(Main)" %}{% endif %}</option>
         {% endfor %}
       </select>
     </div>
-    <button class="button" type="submit">{% ui "Filter" %}</button>
+    <button class="button" type="submit">{% icon "filter" %}{% ui "Filter" %}</button>
   </form>
 
   {% if rows %}
-    <div class="table-wrap">
-      <table class="table">
-        <thead>
-          <tr>
-            <th scope="col">{% ui "Date" %}</th>
-            <th scope="col">{% ui "Page" %}</th>
-            <th scope="col">{% ui "Summary" %}</th>
-            <th scope="col" class="is-numeric">{% ui "Change" %}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for row in rows %}
+    <div class="table-card">
+      <div class="table-wrap">
+        <table class="table table--responsive">
+          <thead>
             <tr>
-              <td class="is-nowrap"><a href="{% url 'wiki-revision' lookup=row.revision.pk %}"><time datetime="{{ row.revision.created_at|date:'c' }}">{{ row.revision.created_at|date:"j M Y, H:i" }}</time></a></td>
-              <td>{% if row.page_url %}<a href="{{ row.page_url }}">{{ row.revision.page.primary_title|default:"(untitled)" }}</a>{% else %}{% ui "Untitled" %}{% endif %}</td>
-              <td>
-                {% if row.revision.comment %}{{ row.revision.comment }}{% else %}<span class="faint">{% ui "No edit summary" %}</span>{% endif %}
-                {% if row.revision.minor %}<span class="chip">{% ui "minor" %}</span>{% endif %}
-                {% if row.revision.bot %}<span class="chip">{% ui "bot" %}</span>{% endif %}
-                {% if row.revision.patrolled %}<span class="chip chip--success">{% ui "patrolled" %}</span>{% endif %}
-              </td>
-              <td class="is-numeric is-nowrap">
-                {% if row.page_url %}<a href="{{ row.diff_url }}">{% ui "diff" %}</a>{% endif %}
-                <span class="faint">rev {{ row.revision.pk }}</span>
-              </td>
+              <th scope="col">{% ui "Date" %}</th>
+              <th scope="col">{% ui "Page" %}</th>
+              <th scope="col">{% ui "Summary" %}</th>
+              <th scope="col" class="is-numeric">{% ui "Change" %}</th>
             </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+              <tr>
+                <td class="is-nowrap" data-label="{% ui 'Date' %}"><a href="{% url 'wiki-revision' lookup=row.revision.pk %}"><time datetime="{{ row.revision.created_at|date:'c' }}">{{ row.revision.created_at|date:"Y-m-d H:i" }}</time></a></td>
+                <td data-label="{% ui 'Page' %}">{% if row.page_url %}<a href="{{ row.page_url }}">{{ row.revision.page.primary_title|default:"(untitled)" }}</a>{% else %}{% ui "Untitled" %}{% endif %}</td>
+                <td data-label="{% ui 'Summary' %}">
+                  {% if row.revision.comment %}{{ row.revision.comment }}{% else %}<span class="faint">{% ui "No edit summary" %}</span>{% endif %}
+                  <span class="rc-badges">
+                    {% if row.revision.minor %}<span class="chip">{% ui "minor" %}</span>{% endif %}
+                    {% if row.revision.bot %}<span class="chip">{% ui "bot" %}</span>{% endif %}
+                    {% if row.revision.patrolled %}<span class="chip chip--success">{% ui "patrolled" %}</span>{% endif %}
+                  </span>
+                </td>
+                <td class="is-numeric is-nowrap" data-label="{% ui 'Change' %}">
+                  {% if row.page_url %}<a href="{{ row.diff_url }}">{% ui "diff" %}</a>{% endif %}
+                  <span class="faint">rev {{ row.revision.pk }}</span>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
     </div>
     {% ui "Newer" as prev_label %}
     {% ui "Older" as next_label %}
@@ -76,7 +95,7 @@
   {% else %}
     <div class="empty">
       <span class="empty__title">{% ui "No contributions" %}</span>
-      {% ui "This account has not edited any page this wiki shows you." %}
+      <p>{% ui "This account has not edited any page this wiki shows you." %}</p>
     </div>
   {% endif %}
 </div>

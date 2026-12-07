@@ -1,21 +1,22 @@
 {% extends "webui/special/base.html" %}
-{% load i18n interface_tags %}
+{% load i18n interface_tags webui_tags %}
 
 {% block title %}{% ui "Special pages" %} — Djanki{% endblock %}
 
 {% block special %}
   <header class="doc-head">
     <h1 class="doc-title">{% ui "Special pages" %}</h1>
+    <p class="doc-subtitle">{% ui "Maintenance reports, tools and administration, grouped by what they act on." %}</p>
   </header>
 
   {% for section, listings in sections %}
-    <section class="section">
+    <section class="special-section">
       <h2 class="section__title">{{ section }}</h2>
-      <ul class="listing">
+      <ul class="special-grid">
         {% for listing in listings %}
-          <li class="listing__item">
-            <a href="{% url 'wiki-special-listing' listing.slug %}">{{ listing.title }}</a>
-            <span class="listing__description">{{ listing.description }}</span>
+          <li class="special-item">
+            <a class="special-item__link" href="{% url 'wiki-special-listing' listing.slug %}">{{ listing.title }}</a>
+            <span class="special-item__description">{{ listing.description }}</span>
           </li>
         {% endfor %}
       </ul>
@@ -23,61 +24,61 @@
   {% empty %}
     <div class="empty">
       <span class="empty__title">{% ui "No listings are registered" %}</span>
-      {% ui "Special page listings are declared by installed apps." %}
+      <p>{% ui "Special page listings are declared by installed apps." %}</p>
     </div>
   {% endfor %}
 
-  <section class="section">
+  <section class="special-section">
     <h2 class="section__title">{% ui "Tools" %}</h2>
-    <ul class="listing">
-      <li class="listing__item">
-        <a href="{% url 'wiki-special-page-info' %}">{% ui "Page information" %}</a>
-        <span class="listing__description">{% ui "Facts about one page: size, categories, templates, links." %}</span>
+    <ul class="special-grid">
+      <li class="special-item">
+        <a class="special-item__link" href="{% url 'wiki-special-page-info' %}">{% ui "Page information" %}</a>
+        <span class="special-item__description">{% ui "Facts about one page: size, categories, templates, links." %}</span>
       </li>
-      <li class="listing__item">
-        <a href="{% url 'wiki-special-category-tree' %}">{% ui "Category tree" %}</a>
-        <span class="listing__description">{% ui "Categories nested by their own membership." %}</span>
+      <li class="special-item">
+        <a class="special-item__link" href="{% url 'wiki-special-category-tree' %}">{% ui "Category tree" %}</a>
+        <span class="special-item__description">{% ui "Categories nested by their own membership." %}</span>
       </li>
-      <li class="listing__item">
-        <a href="{% url 'wiki-special-random' %}">{% ui "Random page" %}</a>
-        <span class="listing__description">{% ui "Somewhere to start when you have no title in mind." %}</span>
+      <li class="special-item">
+        <a class="special-item__link" href="{% url 'wiki-special-random' %}">{% ui "Random page" %}</a>
+        <span class="special-item__description">{% ui "Somewhere to start when you have no title in mind." %}</span>
       </li>
-      <li class="listing__item">
-        <a href="{% url 'wiki-special-statistics' %}">{% ui "Statistics" %}</a>
-        <span class="listing__description">{% ui "How much there is: pages, revisions, files, users." %}</span>
+      <li class="special-item">
+        <a class="special-item__link" href="{% url 'wiki-special-statistics' %}">{% ui "Statistics" %}</a>
+        <span class="special-item__description">{% ui "How much there is: pages, revisions, files, users." %}</span>
       </li>
-      <li class="listing__item">
-        <a href="{% url 'wiki-special-namespaces' %}">{% ui "Namespaces" %}</a>
-        <span class="listing__description">{% ui "The identifier, name and case rule of each namespace." %}</span>
+      <li class="special-item">
+        <a class="special-item__link" href="{% url 'wiki-special-namespaces' %}">{% ui "Namespaces" %}</a>
+        <span class="special-item__description">{% ui "The identifier, name and case rule of each namespace." %}</span>
       </li>
-      <li class="listing__item">
-        <a href="{% url 'wiki-special-version' %}">{% ui "Version" %}</a>
-        <span class="listing__description">{% ui "Which Djanki, Django and Python are running." %}</span>
+      <li class="special-item">
+        <a class="special-item__link" href="{% url 'wiki-special-version' %}">{% ui "Version" %}</a>
+        <span class="special-item__description">{% ui "Which Djanki, Django and Python are running." %}</span>
       </li>
-      <li class="listing__item">
-        <a href="{% url 'wiki-special-all-messages' %}">{% ui "All messages" %}</a>
-        <span class="listing__description">{% ui "Customize interface text and site CSS or JavaScript through MediaWiki-namespace pages." %}</span>
+      <li class="special-item">
+        <a class="special-item__link" href="{% url 'wiki-special-all-messages' %}">{% ui "All messages" %}</a>
+        <span class="special-item__description">{% ui "Customize interface text and site CSS or JavaScript through MediaWiki-namespace pages." %}</span>
       </li>
-      <li class="listing__item">
-        <a href="{% url 'wiki-special-group-rights' %}">{% ui "Group rights" %}</a>
-        <span class="listing__description">{% ui "Which permissions each group carries." %}</span>
+      <li class="special-item">
+        <a class="special-item__link" href="{% url 'wiki-special-group-rights' %}">{% ui "Group rights" %}</a>
+        <span class="special-item__description">{% ui "Which permissions each group carries." %}</span>
       </li>
       {% if perms.user.change_user_rights %}
-        <li class="listing__item">
-          <a href="{% url 'wiki-special-user-rights' %}">{% ui "User rights" %}</a>
-          <span class="listing__description">{% ui "Add or remove groups for an account." %}</span>
+        <li class="special-item">
+          <a class="special-item__link" href="{% url 'wiki-special-user-rights' %}">{% ui "User rights" %}</a>
+          <span class="special-item__description">{% ui "Add or remove groups for an account." %}</span>
         </li>
       {% endif %}
       {% if perms.user.block_user %}
-        <li class="listing__item">
-          <a href="{% url 'wiki-special-block' %}">{% ui "Block a user" %}</a>
-          <span class="listing__description">{% ui "Block a username, IP address or range." %}</span>
+        <li class="special-item">
+          <a class="special-item__link" href="{% url 'wiki-special-block' %}">{% ui "Block a user" %}</a>
+          <span class="special-item__description">{% ui "Block a username, IP address or range." %}</span>
         </li>
       {% endif %}
       {% if perms.user.unblock_user %}
-        <li class="listing__item">
-          <a href="{% url 'wiki-special-unblock' %}">{% ui "Unblock" %}</a>
-          <span class="listing__description">{% ui "Lift active blocks for a target." %}</span>
+        <li class="special-item">
+          <a class="special-item__link" href="{% url 'wiki-special-unblock' %}">{% ui "Unblock" %}</a>
+          <span class="special-item__description">{% ui "Lift active blocks for a target." %}</span>
         </li>
       {% endif %}
     </ul>

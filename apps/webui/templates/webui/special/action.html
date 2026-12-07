@@ -1,5 +1,5 @@
 {% extends "webui/special/base.html" %}
-{% load i18n interface_tags %}
+{% load i18n interface_tags webui_tags %}
 
 {% block title %}{% ui "Maintenance actions" %} — Djanki{% endblock %}
 
@@ -10,40 +10,46 @@
   </header>
 
   {% if result %}
-    <section class="section">
-      <h2 class="section__title">
-        {% ui "Result: %(label)s" label=result_action.label %}{% if check_only %} <span class="chip">{% ui "check only" %}</span>{% endif %}
-      </h2>
-      <dl class="facts">
-        {% for key, value in result.items %}
-          <dt>{{ key }}</dt><dd>{{ value }}</dd>
-        {% endfor %}
-      </dl>
+    <section class="card">
+      <div class="card__header">
+        <h2 class="card__title">
+          {% ui "Result: %(label)s" label=result_action.label %}{% if check_only %} <span class="chip">{% ui "check only" %}</span>{% endif %}
+        </h2>
+      </div>
+      <div class="card__body">
+        <dl class="facts">
+          {% for key, value in result.items %}
+            <dt>{{ key }}</dt><dd>{{ value }}</dd>
+          {% endfor %}
+        </dl>
+      </div>
     </section>
   {% endif %}
 
   {% for action in actions %}
-    <section class="section">
-      <h2 class="section__title">{{ action.label }}</h2>
-      <p class="section__lede">{{ action.description }}</p>
-      <form class="inline-form" method="post" action="{% url 'wiki-special-action' action.slug %}">
-        {% csrf_token %}
-        {% if action.supports_check %}
-          <button class="button button--quiet" type="submit" name="mode" value="check">{% ui "Check first" %}</button>
-        {% endif %}
-        {% if action.requires_confirm %}
-          <label class="checkbox">
-            <input type="checkbox" name="confirm" value="yes">
-            {% ui "I understand this changes stored projections." %}
-          </label>
-        {% endif %}
-        <button class="button button--primary" type="submit" name="mode" value="run">{% ui "Run" %}</button>
-      </form>
+    <section class="card">
+      <div class="card__header"><h2 class="card__title">{{ action.label }}</h2></div>
+      <div class="card__body">
+        <p class="section__lede">{{ action.description }}</p>
+        <form class="inline-form" method="post" action="{% url 'wiki-special-action' action.slug %}">
+          {% csrf_token %}
+          {% if action.requires_confirm %}
+            <label class="checkbox">
+              <input type="checkbox" name="confirm" value="yes">
+              {% ui "I understand this changes stored projections." %}
+            </label>
+          {% endif %}
+          {% if action.supports_check %}
+            <button class="button button--quiet" type="submit" name="mode" value="check">{% ui "Check first" %}</button>
+          {% endif %}
+          <button class="button button--primary" type="submit" name="mode" value="run">{% ui "Run" %}</button>
+        </form>
+      </div>
     </section>
   {% empty %}
     <div class="empty">
       <span class="empty__title">{% ui "No maintenance actions are registered" %}</span>
-      {% ui "Actions are declared by the apps that own the projections they rebuild." %}
+      <p>{% ui "Actions are declared by the apps that own the projections they rebuild." %}</p>
     </div>
   {% endfor %}
 {% endblock %}

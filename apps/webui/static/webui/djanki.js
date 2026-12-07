@@ -1,17 +1,140 @@
 /* Djanki — progressive enhancement.
  *
- * Two jobs, both optional for reading a page:
- *   1. Give headings stable anchors and build the outline that tracks them.
- *   2. Turn same-origin link clicks into History API transitions, fetching the
- *      content region from the same URL the server would have rendered whole.
+ * The server renders every page in full. This file adds the things that make
+ * writing and browsing feel immediate without becoming a second application:
+ * a remembered light/dark theme, a mobile navigation drawer, heading anchors
+ * and the margin outline, History API navigation, the editor toolbar and
+ * preview, upload drag-and-drop, and removable property rows.
  *
- * Every link is a real URL. Disable this file and the wiki still works.
+ * Every feature degrades to a working plain page when this file is absent.
  */
 
 (function () {
   "use strict";
 
   var FRAGMENT_HEADER = "X-Djanki-Fragment";
+  var THEME_KEY = "djanki-theme";
+
+  /* ---------------------------------------------------------------------- *
+   * Theme
+   * ---------------------------------------------------------------------- */
+
+  /** Apply a theme and remember it; the button reflects the current value. */
+  function applyTheme(theme, remember) {
+    document.documentElement.setAttribute("data-theme", theme);
+    document.querySelectorAll("[data-theme-toggle]").forEach(function (button) {
+      button.setAttribute("aria-pressed", theme === "dark" ? "true" : "false");
+    });
+    if (remember) {
+      try {
+        window.localStorage.setItem(THEME_KEY, theme);
+      } catch (error) {
+        /* A private window may refuse storage; the theme still applies. */
+      }
+    }
+  }
+
+  /** Wire the header theme button. */
+  function initTheme() {
+    var buttons = document.querySelectorAll("[data-theme-toggle]");
+    if (buttons.length === 0) {
+      return;
+    }
+    var current =
+      document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+    applyTheme(current, false);
+
+    buttons.forEach(function (button) {
+      button.addEventListener("click", function () {
+        var next =
+          document.documentElement.getAttribute("data-theme") === "dark"
+            ? "light"
+            : "dark";
+        applyTheme(next, true);
+      });
+    });
+
+    if (window.matchMedia) {
+      var query = window.matchMedia("(prefers-color-scheme: dark)");
+      var onChange = function (event) {
+        var stored = null;
+        try {
+          stored = window.localStorage.getItem(THEME_KEY);
+        } catch (error) {
+          stored = null;
+        }
+        if (!stored) {
+          applyTheme(event.matches ? "dark" : "light", false);
+        }
+      };
+      if (query.addEventListener) {
+        query.addEventListener("change", onChange);
+      }
+    }
+  }
+
+  /* ---------------------------------------------------------------------- *
+   * Disclosures (navigation drawer, account and action menus)
+   * ---------------------------------------------------------------------- */
+
+  /** The disclosure elements currently in the document. */
+  function openPanels() {
+    return document.querySelectorAll(".nav-drawer, .user-menu, .action-menu");
+  }
+
+  /** Close a disclosure when the reader clicks elsewhere or presses Escape. */
+  function initDisclosures() {
+    document.addEventListener("click", function (event) {
+      openPanels().forEach(function (panel) {
+        if (panel.open && !panel.contains(event.target)) {
+          panel.open = false;
+        }
+      });
+      var link = event.target.closest ? event.target.closest(".nav-drawer__panel a") : null;
+      if (link) {
+        var drawer = link.closest(".nav-drawer");
+        if (drawer) {
+          drawer.open = false;
+        }
+      }
+    });
+
+    document.addEventListener("keydown", function (event) {
+      if (event.key !== "Escape") {
+        return;
+      }
+      openPanels().forEach(function (panel) {
+        if (panel.open) {
+          panel.open = false;
+        }
+      });
+    });
+  }
+
+  /* ---------------------------------------------------------------------- *
+   * Search shortcut
+   * ---------------------------------------------------------------------- */
+
+  /** Focus the site search with "/" the way documentation sites do. */
+  function initSearchShortcut() {
+    document.addEventListener("keydown", function (event) {
+      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
+      var target = event.target;
+      var tag = target && target.tagName ? target.tagName.toLowerCase() : "";
+      if (tag === "input" || tag === "textarea" || tag === "select" || target.isContentEditable) {
+        return;
+      }
+      var input = document.getElementById("site-search");
+      if (!input) {
+        return;
+      }
+      event.preventDefault();
+      input.focus();
+      input.select();
+    });
+  }
 
   /* ---------------------------------------------------------------------- *
    * Outline
@@ -177,7 +300,7 @@
   /** Keep the chrome consistent with the page that was just swapped in. */
   function syncChrome(path) {
     var current = new URL(path, window.location.origin);
-    document.querySelectorAll(".nav-tree__link").forEach(function (link) {
+    document.querySelectorAll(".site-nav__link").forEach(function (link) {
       var href = new URL(link.href, window.location.href);
       if (href.pathname === current.pathname) {
         link.setAttribute("aria-current", "page");
@@ -214,14 +337,18 @@
     return true;
   }
 
-  /** Fetch one URL as a fragment and swap it in.
-   *
-   * The markup inserted below is this server's own template output for a URL
-   * on this origin, fetched with the reader's credentials — the same bytes a
-   * full page load would have parsed. Nothing third-party reaches innerHTML
-   * here: the response must be same-origin and declared as HTML.
-   */
+  /** Fetch one URL as a fragment and swap it in. */
   function navigate(url, push) {
+    if (window.__djankiDirty) {
+      var message =
+        window.__djankiDirtyMessage ||
+        "You have unsaved changes. Leave this page anyway?";
+      if (!window.confirm(message)) {
+        return;
+      }
+      window.__djankiDirty = false;
+    }
+
     var token = ++inFlight;
     fetch(url, {
       headers: { "X-Djanki-Fragment": "1" },
@@ -263,8 +390,7 @@
           window.history.pushState({ djanki: true }, "", result.finalUrl);
         }
         syncChrome(result.finalUrl);
-        initOutline();
-        initPropertyRows();
+        initPage();
         window.scrollTo(0, 0);
       })
       .catch(function () {
@@ -290,6 +416,211 @@
 
     window.addEventListener("popstate", function () {
       navigate(window.location.href, false);
+    });
+  }
+
+  /* ---------------------------------------------------------------------- *
+   * Editor: toolbar, preview, shortcuts and unsaved-change guard
+   * ---------------------------------------------------------------------- */
+
+  /** Replace the selection (or insert a placeholder) and keep focus stable. */
+  function wrapSelection(textarea, before, after, placeholder) {
+    var start = textarea.selectionStart;
+    var end = textarea.selectionEnd;
+    var selected = textarea.value.slice(start, end);
+    var text = selected || placeholder;
+    var replacement = before + text + after;
+    if (typeof textarea.setRangeText === "function") {
+      textarea.setRangeText(replacement, start, end, "end");
+    } else {
+      textarea.value =
+        textarea.value.slice(0, start) + replacement + textarea.value.slice(end);
+    }
+    if (!selected) {
+      var innerStart = start + before.length;
+      textarea.setSelectionRange(innerStart, innerStart + placeholder.length);
+    }
+    textarea.focus();
+    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  /** Prefix every selected line (headings, lists and quotes). */
+  function prefixLines(textarea, prefix) {
+    var start = textarea.selectionStart;
+    var end = textarea.selectionEnd;
+    var value = textarea.value;
+    var lineStart = value.lastIndexOf("\n", start - 1) + 1;
+    var lineEnd = value.indexOf("\n", end);
+    if (lineEnd === -1) {
+      lineEnd = value.length;
+    }
+    var block = value.slice(lineStart, lineEnd);
+    var prefixed = block
+      .split("\n")
+      .map(function (line) {
+        return prefix + line;
+      })
+      .join("\n");
+    if (typeof textarea.setRangeText === "function") {
+      textarea.setRangeText(prefixed, lineStart, lineEnd, "end");
+    } else {
+      textarea.value = value.slice(0, lineStart) + prefixed + value.slice(lineEnd);
+    }
+    textarea.focus();
+    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  /** Apply one toolbar command to the editor textarea. */
+  function applyCommand(textarea, command) {
+    switch (command) {
+      case "bold":
+        wrapSelection(textarea, "**", "**", "bold text");
+        break;
+      case "italic":
+        wrapSelection(textarea, "*", "*", "italic text");
+        break;
+      case "link":
+        wrapSelection(textarea, "[", "](https://)", "link text");
+        break;
+      case "code":
+        wrapSelection(textarea, "`", "`", "code");
+        break;
+      case "heading":
+        prefixLines(textarea, "## ");
+        break;
+      case "list":
+        prefixLines(textarea, "- ");
+        break;
+      case "quote":
+        prefixLines(textarea, "> ");
+        break;
+      default:
+        break;
+    }
+  }
+
+  /** Switch the editor between writing and a server-rendered preview. */
+  function showPreview(form, surface, preview, mode) {
+    surface.setAttribute("data-mode", mode);
+    form.querySelectorAll("[data-editor-mode]").forEach(function (button) {
+      button.setAttribute(
+        "aria-pressed",
+        button.getAttribute("data-editor-mode") === mode ? "true" : "false"
+      );
+    });
+    if (mode !== "preview") {
+      return;
+    }
+
+    var input = form.querySelector("[data-editor-input]");
+    var token = form.querySelector('input[name="csrfmiddlewaretoken"]');
+    var url = form.getAttribute("data-preview-url");
+    if (!input || !url) {
+      return;
+    }
+    preview.setAttribute("aria-busy", "true");
+    preview.innerHTML = "";
+    fetch(url, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "X-CSRFToken": token ? token.value : "",
+      },
+      body: new URLSearchParams({ main: input.value }),
+    })
+      .then(function (response) {
+        if (!response.ok) {
+          throw new Error("HTTP " + response.status);
+        }
+        return response.json();
+      })
+      .then(function (data) {
+        preview.innerHTML = data.html || "";
+      })
+      .catch(function () {
+        preview.innerHTML = "";
+        var notice = document.createElement("p");
+        notice.className = "muted";
+        notice.textContent =
+          preview.getAttribute("data-error") || "The preview could not be loaded.";
+        preview.appendChild(notice);
+      })
+      .then(function () {
+        preview.removeAttribute("aria-busy");
+      });
+  }
+
+  /** Wire one editor form, if present. */
+  function initEditor() {
+    document.querySelectorAll("[data-editor-form]").forEach(function (form) {
+      var input = form.querySelector("[data-editor-input]");
+      if (!input) {
+        return;
+      }
+      var surface = form.querySelector(".editor-surface");
+      var preview = form.querySelector("[data-editor-preview]");
+      var counter = form.querySelector("[data-editor-count]");
+      var initial = input.value;
+      var dirty = false;
+
+      var updateCount = function () {
+        if (counter) {
+          counter.textContent = String(input.value.length);
+        }
+      };
+      var updateDirty = function () {
+        dirty = input.value !== initial;
+        window.__djankiDirty = dirty;
+        if (dirty && form.dataset.dirtyMessage) {
+          window.__djankiDirtyMessage = form.dataset.dirtyMessage;
+        }
+      };
+
+      form.querySelectorAll("[data-md]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          applyCommand(input, button.getAttribute("data-md"));
+        });
+      });
+
+      form.querySelectorAll("[data-editor-mode]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          if (surface && preview) {
+            showPreview(form, surface, preview, button.getAttribute("data-editor-mode"));
+          }
+        });
+      });
+
+      input.addEventListener("input", function () {
+        updateCount();
+        updateDirty();
+      });
+
+      updateCount();
+      updateDirty();
+
+      form.addEventListener("submit", function () {
+        window.__djankiDirty = false;
+      });
+
+      form.addEventListener("keydown", function (event) {
+        if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+          event.preventDefault();
+          if (typeof form.requestSubmit === "function") {
+            form.requestSubmit();
+          } else {
+            form.submit();
+          }
+        }
+      });
+
+      window.addEventListener("beforeunload", function (event) {
+        if (!dirty || !input.isConnected) {
+          return;
+        }
+        event.preventDefault();
+        event.returnValue = "";
+      });
     });
   }
 
@@ -324,14 +655,102 @@
     });
   }
 
+  /** Turn a row's "Remove" control into a toggle for its hidden checkbox. */
+  function initRemoveRows() {
+    document.querySelectorAll("[data-remove-row]").forEach(function (button) {
+      var initialBox = button.closest(".property-row")
+        ? button.closest(".property-row").querySelector('input[type="checkbox"]')
+        : null;
+      button.setAttribute("aria-pressed", initialBox && initialBox.checked ? "true" : "false");
+      button.addEventListener("click", function () {
+        var row = button.closest(".property-row");
+        if (!row) {
+          return;
+        }
+        var box = row.querySelector('input[type="checkbox"]');
+        if (!box) {
+          return;
+        }
+        box.checked = !box.checked;
+        row.classList.toggle("is-removed", box.checked);
+        button.setAttribute("aria-pressed", box.checked ? "true" : "false");
+        var label = box.checked
+          ? button.getAttribute("data-undo-label")
+          : button.getAttribute("data-remove-label");
+        if (label) {
+          button.textContent = label;
+        }
+      });
+    });
+  }
+
+  /* ---------------------------------------------------------------------- *
+   * Upload drop zone
+   * ---------------------------------------------------------------------- */
+
+  /** Show the chosen file and accept a drop on the label. */
+  function initDropzones() {
+    document.querySelectorAll("[data-dropzone]").forEach(function (zone) {
+      var input = zone.querySelector('input[type="file"]');
+      var label = zone.querySelector("[data-file-name]");
+      if (!input) {
+        return;
+      }
+
+      var show = function () {
+        if (label) {
+          label.textContent = input.files && input.files.length ? input.files[0].name : "";
+        }
+      };
+
+      input.addEventListener("change", show);
+      ["dragenter", "dragover"].forEach(function (name) {
+        zone.addEventListener(name, function (event) {
+          event.preventDefault();
+          zone.classList.add("is-dragging");
+        });
+      });
+      ["dragleave", "drop"].forEach(function (name) {
+        zone.addEventListener(name, function (event) {
+          event.preventDefault();
+          zone.classList.remove("is-dragging");
+        });
+      });
+      zone.addEventListener("drop", function (event) {
+        if (!event.dataTransfer || !event.dataTransfer.files.length) {
+          return;
+        }
+        try {
+          input.files = event.dataTransfer.files;
+        } catch (error) {
+          return;
+        }
+        show();
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+    });
+  }
+
   /* ---------------------------------------------------------------------- *
    * Boot
    * ---------------------------------------------------------------------- */
 
-  function init() {
+  /** Enhance elements inside the content region; safe to run after a swap. */
+  function initPage() {
     initOutline();
-    initNavigation();
+    initEditor();
     initPropertyRows();
+    initDropzones();
+  }
+
+  /** One-time shell features. */
+  function init() {
+    initTheme();
+    initDisclosures();
+    initSearchShortcut();
+    initRemoveRows();
+    initNavigation();
+    initPage();
   }
 
   if (document.readyState === "loading") {

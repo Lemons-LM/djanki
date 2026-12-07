@@ -121,17 +121,16 @@ render-v1/markdown-v1 契约渲染，包括链接图片的 `<img>` 渲染和
 段落锁、段落编辑和合并提议审查可在
 `/paragraphs/{title}` 使用（ADR 0013），REST API 仍然是编程接口。
 
-`/` 是一个枢纽而非重定向：它标出站点名称，提供搜索，在有 wiki 主页时
-链接到主页，展示最近的保存并指向浏览
-列表。完整页面列表位于 `/special/all-pages/`。
+`/` 重定向到 `MediaWiki:Mainpage` 指定的 wiki 主页面（默认 `Main Page`），
+因此首页是普通文档，带有历史与编辑操作。完整页面列表位于 `/special/all-pages/`。
 
 每条路由都渲染完整文档。带有 `X-Djanki-Fragment: 1` 的请求
 会收到带片段基础的同一页面模板，因此 `djanki.js` 可以在
 History API 导航期间替换内容区域（ADR 0017）。没有路由是仅片段的，
 也没有任何东西要求 JavaScript。
 
-界面通过 Django 的 `gettext` 目录（`en`、`zh-hans`）翻译；
-一个 wiki 只有一种工作语言，`/i18n/setlang/` 是“偏好设置”中语言字段背后的偏好
-端点。界面外壳没有语言切换器。设计
-令牌、组件理由和断点记录在
+界面通过 Django 的 `gettext` 目录（`en`、`zh-hans`）翻译。
+`/i18n/setlang/` 由页脚语言切换、登录卡片和“偏好设置”中的语言字段使用；
+偏好保存在 `UserPreferences.language`，页脚切换则通过 session/cookie 覆盖匿名读者。
+设计令牌、组件理由和断点记录在
 [Web UI 设计](../apps/webui/design/index.md)中。

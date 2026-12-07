@@ -1,5 +1,5 @@
 {% extends base_template|default:"webui/base.html" %}
-{% load i18n interface_tags %}
+{% load i18n interface_tags webui_tags %}
 
 {% block title %}{{ title }} — Djanki{% endblock %}
 
@@ -7,41 +7,46 @@
 <div class="page-column">
   <header class="doc-head">
     <h1 class="doc-title">{{ title }}</h1>
+    <p class="doc-subtitle">{% ui "A category page: browse its members and subcategories." %}</p>
     <div class="doc-actions">
-      <a class="button button--primary" href="{{ edit_url }}">{% ui "Edit category description" %}</a>
-      <a class="button" href="{% url 'wiki-special-category-tree' %}">{% ui "Category tree" %}</a>
+      <a class="button button--primary" href="{{ edit_url }}">{% icon "edit" %}{% ui "Edit category description" %}</a>
+      <a class="button" href="{% url 'wiki-special-category-tree' %}">{% icon "tag" %}{% ui "Category tree" %}</a>
     </div>
   </header>
 
   {% if subcategory_rows %}
-    <h2 class="section__title">{% ui "Subcategories" %}</h2>
-    <ul class="list">
-      {% for row in subcategory_rows %}
-        <li class="list__item">
-          <a class="list__title" href="{{ row.page_url }}">{{ row.title }}</a>
-        </li>
-      {% endfor %}
-    </ul>
+    <section class="section">
+      <h2 class="section__title">{% ui "Subcategories" %}</h2>
+      <ul class="list">
+        {% for row in subcategory_rows %}
+          <li class="list__item">
+            <a class="list__title" href="{{ row.page_url }}">{{ row.title }}</a>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
   {% endif %}
 
-  <h2 class="section__title">
-    {% ui "Pages in this category" %}
-    <span class="faint">{% blocktranslate count counter=rows|length %}{{ counter }} page{% plural %}{{ counter }} pages{% endblocktranslate %}</span>
-  </h2>
+  <section class="section">
+    <h2 class="section__title">
+      <span>{% ui "Pages in this category" %}</span>
+      <span class="faint">{% blocktranslate count counter=rows|length %}{{ counter }} page{% plural %}{{ counter }} pages{% endblocktranslate %}</span>
+    </h2>
 
-  {% if rows %}
-    <ul class="list">
-      {% for row in rows %}
-        <li class="list__item">
-          <a class="list__title" href="{{ row.page_url }}">{{ row.title }}</a>
-        </li>
-      {% endfor %}
-    </ul>
-  {% else %}
-    <div class="empty">
-      <span class="empty__title">{% ui "No pages in this category" %}</span>
-      {% ui "A page joins a category by listing it in its categories property." %}
-    </div>
-  {% endif %}
+    {% if rows %}
+      <ul class="list">
+        {% for row in rows %}
+          <li class="list__item">
+            <a class="list__title" href="{{ row.page_url }}">{{ row.title }}</a>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <div class="empty">
+        <span class="empty__title">{% ui "No pages in this category" %}</span>
+        <p>{% ui "A page joins a category by listing it in its categories property." %}</p>
+      </div>
+    {% endif %}
+  </section>
 </div>
 {% endblock %}

@@ -1,5 +1,7 @@
-{% load i18n static interface_tags %}<!doctype html>
+{% load i18n static interface_tags webui_tags %}<!doctype html>
 {% get_current_language as CURRENT_LANGUAGE %}
+{% get_available_languages as LANGUAGES %}
+{% get_language_info_list for LANGUAGES as LANGUAGES_INFO %}
 <html lang="{{ CURRENT_LANGUAGE }}">
   <head>
     <meta charset="utf-8">
@@ -18,6 +20,15 @@
     <meta name="twitter:card" content="summary">
     {% block open_graph_extra %}{% endblock %}
     <link rel="stylesheet" href="{% static 'webui/djanki.css' %}">
+    <script type="text/javascript">
+      /* Set the theme before first paint so a dark preference never flashes. */
+      (function () {
+        var stored = null;
+        try { stored = window.localStorage.getItem("djanki-theme"); } catch (error) {}
+        var dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (dark ? "dark" : "light"));
+      })();
+    </script>
     <script defer src="{% static 'webui/djanki.js' %}"></script>
     {% comment %}
       Site-wide styles and scripts go here. This is the seam for the
@@ -28,16 +39,21 @@
     {% block site_styles %}{% if site_css %}<style>{{ site_css|safe }}</style>{% endif %}{% endblock %}
     {% block head_extra %}{% endblock %}
   </head>
-  <body>
+  <body class="{% block body_class %}{% endblock %}">
+    {% include "webui/_icons.html" %}
     <a class="skip-link" href="#content">{% ui "Skip to content" %}</a>
     <div class="visually-hidden" role="status" aria-live="polite" data-announcer></div>
 
-    <header class="site-header">
-      <div class="shell site-header__inner">
-        <a class="brand" href="{% url 'wiki-home' %}">Djanki</a>
+    <header class="app-header">
+      <div class="app-header__inner">
+        <a class="brand" href="{% url 'wiki-home' %}">
+          <span class="brand__mark" aria-hidden="true">D</span>
+          <span class="brand__name">Djanki</span>
+        </a>
 
         <form class="search" method="get" action="{% url 'wiki-search' %}" role="search">
           <label class="visually-hidden" for="site-search">{% ui "Search pages" %}</label>
+          <span class="search__icon" aria-hidden="true">{% icon "search" %}</span>
           <input
             class="search__input"
             id="site-search"
@@ -48,59 +64,125 @@
             maxlength="255"
             autocomplete="off"
           >
-          <button class="visually-hidden" type="submit">{% ui "Search" %}</button>
+          <button class="search__submit" type="submit" aria-label="{% ui 'Search' %}">
+            {% icon "search" %}
+            <span class="search__submit-label">{% ui "Search" %}</span>
+          </button>
         </form>
 
-        <div class="account">
-          {% if user.is_authenticated %}
-            <a class="account__name" href="{% url 'wiki-contributions' username=user.username %}">{{ user.get_username }}</a>
-            <a class="account__link" href="{% url 'wiki-preferences' %}">{% ui "Preferences" %}</a>
-            <form class="account__form" method="post" action="{% url 'wiki-logout' %}">
-              {% csrf_token %}
-              <button class="button button--link account__button" type="submit">{% ui "Sign out" %}</button>
-            </form>
-          {% else %}
-            <a class="account__link" href="{% url 'wiki-login' %}?next={{ request.get_full_path|urlencode }}">{% ui "Sign in" %}</a>
+        <div class="app-header__actions">
+          {% if perms.core.edit %}
+            <a class="button button--primary header-create" href="{% url 'wiki-create' %}" aria-label="{% ui 'Create page' %}">
+              {% icon "plus" %}
+              <span class="header-create__label">{% ui "Create page" %}</span>
+            </a>
           {% endif %}
-        </div>
 
-        <details class="menu">
-          <summary class="menu__summary">
-            <span class="visually-hidden">{% ui "Menu" %}</span>
-            <span aria-hidden="true">≡</span>
-          </summary>
-          <div class="menu__panel">
-            {% include "webui/_site_nav.html" %}
-          </div>
-        </details>
+          <button
+            class="icon-button theme-toggle"
+            type="button"
+            data-theme-toggle
+            aria-label="{% ui 'Switch light or dark theme' %}"
+            title="{% ui 'Switch light or dark theme' %}"
+          >
+            <span class="theme-toggle__icon theme-toggle__icon--moon">{% icon "moon" %}</span>
+            <span class="theme-toggle__icon theme-toggle__icon--sun">{% icon "sun" %}</span>
+          </button>
+
+          {% if user.is_authenticated %}
+            <details class="user-menu">
+              <summary class="user-menu__summary" aria-label="{% ui 'Account menu for %(name)s' name=user.get_username %}">
+                <span class="avatar" aria-hidden="true">{{ user.get_username|slice:":1"|upper }}</span>
+                <span class="user-menu__name">{{ user.get_username }}</span>
+                {% icon "chevron-down" "icon--small" %}
+              </summary>
+              <div class="user-menu__panel">
+                <p class="user-menu__heading">{% ui "Signed in as %(name)s" name=user.get_username %}</p>
+                <a class="user-menu__item" href="{% url 'wiki-contributions' username=user.username %}">
+                  {% icon "user" %}{% ui "My contributions" %}
+                </a>
+                <a class="user-menu__item" href="{% url 'wiki-watchlist' %}">
+                  {% icon "eye" %}{% ui "Watchlist" %}
+                </a>
+                <a class="user-menu__item" href="{% url 'wiki-preferences' %}">
+                  {% icon "settings" %}{% ui "Preferences" %}
+                </a>
+                <form class="user-menu__form" method="post" action="{% url 'wiki-logout' %}">
+                  {% csrf_token %}
+                  <button class="user-menu__item user-menu__item--button" type="submit">
+                    {% icon "log-out" %}{% ui "Sign out" %}
+                  </button>
+                </form>
+              </div>
+            </details>
+          {% else %}
+            <a class="button button--ghost header-signin" href="{% url 'wiki-login' %}?next={{ request.get_full_path|urlencode }}">
+              {% ui "Sign in" %}
+            </a>
+          {% endif %}
+
+          <details class="nav-drawer">
+            <summary class="icon-button nav-drawer__toggle">
+              <span class="visually-hidden">{% ui "Menu" %}</span>
+              <span class="nav-drawer__open">{% icon "menu" %}</span>
+              <span class="nav-drawer__close">{% icon "close" %}</span>
+            </summary>
+            <div class="nav-drawer__panel">
+              {% include "webui/_site_nav.html" %}
+            </div>
+          </details>
+        </div>
       </div>
     </header>
 
-    <div class="shell shell--split">
+    <div class="app-body">
       <aside class="site-sidebar">
         {% include "webui/_site_nav.html" %}
       </aside>
 
       <main class="main" id="content">
         {% if messages %}
-          {% for message in messages %}
-            <div class="notice {% if message.tags == 'error' %}notice--danger{% elif message.tags == 'warning' %}notice--attention{% else %}notice--success{% endif %}" role="status">
-              {{ message }}
-            </div>
-          {% endfor %}
+          <div class="notices">
+            {% for message in messages %}
+              <div class="notice {% if message.tags == 'error' %}notice--danger{% elif message.tags == 'warning' %}notice--attention{% else %}notice--success{% endif %}" role="status">
+                <span class="notice__icon" aria-hidden="true">
+                  {% if message.tags == 'error' %}{% icon "x-circle" %}{% elif message.tags == 'warning' %}{% icon "alert" %}{% else %}{% icon "check-circle" %}{% endif %}
+                </span>
+                <span class="notice__text">{{ message }}</span>
+              </div>
+            {% endfor %}
+          </div>
         {% endif %}
         {% block content %}{% endblock %}
       </main>
     </div>
 
-    <footer class="shell">
-      <div class="doc-foot">
-        <span class="doc-foot__label">{% ui "Djanki — a free wiki engine under GPL-3.0." %}</span>
-        <div class="doc-foot__links">
+    <footer class="site-footer">
+      <div class="site-footer__inner">
+        <div class="site-footer__about">
+          <span class="site-footer__brand">Djanki</span>
+          <span class="site-footer__label">{% ui "A free wiki engine under GPL-3.0." %}</span>
+        </div>
+        <nav class="site-footer__links" aria-label="{% ui 'Footer' %}">
           <a href="{% url 'wiki-special-index' %}">{% ui "Special pages" %}</a>
           <a href="{% url 'wiki-recent-changes' %}">{% ui "Recent changes" %}</a>
           <a href="{% url 'wiki-search' %}">{% ui "Search" %}</a>
-        </div>
+          <a href="{% url 'wiki-special-version' %}">{% ui "Version" %}</a>
+        </nav>
+        <form class="lang-switch" method="post" action="{% url 'set_language' %}">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <label class="lang-switch__label" for="site-language">
+            {% icon "languages" %}
+            <span>{% ui "Language" %}</span>
+          </label>
+          <select class="lang-switch__select" id="site-language" name="language">
+            {% for language in LANGUAGES_INFO %}
+              <option value="{{ language.code }}"{% if language.code == CURRENT_LANGUAGE %} selected{% endif %}>{{ language.name_local }}</option>
+            {% endfor %}
+          </select>
+          <button class="button button--small button--quiet" type="submit">{% ui "Apply" %}</button>
+        </form>
       </div>
     </footer>
     {% block site_scripts %}{% if site_js %}<script>{{ site_js|safe }}</script>{% endif %}{% endblock %}

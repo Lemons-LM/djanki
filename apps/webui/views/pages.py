@@ -8,10 +8,12 @@ from django.http import (
     HttpResponseNotAllowed,
     HttpResponsePermanentRedirect,
     HttpResponseRedirect,
+    JsonResponse,
 )
 from django.shortcuts import render
 from django.urls import reverse
-from django.utils.translation import get_language
+from django.utils.translation import get_language, gettext
+from django.views.decorators.http import require_POST
 
 from apps.core.constants import ContentModel, SlotRole
 from apps.core.exceptions import (
@@ -43,7 +45,13 @@ from apps.user.services.watchlist import is_watching, unwatch_page, watch_page
 from apps.template.services.transclusion import expand_templates
 
 from apps.interface.services.messages import ui
-from apps.webui.forms import EditPageForm, MovePageForm, PropertiesForm, UploadFileForm
+from apps.webui.forms import (
+    CreatePageForm,
+    EditPageForm,
+    MovePageForm,
+    PropertiesForm,
+    UploadFileForm,
+)
 from apps.webui.links import wiki_edit_url, wiki_move_url, wiki_properties_url
 from apps.webui.seo import article_json_ld, plain_text_summary
 from common.hooks import apply_filters
@@ -86,6 +94,7 @@ def page_view(request, title: str) -> HttpResponse:
             {
                 "title": normalized.full_title,
                 "edit_url": wiki_edit_url(normalized.full_title),
+                "can_edit": can(request.user, "edit"),
             },
             status=404,
         )
@@ -199,6 +208,44 @@ def page_view(request, title: str) -> HttpResponse:
     )
 
 
+def create_view(request) -> HttpResponse:
+    """Ask for a title and send the reader to the editor for that page.
+
+    A new page has no title in the URL yet, so a plain link cannot start one.
+    This small form fills that gap without adding a second editing surface: it
+    normalizes the title, sends existing titles to their page, and everything
+    else to ``edit_view``.
+    """
+    if not can(request.user, "edit"):
+        return HttpResponseForbidden(ui("You do not have permission to create pages."))
+
+    form = CreatePageForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            normalized = normalize_title(form.cleaned_data["title"])
+        except InvalidTitle as exc:
+            form.add_error("title", getattr(exc, "message", str(exc)))
+        else:
+            if normalized.namespace == MEDIAWIKI and not can(request.user, "edit_interface"):
+                form.add_error(
+                    "title",
+                    gettext("Editing interface messages needs the interface right."),
+                )
+            else:
+                try:
+                    resolution = resolve_title(normalized.full_title)
+                except PageNotFound:
+                    return HttpResponseRedirect(wiki_edit_url(normalized.full_title))
+                except (InvalidTitle, RedirectLoop) as exc:
+                    raise Http404 from exc
+                canonical = _full_title(
+                    resolution.canonical_binding.namespace,
+                    resolution.canonical_binding.display_title,
+                )
+                return HttpResponseRedirect(reverse("wiki-page", kwargs={"title": canonical}))
+    return render(request, "webui/create.html", {"form": form})
+
+
 def edit_view(request, title: str) -> HttpResponse:
     """Render an edit form and persist content and properties through core services."""
     if request.method not in ("GET", "POST"):
@@ -255,6 +302,59 @@ def edit_view(request, title: str) -> HttpResponse:
         return HttpResponseForbidden(ui("You do not have permission to edit this page."))
 
     return HttpResponseRedirect(reverse("wiki-page", kwargs={"title": canonical_title}))
+
+
+@require_POST
+def edit_preview_view(request, title: str) -> JsonResponse:
+    """Render the submitted editor text without creating a revision.
+
+    The preview uses the same template expansion, image map and render contract
+    as the reading path, so what the editor shows is what saving would show.
+    It never validates, deduplicates or stores content.
+    """
+    if not can(request.user, "edit"):
+        return JsonResponse(
+            {"error": gettext("You do not have permission to edit this page.")},
+            status=403,
+        )
+
+    page = None
+    canonical_title = title
+    content_model: str = ContentModel.MARKDOWN
+    try:
+        resolution = resolve_title(title)
+    except PageNotFound:
+        pass
+    except (InvalidTitle, RedirectLoop) as exc:
+        raise Http404 from exc
+    else:
+        page = resolution.page
+        if not can(request.user, "edit", page):
+            return JsonResponse(
+                {"error": gettext("You do not have permission to edit this page.")},
+                status=403,
+            )
+        canonical_title = _full_title(
+            resolution.canonical_binding.namespace,
+            resolution.canonical_binding.display_title,
+        )
+        revision = page.current_revision
+        if revision is not None:
+            state = get_revision_state(revision)
+            content_model = state[SlotRole.MAIN].content_model
+
+    text = expand_templates(
+        request.POST.get("main", ""),
+        user=request.user,
+        context_title=canonical_title,
+    )
+    images = image_url_map(text)
+    if content_model == ContentModel.MARKDOWN:
+        html = render_markdown_text(text, image_map=images)
+    else:
+        html = render_wikitext(text, image_map=images)
+    html = str(apply_filters("render.html", html, page=page, content_model=content_model))
+    return JsonResponse({"html": html})
 
 
 def properties_view(request, title: str) -> HttpResponse:

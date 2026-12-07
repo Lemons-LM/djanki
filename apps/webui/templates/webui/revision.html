@@ -8,15 +8,19 @@
   <header class="doc-head">
     {% if revision.page.current_revision_id != revision.pk %}
       <div class="notice notice--attention" role="status">
-        <span class="notice__title">{% ui "This is an old revision of this page." %}</span>
-        {% ui "It may differ substantially from the current page, and links shown here reflect the text as it was saved." %}
+        <span class="notice__icon" aria-hidden="true">{% icon "clock" %}</span>
+        <span class="notice__text">
+          <span class="notice__title">{% ui "This is an old revision of this page." %}</span>
+          {% ui "It may differ substantially from the current page, and links shown here reflect the text as it was saved." %}
+        </span>
       </div>
     {% endif %}
 
+    <h1 class="doc-title">{{ title }}</h1>
     <dl class="running-head">
       <div class="running-head__pair">
         <dt>{% ui "Saved" %}</dt>
-        <dd><time datetime="{{ revision.created_at|date:'c' }}">{{ revision.created_at|date:"j M Y, H:i" }}</time></dd>
+        <dd><time datetime="{{ revision.created_at|date:'c' }}">{{ revision.created_at|date:"Y-m-d H:i" }}</time></dd>
       </div>
       <div class="running-head__pair">
         <dt>{% ui "By" %}</dt>
@@ -32,14 +36,12 @@
         <dd>{{ revision.pk }} <span class="faint">(#{{ revision.page_rev_number }})</span></dd>
       </div>
     </dl>
-
-    <h1 class="doc-title">{{ title }}</h1>
-
-    <div class="doc-actions">
-      <a class="button button--primary" href="{{ page_url }}">{% ui "Back to the page" %}</a>
-      <a class="button" href="{{ history_url }}">{% ui "History" %}</a>
-    </div>
   </header>
+
+  <div class="doc-actions">
+    <a class="button button--primary" href="{{ page_url }}">{% icon "arrow-left" %}{% ui "Back to the page" %}</a>
+    <a class="button" href="{{ history_url }}">{% icon "history" %}{% ui "History" %}</a>
+  </div>
 
   <div class="doc-body">
     <div class="prose">{{ content|safe }}</div>
@@ -53,7 +55,7 @@
       <a href="{% url 'wiki-page' title=title %}?diff=prev&amp;oldid={{ revision.pk }}">{% ui "Compare with the previous revision" %}</a>
       {% if revision.minor %}<span class="chip">{% ui "minor" %}</span>{% endif %}
       {% if revision.bot %}<span class="chip">{% ui "bot" %}</span>{% endif %}
-      {% if revision.patrolled %}<span class="chip">{% ui "patrolled" %}</span>{% else %}<span class="chip chip--danger" title="{% ui 'unpatrolled' %}">!</span>{% endif %}
+      {% if revision.patrolled %}<span class="chip chip--success">{% ui "patrolled" %}</span>{% else %}<span class="chip chip--attention" title="{% ui 'unpatrolled' %}">{% ui "unpatrolled" %}</span>{% endif %}
       {% if revision.suppressed %}<span class="chip chip--danger">{% ui "suppressed" %}</span>{% endif %}
     </div>
   </footer>

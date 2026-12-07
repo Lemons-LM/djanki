@@ -1,11 +1,12 @@
 {% extends "webui/special/base.html" %}
-{% load i18n interface_tags %}
+{% load i18n interface_tags webui_tags %}
 
 {% block title %}{% ui "User rights" %} — Djanki{% endblock %}
 
 {% block special %}
   <header class="doc-head">
     <h1 class="doc-title">{% ui "User rights" %}</h1>
+    <p class="doc-subtitle">{% ui "Add or remove groups for an account." %}</p>
   </header>
 
   <form class="filter" method="get">
@@ -13,35 +14,44 @@
       <label class="field__label" for="rights-user">{% ui "Username" %}</label>
       <input class="input" id="rights-user" name="user" value="{{ username }}" autocomplete="off">
     </div>
-    <button class="button" type="submit">{% ui "Load user" %}</button>
+    <button class="button button--primary" type="submit">{% icon "search" %}{% ui "Load user" %}</button>
   </form>
 
   {% if username and not target %}
     <div class="notice notice--attention" role="status">
-      {% ui "No account by that name." %}
+      <span class="notice__icon" aria-hidden="true">{% icon "alert" %}</span>
+      <span class="notice__text">{% ui "No account by that name." %}</span>
     </div>
   {% endif %}
 
   {% if form.non_field_errors or form.user.errors %}
     <div class="notice notice--danger" role="alert">
-      {{ form.non_field_errors }}
-      {{ form.user.errors }}
+      <span class="notice__icon" aria-hidden="true">{% icon "x-circle" %}</span>
+      <span class="notice__text">
+        {{ form.non_field_errors }}
+        {{ form.user.errors }}
+      </span>
     </div>
   {% endif %}
 
   {% if target %}
-    <section class="section">
-      <h2 class="section__title">{{ target.username }}</h2>
-      <div class="rc-badges">
-        {% for label in state.group_labels %}
-          <span class="chip">{{ label }}</span>
-        {% empty %}
-          <span class="faint">{% ui "No groups." %}</span>
-        {% endfor %}
+    <section class="card">
+      <div class="card__header">
+        <h2 class="card__title">{{ target.username }}</h2>
+        <a class="button button--small" href="{% url 'wiki-contributions' username=target.username %}">{% ui "Contributions" %}</a>
+      </div>
+      <div class="card__body">
+        <div class="rc-badges">
+          {% for label in state.group_labels %}
+            <span class="chip chip--brand">{{ label }}</span>
+          {% empty %}
+            <span class="faint">{% ui "No groups." %}</span>
+          {% endfor %}
+        </div>
       </div>
     </section>
 
-    <form class="form" method="post">
+    <form class="form card form-card" method="post">
       {% csrf_token %}
       <input type="hidden" name="user" value="{{ target.username }}">
 
@@ -59,16 +69,18 @@
       </fieldset>
       {{ form.groups.errors }}
 
-      <div class="field">
-        {{ form.reason.label_tag }}
-        {{ form.reason }}
-        {{ form.reason.errors }}
-      </div>
-      <div class="field">
-        {{ form.expires.label_tag }}
-        {{ form.expires }}
-        {{ form.expires.errors }}
-        <p class="field__hint">{{ form.expires.help_text }}</p>
+      <div class="form-grid">
+        <div class="field">
+          {{ form.reason.label_tag }}
+          {{ form.reason }}
+          {{ form.reason.errors }}
+        </div>
+        <div class="field">
+          {{ form.expires.label_tag }}
+          {{ form.expires }}
+          {{ form.expires.errors }}
+          <p class="field__hint">{{ form.expires.help_text }}</p>
+        </div>
       </div>
 
       <div class="form-actions">
@@ -76,11 +88,11 @@
       </div>
     </form>
 
-    <section class="section">
-      <h2 class="section__title">{% ui "Grant history" %}</h2>
+    <section class="card">
+      <div class="card__header"><h2 class="card__title">{% ui "Grant history" %}</h2></div>
       {% if grants %}
         <div class="table-wrap">
-          <table class="table">
+          <table class="table table--responsive">
             <thead>
               <tr>
                 <th scope="col">{% ui "Group" %}</th>
@@ -93,18 +105,18 @@
             <tbody>
               {% for row in grants %}
                 <tr>
-                  <td>{{ row.group_label }}</td>
-                  <td class="is-nowrap">{{ row.grant.granted_at|date:"Y-m-d H:i" }}</td>
-                  <td>{{ row.grant.granted_by_name|default:"—" }}</td>
-                  <td class="is-nowrap">{% if row.grant.expires_at %}{{ row.grant.expires_at|date:"Y-m-d H:i" }}{% else %}{% ui "indefinite" %}{% endif %}</td>
-                  <td>{% if row.grant.is_active %}<span class="chip">{% ui "active" %}</span>{% else %}<span class="faint">{% ui "inactive" %}</span>{% endif %}</td>
+                  <td data-label="{% ui 'Group' %}">{{ row.group_label }}</td>
+                  <td class="is-nowrap" data-label="{% ui 'Granted' %}">{{ row.grant.granted_at|date:"Y-m-d H:i" }}</td>
+                  <td data-label="{% ui 'By' %}">{{ row.grant.granted_by_name|default:"—" }}</td>
+                  <td class="is-nowrap" data-label="{% ui 'Expiry' %}">{% if row.grant.expires_at %}{{ row.grant.expires_at|date:"Y-m-d H:i" }}{% else %}{% ui "indefinite" %}{% endif %}</td>
+                  <td data-label="{% ui 'State' %}">{% if row.grant.is_active %}<span class="chip chip--success">{% ui "active" %}</span>{% else %}<span class="faint">{% ui "inactive" %}</span>{% endif %}</td>
                 </tr>
               {% endfor %}
             </tbody>
           </table>
         </div>
       {% else %}
-        <p class="muted">{% ui "No grant history." %}</p>
+        <div class="card__body"><p class="muted">{% ui "No grant history." %}</p></div>
       {% endif %}
     </section>
   {% endif %}

@@ -816,14 +816,16 @@ def test_language_switch_keeps_the_reader_on_the_page(user):
     assert "搜索" in client.get("/recent-changes/").content.decode()
 
 
-def test_language_switch_is_not_in_the_chrome(user):
-    """A wiki has one working language; the preference lives in Preferences."""
+def test_language_switch_is_available_in_the_footer(user):
+    """Readers can change the interface language without signing in."""
     client = Client()
     client.force_login(user)
 
     response = client.get("/recent-changes/")
 
-    assert b"lang-switch" not in response.content
+    assert b'class="lang-switch"' in response.content
+    assert b'action="/i18n/setlang/"' in response.content
+    assert b'name="language"' in response.content
 
 
 def test_recent_changes_uses_compact_filters_and_readable_rows(user):
@@ -1594,3 +1596,63 @@ def test_move_view_requires_move_permission(plain_user, user):
     response = client.get("/move/Restricted_Move")
 
     assert response.status_code == 403
+
+
+def test_create_page_redirects_to_the_editor(user):
+    """The new-page form normalizes a title and opens its editor."""
+    client = Client()
+    client.force_login(user)
+
+    assert client.get("/new/").status_code == 200
+    response = client.post("/new/", {"title": "Fresh Page"})
+
+    assert response.status_code == 302
+    assert response["Location"] == "/edit/Fresh%20Page"
+
+
+def test_create_page_sends_an_existing_title_to_its_page(user):
+    """Typing a title that already exists goes there instead of creating a duplicate."""
+    create_page(title="Known Page", main_content="Text", author=user).value
+    client = Client()
+    client.force_login(user)
+
+    response = client.post("/new/", {"title": "Known Page"})
+
+    assert response.status_code == 302
+    assert response["Location"] == "/wiki/Known%20Page"
+
+
+def test_create_page_requires_edit_permission(plain_user):
+    """An account without edit rights cannot open the new-page form."""
+    client = Client()
+    client.force_login(plain_user)
+
+    assert client.get("/new/").status_code == 403
+
+
+def test_edit_preview_renders_without_saving(user):
+    """The editor preview uses the render contract and creates no revision."""
+    page = create_page(title="Preview Page", main_content="Original", author=user).value
+    client = Client()
+    client.force_login(user)
+
+    response = client.post(
+        "/edit/Preview%20Page/preview",
+        {"main": "**bold** and a [[Known Page|link]]"},
+    )
+
+    assert response.status_code == 200
+    assert "<strong>bold</strong>" in response.json()["html"]
+    page.refresh_from_db()
+    assert page.revision_count == 1
+
+
+def test_edit_preview_requires_edit_permission(plain_user):
+    """A reader without edit rights gets a JSON denial, not rendered content."""
+    client = Client()
+    client.force_login(plain_user)
+
+    response = client.post("/edit/Any%20Page/preview", {"main": "Text"})
+
+    assert response.status_code == 403
+    assert "error" in response.json()

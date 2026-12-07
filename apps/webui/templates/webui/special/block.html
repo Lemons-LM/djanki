@@ -1,43 +1,48 @@
 {% extends "webui/special/base.html" %}
-{% load i18n interface_tags %}
+{% load i18n interface_tags webui_tags %}
 
 {% block title %}{% ui "Block a user" %} — Djanki{% endblock %}
 
 {% block special %}
   <header class="doc-head">
     <h1 class="doc-title">{% ui "Block a user" %}</h1>
-    <p class="doc-subtitle">{% ui "Users, IP addresses and CIDR ranges." %}</p>
+    <p class="doc-subtitle">{% ui "Users, IP addresses and CIDR ranges. Blocks are recorded in the operation log." %}</p>
   </header>
 
-  <form class="form" method="post">
+  <form class="form card form-card" method="post">
     {% csrf_token %}
-    {% if form.non_field_errors %}<div class="notice notice--danger" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+    {% if form.non_field_errors %}
+      <div class="notice notice--danger" role="alert">
+        <span class="notice__icon" aria-hidden="true">{% icon "x-circle" %}</span>
+        <span class="notice__text">{{ form.non_field_errors }}</span>
+      </div>
+    {% endif %}
     <div class="field">{{ form.target.label_tag }}{{ form.target }}{{ form.target.errors }}</div>
     <div class="field">{{ form.reason.label_tag }}{{ form.reason }}{{ form.reason.errors }}</div>
     <div class="field">{{ form.expires.label_tag }}{{ form.expires }}{{ form.expires.errors }}<p class="field__hint">{% ui "Leave blank for an indefinite block." %}</p></div>
-    <div class="field">{{ form.autoblock }} {{ form.autoblock.label_tag }}</div>
-    <div class="field">{{ form.no_create }} {{ form.no_create.label_tag }}</div>
-    <div class="field">{{ form.soft }} {{ form.soft.label_tag }}<p class="field__hint">{{ form.soft.help_text }}</p></div>
+    <div class="field field--checkbox">{{ form.autoblock }} {{ form.autoblock.label_tag }}</div>
+    <div class="field field--checkbox">{{ form.no_create }} {{ form.no_create.label_tag }}</div>
+    <div class="field field--checkbox">{{ form.soft }} {{ form.soft.label_tag }}<p class="field__hint">{{ form.soft.help_text }}</p></div>
     <div class="form-actions">
-      <button class="button button--danger" type="submit">{% ui "Place block" %}</button>
-      <a class="button button--link" href="{% url 'wiki-special-listing' 'blocks' %}">{% ui "Active blocks" %}</a>
+      <button class="button button--danger" type="submit">{% icon "shield" %}{% ui "Place block" %}</button>
+      <a class="button button--quiet" href="{% url 'wiki-special-listing' 'blocks' %}">{% ui "Active blocks" %}</a>
     </div>
   </form>
 
   {% if active %}
-    <section class="section">
-      <h2 class="section__title">{% ui "Active blocks for this target" %}</h2>
+    <section class="card">
+      <div class="card__header"><h2 class="card__title">{% ui "Active blocks for this target" %}</h2></div>
       <div class="table-wrap">
-        <table class="table">
+        <table class="table table--responsive">
           <thead><tr><th scope="col">{% ui "Target" %}</th><th scope="col">{% ui "Reason" %}</th><th scope="col">{% ui "By" %}</th><th scope="col">{% ui "Expiry" %}</th><th scope="col">{% ui "Remove" %}</th></tr></thead>
           <tbody>
             {% for block in active %}
               <tr>
-                <td>{{ block.display_target }}</td>
-                <td>{{ block.reason|default:"—" }}</td>
-                <td>{{ block.blocked_by_name|default:"—" }}</td>
-                <td class="is-nowrap">{% if block.expires_at %}{{ block.expires_at|date:"j M Y, H:i" }}{% else %}{% ui "indefinite" %}{% endif %}</td>
-                <td><a class="button button--link" href="{% url 'wiki-special-unblock' %}?target={{ target_label|urlencode }}">{% ui "Unblock" %}</a></td>
+                <td data-label="{% ui 'Target' %}">{{ block.display_target }}</td>
+                <td data-label="{% ui 'Reason' %}">{{ block.reason|default:"—" }}</td>
+                <td data-label="{% ui 'By' %}">{{ block.blocked_by_name|default:"—" }}</td>
+                <td class="is-nowrap" data-label="{% ui 'Expiry' %}">{% if block.expires_at %}{{ block.expires_at|date:"Y-m-d H:i" }}{% else %}{% ui "indefinite" %}{% endif %}</td>
+                <td data-label="{% ui 'Remove' %}"><a class="button button--link" href="{% url 'wiki-special-unblock' %}?target={{ target_label|urlencode }}">{% ui "Unblock" %}</a></td>
               </tr>
             {% endfor %}
           </tbody>

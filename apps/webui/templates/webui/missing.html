@@ -1,22 +1,26 @@
 {% extends base_template|default:"webui/base.html" %}
-{% load i18n interface_tags %}
+{% load i18n interface_tags webui_tags %}
 
 {% block title %}{% ui "%(title)s (page does not exist)" title=title %} — Djanki{% endblock %}
 
 {% block content %}
-<div class="page-column">
+<div class="page-column page-column--narrow">
   <header class="doc-head">
     <h1 class="doc-title">{{ title }}</h1>
     <p class="doc-subtitle">{% ui "This page does not exist yet." %}</p>
-    <div class="doc-actions">
-      <a class="button button--primary" href="{{ edit_url }}">{% ui "Create this page" %}</a>
-      <a class="button" href="{% url 'wiki-search' %}?q={{ title|urlencode }}">{% ui "Search for this title" %}</a>
-    </div>
   </header>
 
   <div class="empty">
     <span class="empty__title">{% ui "You are looking at a gap in the wiki" %}</span>
-    {% ui "Any link to this title leads here. Writing the first revision turns it into a page that every later link will reach." %}
+    <p>{% ui "Any link to this title leads here. Writing the first revision turns it into a page that every later link will reach." %}</p>
+    <div class="empty__actions">
+      {% if can_edit %}
+        <a class="button button--primary" href="{{ edit_url }}">{% icon "plus" %}{% ui "Create this page" %}</a>
+      {% else %}
+        <a class="button button--primary" href="{% url 'wiki-login' %}?next={{ edit_url|urlencode }}">{% icon "user" %}{% ui "Sign in to create this page" %}</a>
+      {% endif %}
+      <a class="button" href="{% url 'wiki-search' %}?q={{ title|urlencode }}">{% icon "search" %}{% ui "Search for this title" %}</a>
+    </div>
   </div>
 </div>
 {% endblock %}

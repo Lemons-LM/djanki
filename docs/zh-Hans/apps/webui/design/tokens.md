@@ -1,5 +1,8 @@
 # 设计 token
 
+> 2026-12-07 重设计更新了部分令牌（`--reading` 72ch、`--shell` 86rem、`--sidebar` 14rem、`--control-h` 2.5rem、`--surface-2/3`、品牌令牌）。以英文版为准：
+> [tokens.md](../../../../apps/webui/design/tokens.md) · [accessibility.md](../../../../apps/webui/design/accessibility.md)
+
 界面允许使用的所有数值。Token 位于
 `apps/webui/static/webui/djanki.css` 顶部的 `@layer tokens`；组件需要颜色、尺寸、时长
 或层级时，应使用这里的值，而不是自己发明一个。

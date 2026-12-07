@@ -1,5 +1,8 @@
 # 可访问性
 
+> 2026-12-07 重设计更新了部分令牌（`--reading` 72ch、`--shell` 86rem、`--sidebar` 14rem、`--control-h` 2.5rem、`--surface-2/3`、品牌令牌）。以英文版为准：
+> [tokens.md](../../../../apps/webui/design/tokens.md) · [accessibility.md](../../../../apps/webui/design/accessibility.md)
+
 目标是阅读和写入路径达到 WCAG 2.2 AA，并对照 [tokens.md](tokens.md) 中的 token
 进行检查。可访问性是产品要求，不是收尾阶段；清爽的文案绝不能成为删除标签、可访问
 名称、错误信息或危险操作警告的理由。

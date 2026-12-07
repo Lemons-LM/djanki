@@ -1,5 +1,5 @@
 {% extends base_template|default:"webui/base.html" %}
-{% load i18n interface_tags %}
+{% load i18n interface_tags webui_tags %}
 
 {% block title %}{% ui "Search" %} — Djanki{% endblock %}
 
@@ -14,17 +14,27 @@
     {% endif %}
   </header>
 
+  <form class="filter" method="get" action="{% url 'wiki-search' %}" role="search">
+    <div class="field">
+      <label class="field__label" for="search-query">{% ui "Search pages" %}</label>
+      <input class="input filter__input" id="search-query" type="search" name="q" value="{{ query }}" placeholder="{% ui 'Search titles and text' %}" maxlength="255">
+    </div>
+    <button class="button button--primary" type="submit">{% icon "search" %}{% ui "Search" %}</button>
+  </form>
+
   {% if results %}
-    <ul class="list">
-      {% for result in results %}
-        <li class="list__item list__item--stacked">
-          <a class="list__title" href="{{ result.page_url }}">{{ result.document.title }}</a>
-          {% if result.snippet %}
-            <p class="list__note">{{ result.snippet }}</p>
-          {% endif %}
-        </li>
-      {% endfor %}
-    </ul>
+    <div class="card">
+      <ul class="list list--padded">
+        {% for result in results %}
+          <li class="list__item list__item--stacked">
+            <a class="list__title" href="{{ result.page_url }}">{{ result.document.title }}</a>
+            {% if result.snippet %}
+              <p class="list__note">{{ result.snippet }}</p>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
     {% with encoded=query|urlencode %}
       {% ui "Previous" as prev_label %}
       {% ui "Next" as next_label %}
@@ -33,10 +43,20 @@
   {% elif query %}
     <div class="empty">
       <span class="empty__title">{% ui "Nothing matches “%(query)s”" query=query %}</span>
-      {% ui "Check the spelling, try fewer words, or start the page yourself." %}
+      <p>{% ui "Check the spelling, try fewer words, or start the page yourself." %}</p>
       <div class="empty__actions">
-        <a class="button button--primary" href="{% url 'wiki-page' title=query %}">{% ui "Create “%(query)s”" query=query %}</a>
+        {% if perms.core.edit %}
+          <a class="button button--primary" href="{% url 'wiki-create' %}">{% icon "plus" %}{% ui "Create a page" %}</a>
+        {% else %}
+          <a class="button button--primary" href="{% url 'wiki-login' %}?next={{ request.get_full_path|urlencode }}">{% icon "user" %}{% ui "Sign in to create pages" %}</a>
+        {% endif %}
+        <a class="button" href="{% url 'wiki-page' title=query %}">{% ui "Create “%(query)s”" query=query %}</a>
       </div>
+    </div>
+  {% else %}
+    <div class="empty">
+      <span class="empty__title">{% ui "Search the wiki" %}</span>
+      <p>{% ui "Type a title or a few words above to find a page." %}</p>
     </div>
   {% endif %}
 </div>

@@ -1,11 +1,11 @@
 {% extends base_template|default:"webui/base.html" %}
-{% load i18n interface_tags %}
+{% load i18n interface_tags webui_tags %}
 
 {% block content %}
 <div class="page-column">
   {% if request.resolver_match.url_name != 'wiki-special-index' %}
     <nav class="special-breadcrumb" aria-label="{% ui 'Breadcrumb' %}">
-      <a href="{% url 'wiki-special-index' %}">{% ui "Special pages" %}</a>
+      <a href="{% url 'wiki-special-index' %}">{% icon "shield" %} {% ui "Special pages" %}</a>
     </nav>
   {% endif %}
   {% block special %}{% endblock %}

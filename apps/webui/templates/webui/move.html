@@ -1,41 +1,39 @@
 {% extends base_template|default:"webui/base.html" %}
-{% load i18n interface_tags %}
+{% load i18n interface_tags webui_tags %}
 
 {% block title %}{% ui "Moving %(title)s" title=title %} — Djanki{% endblock %}
 
 {% block content %}
-<div class="page-column">
+<div class="page-column page-column--narrow">
   <header class="doc-head">
+    <p class="faint"><a href="{% url 'wiki-page' title=title %}">{{ title }}</a></p>
     <h1 class="doc-title">{% ui "Moving %(title)s" title=title %}</h1>
-    <p class="doc-subtitle">
-      <a href="{% url 'wiki-page' title=title %}">{% ui "Back to the page" %}</a>
-    </p>
   </header>
 
   {% if form.non_field_errors %}
     <div class="notice notice--danger" role="alert">
-      <span class="notice__title">{% ui "The page was not moved" %}</span>
-      {{ form.non_field_errors }}
+      <span class="notice__icon" aria-hidden="true">{% icon "x-circle" %}</span>
+      <span class="notice__text">
+        <span class="notice__title">{% ui "The page was not moved" %}</span>
+        {{ form.non_field_errors }}
+      </span>
     </div>
   {% endif %}
 
-  <form class="form" method="post">
+  <form class="form card form-card" method="post">
     {% csrf_token %}
-
     <div class="field">
       {{ form.new_title.label_tag }}
       {{ form.new_title }}
       {{ form.new_title.errors }}
       <p class="field__hint">{% ui "Enter the new title without changing the namespace." %}</p>
     </div>
-
     <div class="field">
       {{ form.reason.label_tag }}
       {{ form.reason }}
       {{ form.reason.errors }}
       <p class="field__hint">{% ui "Shown in the move log and in recent changes." %}</p>
     </div>
-
     <div class="field field--checkbox">
       <label>
         {{ form.create_redirect }}
@@ -43,10 +41,9 @@
       </label>
       {{ form.create_redirect.errors }}
     </div>
-
     <div class="form-actions">
-      <button class="button button--primary" type="submit">{% ui "Move page" %}</button>
-      <a class="button button--link" href="{% url 'wiki-page' title=title %}">{% ui "Cancel" %}</a>
+      <button class="button button--primary" type="submit">{% icon "arrow-right" %}{% ui "Move page" %}</button>
+      <a class="button button--quiet" href="{% url 'wiki-page' title=title %}">{% ui "Cancel" %}</a>
     </div>
   </form>
 </div>

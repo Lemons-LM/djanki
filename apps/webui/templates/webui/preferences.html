@@ -1,5 +1,5 @@
 {% extends base_template|default:"webui/base.html" %}
-{% load i18n interface_tags %}
+{% load i18n interface_tags webui_tags %}
 
 {% block title %}{% ui "Preferences" %} — Djanki{% endblock %}
 {% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
@@ -11,135 +11,155 @@
     <p class="doc-subtitle">{% ui "How the wiki looks, how it emails you, and what it shows you first." %}</p>
   </header>
 
-  <nav class="tabs" aria-label="{% ui 'Preference sections' %}">
-    <a class="button" {% if section == 'profile' %}aria-current="page"{% endif %} href="{% url 'wiki-preferences' %}?section=profile">{% ui "Profile" %}</a>
-    <a class="button" {% if section == 'recent-changes' %}aria-current="page"{% endif %} href="{% url 'wiki-preferences' %}?section=recent-changes">{% ui "Recent changes" %}</a>
-    <a class="button" {% if section == 'watchlist' %}aria-current="page"{% endif %} href="{% url 'wiki-preferences' %}?section=watchlist">{% ui "Watchlist" %}</a>
-    <a class="button" {% if section == 'email' %}aria-current="page"{% endif %} href="{% url 'wiki-preferences' %}?section=email">{% ui "Email" %}</a>
-    <a class="button" {% if section == 'password' %}aria-current="page"{% endif %} href="{% url 'wiki-preferences' %}?section=password">{% ui "Password" %}</a>
-  </nav>
+  <div class="stat-grid">
+    <div class="stat">
+      <span class="stat__value">{{ user.username }}</span>
+      <span class="stat__label">{% ui "Username" %}</span>
+    </div>
+    <div class="stat">
+      <span class="stat__value">{{ rights.groups|join:", "|default:"—" }}</span>
+      <span class="stat__label">{% ui "Member of groups" %}</span>
+    </div>
+    <div class="stat">
+      <span class="stat__value">{{ rights.permissions|length }}</span>
+      <span class="stat__label">{% ui "Permissions" %}</span>
+    </div>
+    <div class="stat">
+      <span class="stat__value">{{ user.date_joined|date:"Y-m-d" }}</span>
+      <span class="stat__label">{% ui "Registered" %}</span>
+    </div>
+  </div>
 
-  <section class="preference-panel" aria-labelledby="member-of">
-    <h2 class="section__title" id="member-of">{% ui "Account" %}</h2>
-    <dl class="running-head">
-      <div class="running-head__pair"><dt>{% ui "Username" %}</dt><dd><a href="{% url 'wiki-contributions' username=user.username %}">{{ user.username }}</a></dd></div>
-      <div class="running-head__pair"><dt>{% ui "Member of groups" %}</dt><dd>{{ rights.groups|join:", "|default:"—" }}</dd></div>
-      <div class="running-head__pair"><dt>{% ui "Permissions" %}</dt><dd>{{ rights.permissions|length }}</dd></div>
-      <div class="running-head__pair"><dt>{% ui "Registered" %}</dt><dd>{{ user.date_joined|date:"j M Y" }}</dd></div>
-    </dl>
-  </section>
+  <div class="settings-layout">
+    <nav class="settings-nav" aria-label="{% ui 'Preference sections' %}">
+      <a class="settings-nav__link" {% if section == 'profile' %}aria-current="page"{% endif %} href="{% url 'wiki-preferences' %}?section=profile">{% icon "user" %}{% ui "Profile" %}</a>
+      <a class="settings-nav__link" {% if section == 'recent-changes' %}aria-current="page"{% endif %} href="{% url 'wiki-preferences' %}?section=recent-changes">{% icon "clock" %}{% ui "Recent changes" %}</a>
+      <a class="settings-nav__link" {% if section == 'watchlist' %}aria-current="page"{% endif %} href="{% url 'wiki-preferences' %}?section=watchlist">{% icon "eye" %}{% ui "Watchlist" %}</a>
+      <a class="settings-nav__link" {% if section == 'email' %}aria-current="page"{% endif %} href="{% url 'wiki-preferences' %}?section=email">{% icon "message" %}{% ui "Email" %}</a>
+      <a class="settings-nav__link" {% if section == 'password' %}aria-current="page"{% endif %} href="{% url 'wiki-preferences' %}?section=password">{% icon "shield" %}{% ui "Password" %}</a>
+    </nav>
 
-  {% if section == 'profile' %}
-    <section class="preference-panel">
-      <h2 class="section__title">{% ui "Profile" %}</h2>
-      <form class="form" method="post">
-        {% csrf_token %}
-        <input type="hidden" name="section" value="profile">
-        {% if profile_form.non_field_errors %}<div class="notice notice--danger" role="alert">{{ profile_form.non_field_errors }}</div>{% endif %}
-        <div class="field">{{ profile_form.real_name.label_tag }}{{ profile_form.real_name }}{{ profile_form.real_name.errors }}</div>
-        <div class="field">{{ profile_form.signature.label_tag }}{{ profile_form.signature }}{{ profile_form.signature.errors }}<p class="field__hint">{{ profile_form.signature.help_text }}</p></div>
-        <div class="field">{{ profile_form.language.label_tag }}{{ profile_form.language }}{{ profile_form.language.errors }}</div>
-        <div class="field">
-          <div class="field__label-row">
-            {{ profile_form.timezone.label_tag }}
-            {% include "webui/_info.html" with info_text=profile_form.timezone.help_text %}
+    <div class="settings-panel">
+      {% if section == 'profile' %}
+        <form class="card form" method="post">
+          <div class="card__header"><h2 class="card__title">{% ui "Profile" %}</h2></div>
+          <div class="card__body form">
+            {% csrf_token %}
+            <input type="hidden" name="section" value="profile">
+            {% if profile_form.non_field_errors %}<div class="notice notice--danger" role="alert"><span class="notice__text">{{ profile_form.non_field_errors }}</span></div>{% endif %}
+            <div class="field">{{ profile_form.real_name.label_tag }}{{ profile_form.real_name }}{{ profile_form.real_name.errors }}</div>
+            <div class="field">{{ profile_form.signature.label_tag }}{{ profile_form.signature }}{{ profile_form.signature.errors }}<p class="field__hint">{{ profile_form.signature.help_text }}</p></div>
+            <div class="field">{{ profile_form.language.label_tag }}{{ profile_form.language }}{{ profile_form.language.errors }}<p class="field__hint">{% ui "The language of buttons, menus and messages, not of page content." %}</p></div>
+            <div class="field">
+              <div class="field__label-row">
+                {{ profile_form.timezone.label_tag }}
+                {% include "webui/_info.html" with info_text=profile_form.timezone.help_text %}
+              </div>
+              {{ profile_form.timezone }}{{ profile_form.timezone.errors }}
+              <datalist id="timezone-list">
+                <option value="UTC"></option><option value="Asia/Shanghai"></option><option value="Asia/Tokyo"></option>
+                <option value="Europe/London"></option><option value="Europe/Berlin"></option><option value="America/New_York"></option>
+                <option value="America/Los_Angeles"></option><option value="Australia/Sydney"></option>
+              </datalist>
+            </div>
           </div>
-          {{ profile_form.timezone }}{{ profile_form.timezone.errors }}
-          <datalist id="timezone-list">
-            <option value="UTC"></option><option value="Asia/Shanghai"></option><option value="Asia/Tokyo"></option>
-            <option value="Europe/London"></option><option value="Europe/Berlin"></option><option value="America/New_York"></option>
-            <option value="America/Los_Angeles"></option><option value="Australia/Sydney"></option>
-          </datalist>
-        </div>
-        <div class="form-actions"><button class="button button--primary" type="submit">{% ui "Save profile" %}</button></div>
-      </form>
-    </section>
-  {% elif section == 'recent-changes' %}
-    <section class="preference-panel">
-      <h2 class="section__title">{% ui "Recent changes" %}</h2>
-      <form class="form" method="post">
-        {% csrf_token %}
-        <input type="hidden" name="section" value="recent-changes">
-        {% if recent_changes_form.non_field_errors %}<div class="notice notice--danger" role="alert">{{ recent_changes_form.non_field_errors }}</div>{% endif %}
-        <div class="field">{{ recent_changes_form.days.label_tag }}{{ recent_changes_form.days }}{{ recent_changes_form.days.errors }}</div>
-        <div class="field">{{ recent_changes_form.limit.label_tag }}{{ recent_changes_form.limit }}{{ recent_changes_form.limit.errors }}</div>
-        <div class="field">{{ recent_changes_form.hide_minor }} {{ recent_changes_form.hide_minor.label_tag }}</div>
-        <div class="field">{{ recent_changes_form.hide_bots }} {{ recent_changes_form.hide_bots.label_tag }}</div>
-        <div class="field">{{ recent_changes_form.hide_anons }} {{ recent_changes_form.hide_anons.label_tag }}</div>
-        <div class="field">{{ recent_changes_form.hide_patrolled }} {{ recent_changes_form.hide_patrolled.label_tag }}</div>
-        <div class="field">{{ recent_changes_form.hide_myself }} {{ recent_changes_form.hide_myself.label_tag }}</div>
-        <div class="form-actions"><button class="button button--primary" type="submit">{% ui "Save defaults" %}</button></div>
-      </form>
-    </section>
-  {% elif section == 'watchlist' %}
-    <section class="preference-panel">
-      <h2 class="section__title">{% ui "Watchlist" %}</h2>
-      <form class="form" method="post">
-        {% csrf_token %}
-        <input type="hidden" name="section" value="watchlist">
-        <div class="field">{{ watchlist_form.days.label_tag }}{{ watchlist_form.days }}{{ watchlist_form.days.errors }}</div>
-        <div class="field">{{ watchlist_form.limit.label_tag }}{{ watchlist_form.limit }}{{ watchlist_form.limit.errors }}</div>
-        <div class="field">{{ watchlist_form.hide_minor }} {{ watchlist_form.hide_minor.label_tag }}</div>
-        <div class="field">{{ watchlist_form.hide_bots }} {{ watchlist_form.hide_bots.label_tag }}</div>
-        <div class="field">{{ watchlist_form.watch_on_edit }} {{ watchlist_form.watch_on_edit.label_tag }}</div>
-        <div class="field">{{ watchlist_form.watch_on_create }} {{ watchlist_form.watch_on_create.label_tag }}</div>
-        <div class="form-actions"><button class="button button--primary" type="submit">{% ui "Save watchlist defaults" %}</button></div>
-      </form>
-    </section>
-  {% elif section == 'email' %}
-    <section class="preference-panel">
-      <h2 class="section__title">{% ui "Email address" %}</h2>
-      <p class="muted">
-        {% if user.email %}
-          {{ user.email }}
-          {% if user.email_confirmed_at %}
-            <span class="chip">{% ui "confirmed" %}</span>
-          {% else %}
-            <span class="chip chip--danger">{% ui "not confirmed" %}</span>
-          {% endif %}
-        {% else %}
-          {% ui "No address set." %}
-        {% endif %}
-      </p>
-      {% if not email_available %}
-        <div class="notice notice--attention" role="status">{% ui "Email is disabled on this wiki." %}</div>
+          <div class="card__footer form-actions"><button class="button button--primary" type="submit">{% ui "Save profile" %}</button></div>
+        </form>
+      {% elif section == 'recent-changes' %}
+        <form class="card form" method="post">
+          <div class="card__header"><h2 class="card__title">{% ui "Recent changes" %}</h2></div>
+          <div class="card__body form">
+            {% csrf_token %}
+            <input type="hidden" name="section" value="recent-changes">
+            {% if recent_changes_form.non_field_errors %}<div class="notice notice--danger" role="alert"><span class="notice__text">{{ recent_changes_form.non_field_errors }}</span></div>{% endif %}
+            <div class="form-grid">
+              <div class="field">{{ recent_changes_form.days.label_tag }}{{ recent_changes_form.days }}{{ recent_changes_form.days.errors }}</div>
+              <div class="field">{{ recent_changes_form.limit.label_tag }}{{ recent_changes_form.limit }}{{ recent_changes_form.limit.errors }}</div>
+            </div>
+            <div class="field field--checkbox">{{ recent_changes_form.hide_minor }} {{ recent_changes_form.hide_minor.label_tag }}</div>
+            <div class="field field--checkbox">{{ recent_changes_form.hide_bots }} {{ recent_changes_form.hide_bots.label_tag }}</div>
+            <div class="field field--checkbox">{{ recent_changes_form.hide_anons }} {{ recent_changes_form.hide_anons.label_tag }}</div>
+            <div class="field field--checkbox">{{ recent_changes_form.hide_patrolled }} {{ recent_changes_form.hide_patrolled.label_tag }}</div>
+            <div class="field field--checkbox">{{ recent_changes_form.hide_myself }} {{ recent_changes_form.hide_myself.label_tag }}</div>
+          </div>
+          <div class="card__footer form-actions"><button class="button button--primary" type="submit">{% ui "Save defaults" %}</button></div>
+        </form>
+      {% elif section == 'watchlist' %}
+        <form class="card form" method="post">
+          <div class="card__header"><h2 class="card__title">{% ui "Watchlist" %}</h2></div>
+          <div class="card__body form">
+            {% csrf_token %}
+            <input type="hidden" name="section" value="watchlist">
+            <div class="form-grid">
+              <div class="field">{{ watchlist_form.days.label_tag }}{{ watchlist_form.days }}{{ watchlist_form.days.errors }}</div>
+              <div class="field">{{ watchlist_form.limit.label_tag }}{{ watchlist_form.limit }}{{ watchlist_form.limit.errors }}</div>
+            </div>
+            <div class="field field--checkbox">{{ watchlist_form.hide_minor }} {{ watchlist_form.hide_minor.label_tag }}</div>
+            <div class="field field--checkbox">{{ watchlist_form.hide_bots }} {{ watchlist_form.hide_bots.label_tag }}</div>
+            <div class="field field--checkbox">{{ watchlist_form.watch_on_edit }} {{ watchlist_form.watch_on_edit.label_tag }}</div>
+            <div class="field field--checkbox">{{ watchlist_form.watch_on_create }} {{ watchlist_form.watch_on_create.label_tag }}</div>
+          </div>
+          <div class="card__footer form-actions"><button class="button button--primary" type="submit">{% ui "Save watchlist defaults" %}</button></div>
+        </form>
+      {% elif section == 'email' %}
+        <form class="card form" method="post">
+          <div class="card__header"><h2 class="card__title">{% ui "Email address" %}</h2></div>
+          <div class="card__body form">
+            <p class="muted">
+              {% if user.email %}
+                {{ user.email }}
+                {% if user.email_confirmed_at %}
+                  <span class="chip chip--success">{% ui "confirmed" %}</span>
+                {% else %}
+                  <span class="chip chip--danger">{% ui "not confirmed" %}</span>
+                {% endif %}
+              {% else %}
+                {% ui "No address set." %}
+              {% endif %}
+            </p>
+            {% if not email_available %}
+              <div class="notice notice--attention" role="status">
+                <span class="notice__icon" aria-hidden="true">{% icon "alert" %}</span>
+                <span class="notice__text">{% ui "Email is disabled on this wiki." %}</span>
+              </div>
+            {% endif %}
+            {% csrf_token %}
+            <input type="hidden" name="section" value="email">
+            <input type="hidden" name="action" value="address">
+            {% if email_address_form.non_field_errors %}<div class="notice notice--danger" role="alert"><span class="notice__text">{{ email_address_form.non_field_errors }}</span></div>{% endif %}
+            <div class="field">{{ email_address_form.email.label_tag }}{{ email_address_form.email }}{{ email_address_form.email.errors }}<p class="field__hint">{% ui "Changing the address sends a confirmation link; the old address stays until you open it." %}</p></div>
+          </div>
+          <div class="card__footer form-actions"><button class="button button--quiet" type="submit">{% ui "Send confirmation" %}</button></div>
+        </form>
+        <form class="card form" method="post">
+          <div class="card__header"><h2 class="card__title">{% ui "Email options" %}</h2></div>
+          <div class="card__body form">
+            {% csrf_token %}
+            <input type="hidden" name="section" value="email">
+            <input type="hidden" name="action" value="options">
+            <div class="field field--checkbox">{{ email_form.email_allow }} {{ email_form.email_allow.label_tag }}</div>
+            <div class="field field--checkbox">{{ email_form.email_allow_new_users }} {{ email_form.email_allow_new_users.label_tag }}</div>
+          </div>
+          <div class="card__footer form-actions"><button class="button button--primary" type="submit">{% ui "Save email options" %}</button></div>
+        </form>
+      {% else %}
+        <form class="card form" method="post">
+          <div class="card__header"><h2 class="card__title">{% ui "Change password" %}</h2></div>
+          <div class="card__body form">
+            {% csrf_token %}
+            <input type="hidden" name="section" value="password">
+            {% if password_form.non_field_errors %}<div class="notice notice--danger" role="alert"><span class="notice__text">{{ password_form.non_field_errors }}</span></div>{% endif %}
+            <div class="field">{{ password_form.current_password.label_tag }}{{ password_form.current_password }}{{ password_form.current_password.errors }}</div>
+            <div class="field">{{ password_form.new_password.label_tag }}{{ password_form.new_password }}{{ password_form.new_password.errors }}</div>
+            <div class="field">{{ password_form.confirm_password.label_tag }}{{ password_form.confirm_password }}{{ password_form.confirm_password.errors }}</div>
+          </div>
+          <div class="card__footer form-actions">
+            <button class="button button--primary" type="submit">{% ui "Change password" %}</button>
+            <a class="button button--link" href="{% url 'wiki-password-reset' %}">{% ui "Forgot your password?" %}</a>
+          </div>
+        </form>
       {% endif %}
-      <form class="form" method="post">
-        {% csrf_token %}
-        <input type="hidden" name="section" value="email">
-        <input type="hidden" name="action" value="address">
-        {% if email_address_form.non_field_errors %}<div class="notice notice--danger" role="alert">{{ email_address_form.non_field_errors }}</div>{% endif %}
-        <div class="field">{{ email_address_form.email.label_tag }}{{ email_address_form.email }}{{ email_address_form.email.errors }}<p class="field__hint">{% ui "Changing the address sends a confirmation link; the old address stays until you open it." %}</p></div>
-        <div class="form-actions"><button class="button button--quiet" type="submit">{% ui "Send confirmation" %}</button></div>
-      </form>
-    </section>
-    <section class="preference-panel">
-      <h2 class="section__title">{% ui "Email options" %}</h2>
-      <form class="form" method="post">
-        {% csrf_token %}
-        <input type="hidden" name="section" value="email">
-        <input type="hidden" name="action" value="options">
-        <div class="field">{{ email_form.email_allow }} {{ email_form.email_allow.label_tag }}</div>
-        <div class="field">{{ email_form.email_allow_new_users }} {{ email_form.email_allow_new_users.label_tag }}</div>
-        <div class="form-actions"><button class="button button--primary" type="submit">{% ui "Save email options" %}</button></div>
-      </form>
-    </section>
-  {% else %}
-    <section class="preference-panel">
-      <h2 class="section__title">{% ui "Change password" %}</h2>
-      <form class="form" method="post">
-        {% csrf_token %}
-        <input type="hidden" name="section" value="password">
-        {% if password_form.non_field_errors %}<div class="notice notice--danger" role="alert">{{ password_form.non_field_errors }}</div>{% endif %}
-        <div class="field">{{ password_form.current_password.label_tag }}{{ password_form.current_password }}{{ password_form.current_password.errors }}</div>
-        <div class="field">{{ password_form.new_password.label_tag }}{{ password_form.new_password }}{{ password_form.new_password.errors }}</div>
-        <div class="field">{{ password_form.confirm_password.label_tag }}{{ password_form.confirm_password }}{{ password_form.confirm_password.errors }}</div>
-        <div class="form-actions">
-          <button class="button button--primary" type="submit">{% ui "Change password" %}</button>
-          <a class="button button--link" href="{% url 'wiki-password-reset' %}">{% ui "Forgot your password?" %}</a>
-        </div>
-      </form>
-    </section>
-  {% endif %}
+    </div>
+  </div>
 </div>
 {% endblock %}

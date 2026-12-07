@@ -1,25 +1,20 @@
 {% extends "webui/special/base.html" %}
-{% load i18n interface_tags %}
+{% load i18n interface_tags webui_tags %}
 
 {% block title %}{% ui "All messages" %} — Djanki{% endblock %}
 
 {% block special %}
   <header class="doc-head">
     <h1 class="doc-title">{% ui "All messages" %}</h1>
+    <p class="doc-subtitle">{% ui "Customize interface text and site CSS or JavaScript through MediaWiki-namespace pages." %}</p>
   </header>
 
   <form class="filter" method="get" action="{% url 'wiki-special-all-messages' %}" role="search">
-    <label class="visually-hidden" for="message-search">{% ui "Search messages" %}</label>
-    <input
-      class="input filter__input"
-      id="message-search"
-      type="search"
-      name="q"
-      value="{{ query }}"
-      placeholder="{% ui 'Search keys or text' %}"
-      maxlength="255"
-    >
-    <button class="button" type="submit">{% ui "Search" %}</button>
+    <div class="field">
+      <label class="visually-hidden" for="message-search">{% ui "Search messages" %}</label>
+      <input class="input filter__input" id="message-search" type="search" name="q" value="{{ query }}" placeholder="{% ui 'Search keys or text' %}" maxlength="255">
+    </div>
+    <button class="button button--primary" type="submit">{% icon "search" %}{% ui "Search" %}</button>
   </form>
 
   <p class="muted">
@@ -27,60 +22,62 @@
     {% ui "A language subpage such as MediaWiki:Edit/zh-hans overrides the site default for that language." %}
   </p>
 
-  <div class="table-wrap">
-    <table class="table">
-      <thead>
-        <tr>
-          <th scope="col">{% ui "Key" %}</th>
-          <th scope="col">{% ui "Default" %}</th>
-          <th scope="col">{% ui "Current text" %}</th>
-          <th scope="col">{% ui "Source" %}</th>
-          {% if can_edit %}<th scope="col">{% ui "Actions" %}</th>{% endif %}
-        </tr>
-      </thead>
-      <tbody>
-        {% for row in rows %}
+  <div class="table-card">
+    <div class="table-wrap">
+      <table class="table table--responsive">
+        <thead>
           <tr>
-            <th scope="row"><code>{{ row.key }}</code></th>
-            <td>{{ row.default }}</td>
-            <td>
-              {{ row.text }}
-              {% if row.is_site_asset %}<span class="chip">{% ui "site asset" %}</span>{% endif %}
-            </td>
-            <td>
-              {% if row.overridden %}
-                <span class="chip">{% if row.source_language %}MediaWiki:{{ row.key }}/{{ row.source_language }}{% else %}MediaWiki:{{ row.key }}{% endif %}</span>
-              {% else %}
-                <span class="faint">{% ui "default" %}</span>
-              {% endif %}
-            </td>
-            {% if can_edit %}
-              <td>
-                <a class="button button--link" href="{{ row.edit_url }}">
-                  {% if row.overridden %}{% ui "Edit" %}{% else %}{% ui "Create" %}{% endif %}
-                </a>
-                {% if language and not row.source_language %}
-                  <a class="button button--link" href="{{ row.language_edit_url }}">
-                    {% ui "Add language override" %}
-                  </a>
+            <th scope="col">{% ui "Key" %}</th>
+            <th scope="col">{% ui "Default" %}</th>
+            <th scope="col">{% ui "Current text" %}</th>
+            <th scope="col">{% ui "Source" %}</th>
+            {% if can_edit %}<th scope="col">{% ui "Actions" %}</th>{% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            <tr>
+              <th scope="row" data-label="{% ui 'Key' %}"><code>{{ row.key }}</code></th>
+              <td data-label="{% ui 'Default' %}">{{ row.default }}</td>
+              <td data-label="{% ui 'Current text' %}">
+                {{ row.text }}
+                {% if row.is_site_asset %}<span class="chip">{% ui "site asset" %}</span>{% endif %}
+              </td>
+              <td data-label="{% ui 'Source' %}">
+                {% if row.overridden %}
+                  <span class="chip">{% if row.source_language %}MediaWiki:{{ row.key }}/{{ row.source_language }}{% else %}MediaWiki:{{ row.key }}{% endif %}</span>
+                {% else %}
+                  <span class="faint">{% ui "default" %}</span>
                 {% endif %}
               </td>
-            {% endif %}
-          </tr>
-        {% empty %}
-          <tr>
-            <td colspan="{% if can_edit %}5{% else %}4{% endif %}">
-              {% ui "No messages match this search." %}
-            </td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+              {% if can_edit %}
+                <td data-label="{% ui 'Actions' %}">
+                  <a class="button button--link" href="{{ row.edit_url }}">
+                    {% if row.overridden %}{% ui "Edit" %}{% else %}{% ui "Create" %}{% endif %}
+                  </a>
+                  {% if language and not row.source_language %}
+                    <a class="button button--link" href="{{ row.language_edit_url }}">
+                      {% ui "Add language override" %}
+                    </a>
+                  {% endif %}
+                </td>
+              {% endif %}
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="{% if can_edit %}5{% else %}4{% endif %}">
+                {% ui "No messages match this search." %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </div>
 
   {% include "webui/_pager.html" %}
 
-  <section class="section">
+  <section class="special-section">
     <h2 class="section__title">{% ui "Site assets" %}</h2>
     <p class="muted">
       {% ui "These pages are injected as trusted CSS and JavaScript for every visitor. Only interface administrators should edit them." %}

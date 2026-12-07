@@ -657,7 +657,7 @@ msgstr "你的电子邮件地址已确认。"
 msgid ""
 "That confirmation link is invalid or has expired. Request a new one from "
 "your preferences."
-msgstr ""
+msgstr "该确认链接无效或已过期。请从偏好设置中重新请求一个。"
 
 #: apps/webui/templates/webui/email_confirm.html:19
 msgid "Back to preferences"
@@ -672,7 +672,7 @@ msgstr "给 %(name)s 发邮件"
 #: apps/webui/templates/webui/email_user.html:11
 msgid ""
 "The wiki sends this message; neither address is shown to the other side."
-msgstr ""
+msgstr "此消息由 wiki 发送；双方均不会看到对方的地址。"
 
 #: apps/webui/templates/webui/email_user.html:15
 #: apps/webui/templates/webui/preferences.html:102
@@ -1115,7 +1115,7 @@ msgstr "该链接已失效"
 #: apps/webui/templates/webui/password_reset_confirm.html:25
 msgid ""
 "The reset link is malformed, expired or already used. Request a new one."
-msgstr ""
+msgstr "重置链接格式错误、已过期或已被使用。请重新请求一个。"
 
 #: apps/webui/templates/webui/password_reset_confirm.html:27
 msgid "Request a new link"
@@ -1130,7 +1130,7 @@ msgstr "检查你的电子邮件"
 msgid ""
 "If that account has an email address, a reset link is on its way. The link "
 "expires after a while."
-msgstr ""
+msgstr "如果该账户有电子邮件地址，重置链接正在发送中。链接会在一段时间后过期。"
 
 #: apps/webui/templates/webui/preferences.html:11
 msgid "How the wiki looks, how it emails you, and what it shows you first."
@@ -1186,7 +1186,7 @@ msgstr "尚未设置地址。"
 msgid ""
 "Changing the address sends a confirmation link; the old address stays until "
 "you open it."
-msgstr ""
+msgstr "更改地址会发送确认链接；在你打开链接前，旧地址仍然有效。"
 
 #: apps/webui/templates/webui/preferences.html:110
 msgid "Send confirmation"
@@ -1456,7 +1456,7 @@ msgstr "封禁用户"
 msgid ""
 "Users, IP addresses and CIDR ranges. Blocks are recorded in the operation "
 "log."
-msgstr ""
+msgstr "用户、IP 地址和 CIDR 范围。封禁会记录在操作日志中。"
 
 #: apps/webui/templates/webui/special/block.html:17
 msgid "Leave blank for an indefinite block."
@@ -2332,3 +2332,619 @@ msgstr "没有用户组。"
 
 msgid "No groups are available to you."
 msgstr "你没有可管理的用户组。"
+
+#: apps/interface/contracts/messages.json
+msgid "A category page: browse its members and subcategories."
+msgstr "分类页面：浏览其成员和子分类。"
+
+#: apps/interface/contracts/messages.json
+msgid "A free wiki engine under GPL-3.0."
+msgstr "一个采用 GPL-3.0 的自由 wiki 引擎。"
+
+#: apps/interface/contracts/messages.json
+msgid "A language subpage such as MediaWiki:Edit/zh-hans overrides the site default for that language."
+msgstr "像 MediaWiki:Edit/zh-hans 这样的语言子页面会覆盖该语言的站点默认值。"
+
+#: apps/interface/contracts/messages.json
+msgid "Actions"
+msgstr "操作"
+
+#: apps/interface/contracts/messages.json
+msgid "Add alias"
+msgstr "添加别名"
+
+#: apps/interface/contracts/messages.json
+msgid "Add category"
+msgstr "添加分类"
+
+#: apps/interface/contracts/messages.json
+msgid "Add infobox row"
+msgstr "添加信息框行"
+
+#: apps/interface/contracts/messages.json
+msgid "Add language override"
+msgstr "添加语言覆盖"
+
+#: apps/interface/contracts/messages.json
+msgid "Alias"
+msgstr "别名"
+
+#: apps/interface/contracts/messages.json
+msgid "Aliases"
+msgstr "别名"
+
+#: apps/interface/contracts/messages.json
+msgid "All messages"
+msgstr "所有消息"
+
+#: apps/interface/contracts/messages.json
+msgid "An account lets you edit pages, keep a watchlist and receive messages from other editors."
+msgstr "账户可让你编辑页面、维护监视列表并接收其他编辑者的消息。"
+
+#: apps/interface/contracts/messages.json
+msgid "Apply"
+msgstr "应用"
+
+#: apps/interface/contracts/messages.json
+msgid "Author"
+msgstr "作者"
+
+#: apps/interface/contracts/messages.json
+msgid "Bold"
+msgstr "粗体"
+
+#: apps/interface/contracts/messages.json
+msgid "Browse recent changes"
+msgstr "浏览最近更改"
+
+#: apps/interface/contracts/messages.json
+msgid "Bulleted list"
+msgstr "项目符号列表"
+
+#: apps/interface/contracts/messages.json
+msgid "Changes"
+msgstr "更改"
+
+#: apps/interface/contracts/messages.json
+msgid "Choose a file"
+msgstr "选择文件"
+
+#: apps/interface/contracts/messages.json
+msgid "Confirmation is required: pass confirm=yes."
+msgstr "需要确认：请传入 confirm=yes。"
+
+#: apps/interface/contracts/messages.json
+msgid "Content"
+msgstr "正文"
+
+#: apps/interface/contracts/messages.json
+msgid "Continue to the editor"
+msgstr "继续前往编辑"
+
+#: apps/interface/contracts/messages.json
+msgid "Contribute"
+msgstr "参与"
+
+#: apps/interface/contracts/messages.json
+msgid "Create"
+msgstr "创建"
+
+#: apps/interface/contracts/messages.json
+msgid "Create a page"
+msgstr "新建页面"
+
+#: apps/interface/contracts/messages.json
+msgid "Create description"
+msgstr "创建描述页"
+
+#: apps/interface/contracts/messages.json
+msgid "Create page"
+msgstr "新建页面"
+
+#: apps/interface/contracts/messages.json
+msgid "Current language"
+msgstr "当前语言"
+
+#: apps/interface/contracts/messages.json
+msgid "Current text"
+msgstr "当前文本"
+
+#: apps/interface/contracts/messages.json
+msgid "Customize interface text and site CSS or JavaScript through MediaWiki-namespace pages."
+msgstr "通过 MediaWiki 命名空间页面自定义界面文字和站点 CSS 或 JavaScript。"
+
+#: apps/interface/contracts/messages.json
+msgid "Default"
+msgstr "默认"
+
+#: apps/interface/contracts/messages.json
+msgid "Describe the file"
+msgstr "描述文件"
+
+#: apps/interface/contracts/messages.json
+msgid "Description"
+msgstr "描述"
+
+#: apps/interface/contracts/messages.json
+msgid "Drop a file here, or choose one"
+msgstr "将文件拖到这里，或选择文件"
+
+#: apps/interface/contracts/messages.json
+msgid "Editing properties of %(title)s"
+msgstr "正在编辑 %(title)s 的属性"
+
+#: apps/interface/contracts/messages.json
+msgid "Editor mode"
+msgstr "编辑模式"
+
+#: apps/interface/contracts/messages.json
+msgid "Editor sections"
+msgstr "编辑分区"
+
+#: apps/interface/contracts/messages.json
+msgid "Enter the new title without changing the namespace."
+msgstr "输入新标题，不要改变命名空间。"
+
+#: apps/interface/contracts/messages.json
+msgid "Enter your username or email address and we will send a reset link if the account has one."
+msgstr "输入用户名或电子邮件地址；如果账户有邮箱，我们会发送重置链接。"
+
+#: apps/interface/contracts/messages.json
+msgid "Every infobox row needs a key and a value."
+msgstr "每个信息框行都需要键和值。"
+
+#: apps/interface/contracts/messages.json
+msgid "Every infobox row needs a key."
+msgstr "每个信息框行都需要键。"
+
+#: apps/interface/contracts/messages.json
+msgid "Every saved revision, newest first."
+msgstr "所有已保存的修订，最新在前。"
+
+#: apps/interface/contracts/messages.json
+msgid "Explore"
+msgstr "探索"
+
+#: apps/interface/contracts/messages.json
+msgid "File description page"
+msgstr "文件描述页"
+
+#: apps/interface/contracts/messages.json
+msgid "File information"
+msgstr "文件信息"
+
+#: apps/interface/contracts/messages.json
+msgid "Footer"
+msgstr "页脚"
+
+#: apps/interface/contracts/messages.json
+msgid "For example: Project notes"
+msgstr "例如：项目笔记"
+
+#: apps/interface/contracts/messages.json
+msgid "Formatting help"
+msgstr "格式帮助"
+
+#: apps/interface/contracts/messages.json
+msgid "Give the new page a title. You will write its first revision on the next screen."
+msgstr "为新页面命名。下一步编写它的第一个修订。"
+
+#: apps/interface/contracts/messages.json
+msgid "Heading"
+msgstr "标题"
+
+#: apps/interface/contracts/messages.json
+msgid "If the title already exists, you will go to that page instead."
+msgstr "如果标题已存在，你会被带到该页面。"
+
+#: apps/interface/contracts/messages.json
+msgid "Images, documents and other files up to %(limit)s."
+msgstr "图片、文档及其他文件，最大 %(limit)s。"
+
+#: apps/interface/contracts/messages.json
+msgid "Infobox"
+msgstr "信息框"
+
+#: apps/interface/contracts/messages.json
+msgid "Infobox keys must be unique."
+msgstr "信息框的键必须唯一。"
+
+#: apps/interface/contracts/messages.json
+msgid "Inline code"
+msgstr "行内代码"
+
+#: apps/interface/contracts/messages.json
+msgid "Italic"
+msgstr "斜体"
+
+#: apps/interface/contracts/messages.json
+msgid "Key"
+msgstr "键"
+
+#: apps/interface/contracts/messages.json
+msgid "Leave a redirect at the old title"
+msgstr "在旧标题留下重定向"
+
+#: apps/interface/contracts/messages.json
+msgid "License"
+msgstr "许可"
+
+#: apps/interface/contracts/messages.json
+msgid "Link"
+msgstr "链接"
+
+#: apps/interface/contracts/messages.json
+msgid "Lock one paragraph, edit it against the current revision, or review a merge proposal."
+msgstr "锁定一个段落，基于当前修订编辑它，或审阅合并提议。"
+
+#: apps/interface/contracts/messages.json
+msgid "Main page"
+msgstr "首页"
+
+#: apps/interface/contracts/messages.json
+msgid "Mainpage"
+msgstr "首页"
+
+#: apps/interface/contracts/messages.json
+msgid "Maintenance reports, tools and administration, grouped by what they act on."
+msgstr "维护报告、工具与管理功能，按作用对象分组。"
+
+#: apps/interface/contracts/messages.json
+msgid "Markdown is supported. Press Ctrl or Cmd + Enter to publish."
+msgstr "支持 Markdown。按 Ctrl 或 Cmd + Enter 发布。"
+
+#: apps/interface/contracts/messages.json
+msgid "Mine"
+msgstr "我的"
+
+#: apps/interface/contracts/messages.json
+msgid "More"
+msgstr "更多"
+
+#: apps/interface/contracts/messages.json
+msgid "Move"
+msgstr "移动"
+
+#: apps/interface/contracts/messages.json
+msgid "Move page"
+msgstr "移动页面"
+
+#: apps/interface/contracts/messages.json
+msgid "Moving %(title)s"
+msgstr "正在移动 %(title)s"
+
+#: apps/interface/contracts/messages.json
+msgid "New title"
+msgstr "新标题"
+
+#: apps/interface/contracts/messages.json
+msgid "No file uploaded"
+msgstr "未上传文件"
+
+#: apps/interface/contracts/messages.json
+msgid "No messages match this search."
+msgstr "没有匹配此搜索的消息。"
+
+#: apps/interface/contracts/messages.json
+msgid "Not created yet."
+msgstr "尚未创建。"
+
+#: apps/interface/contracts/messages.json
+msgid "One alternate title per row. Aliases redirect to the primary title."
+msgstr "每行一个备用标题。别名会重定向到主标题。"
+
+#: apps/interface/contracts/messages.json
+msgid "One category per row. A blank row joins a new category; remove a row to leave one."
+msgstr "每行一个分类。填写空行可加入新分类；移除一行可退出该分类。"
+
+#: apps/interface/contracts/messages.json
+msgid "One category per row. Fill a blank row to add one."
+msgstr "每行一个分类。填写空行即可添加。"
+
+#: apps/interface/contracts/messages.json
+msgid "One key and value per row. Remove a row to delete an entry."
+msgstr "每行一个键和值。移除一行即可删除条目。"
+
+#: apps/interface/contracts/messages.json
+msgid "Open page"
+msgstr "打开页面"
+
+#: apps/interface/contracts/messages.json
+msgid "Page actions"
+msgstr "页面操作"
+
+#: apps/interface/contracts/messages.json
+msgid "Page title"
+msgstr "页面标题"
+
+#: apps/interface/contracts/messages.json
+msgid "Parent categories"
+msgstr "上级分类"
+
+#: apps/interface/contracts/messages.json
+msgid "Pick a password you have not used elsewhere."
+msgstr "选择一个未在其他地方使用过的密码。"
+
+#: apps/interface/contracts/messages.json
+msgid "Preview"
+msgstr "预览"
+
+#: apps/interface/contracts/messages.json
+msgid "Properties"
+msgstr "属性"
+
+#: apps/interface/contracts/messages.json
+msgid "Publish"
+msgstr "发布"
+
+#: apps/interface/contracts/messages.json
+msgid "Quote"
+msgstr "引用"
+
+#: apps/interface/contracts/messages.json
+msgid "Read"
+msgstr "阅读"
+
+#: apps/interface/contracts/messages.json
+msgid "Recent changes to the pages you follow."
+msgstr "你关注的页面的最近更改。"
+
+#: apps/interface/contracts/messages.json
+msgid "Restore"
+msgstr "恢复"
+
+#: apps/interface/contracts/messages.json
+msgid "Revisions by this account, newest first."
+msgstr "此账户的修订，最新在前。"
+
+#: apps/interface/contracts/messages.json
+msgid "Save properties"
+msgstr "保存属性"
+
+#: apps/interface/contracts/messages.json
+msgid "Search keys or text"
+msgstr "搜索键名或文字"
+
+#: apps/interface/contracts/messages.json
+msgid "Search messages"
+msgstr "搜索消息"
+
+#: apps/interface/contracts/messages.json
+msgid "Search the wiki"
+msgstr "搜索 wiki"
+
+#: apps/interface/contracts/messages.json
+msgid "Search titles and text"
+msgstr "搜索标题和正文"
+
+#: apps/interface/contracts/messages.json
+msgid "Shown in the move log and in recent changes."
+msgstr "显示在移动日志和最近更改中。"
+
+#: apps/interface/contracts/messages.json
+msgid "Sign in to edit pages, follow changes and keep your preferences."
+msgstr "登录后可编辑页面、关注更改并保存偏好设置。"
+
+#: apps/interface/contracts/messages.json
+msgid "Sign in to manage your watchlist"
+msgstr "登录以管理监视列表"
+
+#: apps/interface/contracts/messages.json
+msgid "Sign in to view your watchlist"
+msgstr "登录以查看监视列表"
+
+#: apps/interface/contracts/messages.json
+msgid "Signed in as %(name)s"
+msgstr "已登录为 %(name)s"
+
+#: apps/interface/contracts/messages.json
+msgid "Since my last visit"
+msgstr "自上次访问以来"
+
+#: apps/interface/contracts/messages.json
+msgid "Site assets"
+msgstr "站点资源"
+
+#: apps/interface/contracts/messages.json
+msgid "Source"
+msgstr "来源"
+
+#: apps/interface/contracts/messages.json
+msgid "Subcategories"
+msgstr "子分类"
+
+#: apps/interface/contracts/messages.json
+msgid "Switch light or dark theme"
+msgstr "切换亮色或暗色主题"
+
+#: apps/interface/contracts/messages.json
+msgid "The language of buttons, menus and messages, not of page content."
+msgstr "按钮、菜单和消息的语言，不是页面内容的语言。"
+
+#: apps/interface/contracts/messages.json
+msgid "The page was not moved"
+msgstr "页面未移动"
+
+#: apps/interface/contracts/messages.json
+msgid "The pages you follow, without their changes."
+msgstr "你关注的页面，不含其更改。"
+
+#: apps/interface/contracts/messages.json
+msgid "The preview could not be loaded."
+msgstr "无法加载预览。"
+
+#: apps/interface/contracts/messages.json
+msgid "These pages are injected as trusted CSS and JavaScript for every visitor. Only interface administrators should edit them."
+msgstr "这些页面会作为受信任的 CSS 和 JavaScript 注入给每位访客。只有界面管理员才应编辑它们。"
+
+#: apps/interface/contracts/messages.json
+msgid "This description page has no stored file yet."
+msgstr "此描述页尚未存储文件。"
+
+#: apps/interface/contracts/messages.json
+msgid "This is a minor edit"
+msgstr "这是小编辑"
+
+#: apps/interface/contracts/messages.json
+msgid "Type a title or a few words above to find a page."
+msgstr "在上方输入标题或几个词来查找页面。"
+
+#: apps/interface/contracts/messages.json
+msgid "Upload file"
+msgstr "上传文件"
+
+#: apps/interface/contracts/messages.json
+msgid "Username or IP address"
+msgstr "用户名或 IP 地址"
+
+#: apps/interface/contracts/messages.json
+msgid "Value"
+msgstr "值"
+
+#: apps/interface/contracts/messages.json
+msgid "Watching"
+msgstr "监视中"
+
+#: apps/interface/contracts/messages.json
+msgid "Watchlist views"
+msgstr "监视列表视图"
+
+#: apps/interface/contracts/messages.json
+msgid "What the wiki changed lately, newest first."
+msgstr "wiki 最近的更改，最新在前。"
+
+#: apps/interface/contracts/messages.json
+msgid "Write"
+msgstr "编写"
+
+#: apps/interface/contracts/messages.json
+msgid "You do not have permission to create a description page."
+msgstr "你没有创建描述页的权限。"
+
+#: apps/interface/contracts/messages.json
+msgid "You do not have permission to create pages."
+msgstr "你没有创建页面的权限。"
+
+#: apps/interface/contracts/messages.json
+msgid "You do not have permission to edit the interface."
+msgstr "你没有编辑界面消息的权限。"
+
+#: apps/interface/contracts/messages.json
+msgid "You do not have permission to edit this page."
+msgstr "你没有编辑此页面的权限。"
+
+#: apps/interface/contracts/messages.json
+msgid "You do not have permission to move this page."
+msgstr "你没有移动此页面的权限。"
+
+#: apps/interface/contracts/messages.json
+msgid "You do not have permission to search this wiki."
+msgstr "你没有搜索此 wiki 的权限。"
+
+#: apps/interface/contracts/messages.json
+msgid "You do not have permission to upload files."
+msgstr "你没有上传文件的权限。"
+
+#: apps/interface/contracts/messages.json
+msgid "You have unsaved changes. Leave this page anyway?"
+msgstr "你有未保存的更改。仍要离开此页面吗？"
+
+#: apps/interface/contracts/messages.json
+msgid "You may not apply this proposal."
+msgstr "你不能应用此提议。"
+
+#: apps/interface/contracts/messages.json
+msgid "You may not edit this page."
+msgstr "你不能编辑此页面。"
+
+#: apps/interface/contracts/messages.json
+msgid "You may not patrol revisions."
+msgstr "你不能巡查修订。"
+
+#: apps/interface/contracts/messages.json
+msgid "You may not review this proposal."
+msgstr "你不能审阅此提议。"
+
+#: apps/interface/contracts/messages.json
+msgid "You may not run maintenance actions."
+msgstr "你不能运行维护操作。"
+
+#: apps/interface/contracts/messages.json
+msgid "You may not send email."
+msgstr "你不能发送电子邮件。"
+
+#: apps/interface/contracts/messages.json
+msgid "You may not view this listing."
+msgstr "你不能查看此列表。"
+
+#: apps/interface/contracts/messages.json
+msgid "You may not withdraw this proposal."
+msgstr "你不能撤回此提议。"
+
+#: apps/interface/contracts/messages.json
+msgid "action must be claim or release."
+msgstr "action 必须是 claim 或 release。"
+
+#: apps/interface/contracts/messages.json
+msgid "adds the page to a category"
+msgstr "将页面加入分类"
+
+#: apps/interface/contracts/messages.json
+msgid "base_revid must be a positive integer."
+msgstr "base_revid 必须是正整数。"
+
+#: apps/interface/contracts/messages.json
+msgid "changes"
+msgstr "项更改"
+
+#: apps/interface/contracts/messages.json
+msgid "characters"
+msgstr "个字符"
+
+#: apps/interface/contracts/messages.json
+msgid "decision must be adopted or rejected."
+msgstr "decision 必须是 adopted 或 rejected。"
+
+#: apps/interface/contracts/messages.json
+msgid "default"
+msgstr "默认"
+
+#: apps/interface/contracts/messages.json
+msgid "item_id is required."
+msgstr "缺少 item_id。"
+
+#: apps/interface/contracts/messages.json
+msgid "links to another wiki page"
+msgstr "链接到另一个 wiki 页面"
+
+#: apps/interface/contracts/messages.json
+msgid "mode must be 'check' or 'run'."
+msgstr "mode 必须是 'check' 或 'run'。"
+
+#: apps/interface/contracts/messages.json
+msgid "paragraph_index is required."
+msgstr "缺少 paragraph_index。"
+
+#: apps/interface/contracts/messages.json
+msgid "site asset"
+msgstr "站点资源"
+
+#: apps/webui/views/pages.py
+msgid "Editing interface messages needs the interface right."
+msgstr "编辑界面消息需要界面权限。"
+
+#: apps/interface/contracts/messages.json
+msgid "Account menu for %(name)s"
+msgstr "%(name)s 的账户菜单"
+
+#: apps/interface/contracts/messages.json
+msgid "More actions"
+msgstr "更多操作"
+
+#: apps/interface/contracts/messages.json
+msgid "Sign in to create pages"
+msgstr "登录后即可创建页面"
+
+#: apps/interface/contracts/messages.json
+msgid "Sign in to create this page"
+msgstr "登录后即可创建此页面"

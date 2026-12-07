@@ -1,5 +1,5 @@
 {% extends "webui/special/base.html" %}
-{% load i18n interface_tags %}
+{% load i18n interface_tags webui_tags %}
 
 {% block title %}{% ui "Version" %} — Djanki{% endblock %}
 
@@ -9,9 +9,13 @@
     <p class="doc-subtitle">{% ui "What is running right now." %}</p>
   </header>
 
-  <dl class="facts">
-    <dt>{% ui "Djanki" %}</dt><dd>{{ app }}</dd>
-    <dt>{% ui "Django" %}</dt><dd>{{ django }}</dd>
-    <dt>{% ui "Python" %}</dt><dd>{{ python }}</dd>
-  </dl>
+  <section class="card">
+    <div class="card__body">
+      <dl class="facts">
+        <dt>{% ui "Djanki" %}</dt><dd>{{ app }}</dd>
+        <dt>{% ui "Django" %}</dt><dd>{{ django }}</dd>
+        <dt>{% ui "Python" %}</dt><dd>{{ python }}</dd>
+      </dl>
+    </div>
+  </section>
 {% endblock %}

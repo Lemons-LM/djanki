@@ -25,6 +25,7 @@ class EditPageForm(forms.Form):
                 "class": "textarea textarea--source",
                 "spellcheck": "true",
                 "autocomplete": "off",
+                "data-editor-input": "",
             }
         ),
     )
@@ -43,6 +44,27 @@ class EditPageForm(forms.Form):
                 "class": "input",
                 "placeholder": _("What did you change?"),
                 "maxlength": 500,
+            }
+        ),
+    )
+
+
+class CreatePageForm(forms.Form):
+    """Ask for the title of a page that does not exist yet.
+
+    The editor itself owns validation of the content and the title; this form
+    exists so a reader can start a new page without composing a URL by hand.
+    """
+
+    title = forms.CharField(
+        label=_("Page title"),
+        max_length=255,
+        widget=forms.TextInput(
+            attrs={
+                "class": "input",
+                "placeholder": _("For example: Project notes"),
+                "autocomplete": "off",
+                "autofocus": True,
             }
         ),
     )

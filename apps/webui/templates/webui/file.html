@@ -1,5 +1,5 @@
 {% extends base_template|default:"webui/base.html" %}
-{% load i18n interface_tags %}
+{% load i18n interface_tags webui_tags %}
 
 {% block title %}{{ title }} — Djanki{% endblock %}
 
@@ -7,64 +7,72 @@
 <div class="page-column">
   <header class="doc-head">
     <h1 class="doc-title">{{ title }}</h1>
+    <p class="doc-subtitle">{% ui "File description page" %}</p>
     <div class="doc-actions">
       {% if file %}
-        <a class="button button--primary" href="{{ download_url }}">{% ui "Download" %}</a>
+        <a class="button button--primary" href="{{ download_url }}">{% icon "download" %}{% ui "Download" %}</a>
       {% endif %}
       {% if has_page and can_edit %}
-        <a class="button" href="{{ edit_url }}">{% ui "Edit" %}</a>
-        <a class="button" href="{{ properties_url }}">{% ui "Properties" %}</a>
+        <a class="button" href="{{ edit_url }}">{% icon "edit" %}{% ui "Edit" %}</a>
+        <a class="button" href="{{ properties_url }}">{% icon "tag" %}{% ui "Properties" %}</a>
       {% endif %}
       {% if has_page and can_move %}
-        <a class="button" href="{{ move_url }}">{% ui "Move" %}</a>
+        <a class="button" href="{{ move_url }}">{% icon "arrow-right" %}{% ui "Move" %}</a>
       {% endif %}
       {% if not has_page and can_create %}
-        <a class="button button--primary" href="{{ create_url }}">{% ui "Create description" %}</a>
+        <a class="button button--primary" href="{{ create_url }}">{% icon "plus" %}{% ui "Create description" %}</a>
       {% endif %}
       {% if has_page %}
-        <a class="button" href="{% url 'wiki-history' title=title %}">{% ui "History" %}</a>
+        <a class="button" href="{% url 'wiki-history' title=title %}">{% icon "history" %}{% ui "History" %}</a>
       {% endif %}
       {% if has_page and user.is_authenticated %}
         <form class="doc-actions__form" method="post" action="{% url 'wiki-watch' title=title %}">
           {% csrf_token %}
           <input type="hidden" name="action" value="{{ watch_action }}">
-          <button class="button" type="submit">{% if watching %}{% ui "Unwatch" %}{% else %}{% ui "Watch" %}{% endif %}</button>
+          <button class="button" type="submit" aria-pressed="{% if watching %}true{% else %}false{% endif %}">{% icon "star" %}{% if watching %}{% ui "Watching" %}{% else %}{% ui "Watch" %}{% endif %}</button>
         </form>
       {% endif %}
     </div>
   </header>
 
   {% if not file %}
-    <div class="notice">
-      <span class="notice__title">{% ui "No file uploaded" %}</span>
-      {% ui "This description page has no stored file yet." %}
+    <div class="notice notice--attention">
+      <span class="notice__icon" aria-hidden="true">{% icon "alert" %}</span>
+      <span class="notice__text">
+        <span class="notice__title">{% ui "No file uploaded" %}</span>
+        {% ui "This description page has no stored file yet." %}
+      </span>
     </div>
   {% endif %}
 
   {% if file %}
-    <section class="section">
-      <h2 class="section__title">{% ui "File facts" %}</h2>
-      <dl class="facts">
-        <dt>{% ui "Original name" %}</dt><dd>{{ file.original_name }}</dd>
-        <dt>{% ui "Size" %}</dt><dd>{{ file.size|filesizeformat }}</dd>
-        <dt>{% ui "Type" %}</dt><dd>{{ file.mime_type }}</dd>
-        <dt>{% ui "Versions" %}</dt><dd>{{ file.revision_count }}</dd>
-        <dt>{% ui "Uploaded" %}</dt>
-        <dd><time datetime="{{ file.created_at|date:'c' }}">{{ file.created_at|date:"j M Y, H:i" }}</time></dd>
-        <dt>{% ui "Checksum" %}</dt><dd><code>{{ file.sha1 }}</code></dd>
-      </dl>
+    <section class="card">
+      <div class="card__header"><h2 class="card__title">{% ui "File facts" %}</h2></div>
+      <div class="card__body">
+        <dl class="facts">
+          <dt>{% ui "Original name" %}</dt><dd>{{ file.original_name }}</dd>
+          <dt>{% ui "Size" %}</dt><dd>{{ file.size|filesizeformat }}</dd>
+          <dt>{% ui "Type" %}</dt><dd>{{ file.mime_type }}</dd>
+          <dt>{% ui "Versions" %}</dt><dd>{{ file.revision_count }}</dd>
+          <dt>{% ui "Uploaded" %}</dt>
+          <dd><time datetime="{{ file.created_at|date:'c' }}">{{ file.created_at|date:"Y-m-d H:i" }}</time></dd>
+          <dt>{% ui "Checksum" %}</dt><dd><code>{{ file.sha1 }}</code></dd>
+        </dl>
+      </div>
     </section>
   {% endif %}
 
   {% if file_info.description or file_info.license or file_info.author or file_info.source %}
-    <section class="section">
-      <h2 class="section__title">{% ui "File information" %}</h2>
-      <dl class="facts">
-        {% if file_info.description %}<dt>{% ui "Description" %}</dt><dd>{{ file_info.description }}</dd>{% endif %}
-        {% if file_info.license %}<dt>{% ui "License" %}</dt><dd>{{ file_info.license }}</dd>{% endif %}
-        {% if file_info.author %}<dt>{% ui "Author" %}</dt><dd>{{ file_info.author }}</dd>{% endif %}
-        {% if file_info.source %}<dt>{% ui "Source" %}</dt><dd>{{ file_info.source }}</dd>{% endif %}
-      </dl>
+    <section class="card">
+      <div class="card__header"><h2 class="card__title">{% ui "File information" %}</h2></div>
+      <div class="card__body">
+        <dl class="facts">
+          {% if file_info.description %}<dt>{% ui "Description" %}</dt><dd>{{ file_info.description }}</dd>{% endif %}
+          {% if file_info.license %}<dt>{% ui "License" %}</dt><dd>{{ file_info.license }}</dd>{% endif %}
+          {% if file_info.author %}<dt>{% ui "Author" %}</dt><dd>{{ file_info.author }}</dd>{% endif %}
+          {% if file_info.source %}<dt>{% ui "Source" %}</dt><dd>{{ file_info.source }}</dd>{% endif %}
+        </dl>
+      </div>
     </section>
   {% endif %}
 
@@ -88,9 +96,7 @@
   {% endif %}
 
   {% if not has_page %}
-    <p class="muted">
-      {% ui "Pages show this file by linking to it with its File: title." %}
-    </p>
+    <p class="muted">{% ui "Pages show this file by linking to it with its File: title." %}</p>
   {% endif %}
 </div>
 {% endblock %}

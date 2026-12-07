@@ -8,7 +8,7 @@ error message, or a warning about a dangerous action.
 ## Contrast
 
 Every text role is measured against every surface it can appear on: `--paper`,
-`--surface`, `--surface-sunken`, and the attention, danger and success washes. All
+`--surface`, `--surface-2`, `--surface-3`, and the attention, danger and success washes. All
 values below are WCAG contrast ratios; the floor for normal text is 4.5:1 and for large
 text 3:1.
 
@@ -81,13 +81,13 @@ content, not announcements.
 
 | Target | Minimum |
 | --- | --- |
-| Buttons, inputs, selects, textareas, menu summaries, language controls | 36px (`--control-h`) |
+| Buttons, inputs, selects, textareas, menu summaries, language controls | 40px (`--control-h`) |
 | Primary buttons and text inputs | 40px (`--control-h-lg`) |
 | Inline text links, navigation-tree links, outline links | 24px (WCAG 2.5.8 inline exception) |
 | Info disclosure, standalone | 36px (`.info--standalone`) |
 | Info disclosure, inline beside a label | 24px |
 
-Links inside a sentence are exempt from the 36px floor because enlarging them would
+Links inside a sentence are exempt from the 40px floor because enlarging them would
 break the line; they still clear the 24px minimum where the platform measures it.
 
 ## Forms and errors

@@ -27,10 +27,11 @@ Everything else in the interface exists to keep those three jobs unblocked. A de
 that adds a fourth job — browsing a dashboard, admiring a hero, exploring a menu —
 has taken attention away from the three.
 
-A wiki has one working language. The chrome does not carry a language switcher:
-language is a preference, not a daily action. A reader who needs another interface
-language changes it in Preferences; `MediaWiki:` messages resolve in the wiki's
-configured language, with per-language subpages kept as an advanced capability.
+The interface ships in English and Simplified Chinese. The footer carries a small
+language switch because a reader should not have to sign in to read the chrome in
+their language; signed-in readers also have the same choice in Preferences, which
+wins for their account. `MediaWiki:` messages resolve in the active language, with
+per-language subpages kept as an advanced capability.
 
 The site root is not a separate homepage. `/` redirects to the wiki's main page; the
 title comes from `MediaWiki:Mainpage` (default "Main Page"), so the home is an
@@ -61,16 +62,16 @@ platform to imitate. Apple-specific material is excluded.
 | Clarity, deference, depth | The hierarchy argument: content is foreground, chrome is background. Chrome here is a hairline, not a shadow. |
 | Semantic colour | Colour means something (link, attention, danger, success), never "brand accent applied to a card". Both palettes are defined by role, so dark mode redefines roles instead of repainting hexes. |
 | Dynamic Type → fluid scale | `clamp()` on the display size and a fixed rem scale below it. Text grows with the reader's default size, and nothing is set below 12px. |
-| Minimum hit targets | Buttons, inputs, selects and menu controls are ≥36px tall; primary buttons and inputs ≥40px. Inline and navigation links are exempt but clear 24px. |
+| Minimum hit targets | Buttons, inputs, selects and menu controls are ≥40px tall; small footer controls are ≥32px. Inline and navigation links are exempt but clear 24px. |
 | Feedback and empty states | Every list has an empty state that names the situation and offers the next action. Errors say what happened and what to do. |
 | Writing guidance | Active voice, sentence case, one action name through the whole flow, no apologising error copy. |
 | Accessibility | Visible focus ring, skip link, live-region announcements, no colour-only encoding, reduced-motion support. |
-| Dark Mode as a system preference | Followed, not toggled. See "Rejected" below. |
-| Layout: margins, measure, safe rhythm | The measure is held at 68 characters; the page frame is capped; the margin is a working column, not padding. |
+| Dark Mode | Follows the system until the reader chooses; the header toggle remembers the choice in `localStorage`. |
+| Layout: margins, measure, safe rhythm | The measure is held at 72 characters; the page frame is capped; the margin is a working column, not padding. |
 
 | Left | Why |
 | --- | --- |
-| SF / SF Symbols / Dynamic Type implementation | Fonts: **Literata** (reading) and **Schibsted Grotesk** (chrome), both OFL and self-hosted. Icons: none except the info disclosure described below, because a word is unambiguous. |
+| SF / SF Symbols / Dynamic Type implementation | Fonts: **Literata** (reading) and **Schibsted Grotesk** (chrome), both OFL and self-hosted. Icons: one inline SVG sprite in `webui/_icons.html`, referenced by `{% icon %}`; icons support words and need no font or CDN. |
 | Liquid Glass and Materials | No translucency, no blur, no vibrancy. A reference work is read for a long time; frosted layers cost legibility and buy nothing. |
 | App-icon, sheet, tab-bar, haptic, watchOS/visionOS patterns | Platform idioms for apps, not for a hypertext site. |
 | The system colour palette | Djanki is not an Apple app; using Apple's blues would read as imitation rather than decision. |
@@ -84,50 +85,61 @@ is a reference, not a brand. Attention, danger and success are semantic roles wi
 wash for each; dark mode redefines the roles and leaves the component rules alone.
 
 The complete values, contrast measurements and the two type scales (UI/display and
-prose) are in [tokens.md](tokens.md). The short version: radii are 4px on controls and
-8px on panels; spacing is a 4px scale with a 2px step for dense lists; there is one
+prose) are in [tokens.md](tokens.md). The short version: radii are 6px on controls and
+10px on cards and panels; spacing is a 4px scale with a 2px step for dense lists; there is one
 interaction duration; and no component invents a colour, height, radius or z-index
 outside the token layer.
 
 ## Layout
 
-### Desktop, wide (≥ 80rem)
+### Desktop, wide (≥ 64rem)
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ Djanki      ⌕ Search pages                              Ruping  Sign out  ≡  │ 56px, sticky
+│ D Djanki   ⌕ Search pages…        [＋ Create page]  ◐  [Ruping ▾]           │ 60px, sticky
 ├──────────────────┬───────────────────────────────────────────────────────────┤
-│                  │  Last edited │ By Ruping │ Revisions 128                  │ running head
-│  Navigate        │  ───────────────────────────────────────────────────────  │
-│    Recent changes│  Kassel                                                     │ title
-│    Watchlist     │                                                             │
-│    Search        │  [ Edit ]  History  Paragraphs  Watch                       │ actions
-│                  │                                                             │
-│  Tools           │  Kassel is a city in Hesse, Germany. It is the …            │ prose
-│    Special pages │                                                             │
-│    Upload        │  ## History                                                 │  outl in margin
-│                  │  The city was first mentioned in 913 …                   │ │
-│  English  切换   │                                                          │ │
-└──────────────────┴───────────────────────────────────────────────────────────┘
-   12.5rem sidebar         68ch measure                    13.5rem margin
+│ 探索              │  Kassel                                       [Edit]   │ title
+│  首页             │  Last edited 2026-12-07 · By Ruping · 128 revisions   │ running head
+│  随机页面         │  ───────────────────────────────────────────────────  │
+│  最近更改         │  Read   Edit   History              ☆ Watch   ⋯ More  │ tabs
+│  搜索             │                                                       │
+│ 参与              │  Kassel is a city in Hesse, Germany. It is the …      │ 72ch prose
+│  新建页面         │                                                       │
+│  上传文件         │  ## History                                           │ outline
+│ 我的              │  The city was first mentioned in 913 …                │ in margin
+│  监视列表         │                                                       │
+│  我的贡献         │                                                       │
+│  偏好设置         │                                                       │
+│ 工具              │                                                       │
+│  特殊页面         │                                                       │
+├──────────────────┴───────────────────────────────────────────────────────────┤
+│ Djanki · GPL-3.0 · 特殊页面 · 最近更改           语言 [简体中文 ▾] [应用]   │
+└──────────────────────────────────────────────────────────────────────────────┘
+   14rem sidebar          72ch measure                     14rem outline
 ```
 
-### Tablet (72rem–80rem)
+The header holds the three global tools every wiki reader expects: a search field
+that expands to the available width, a primary "Create page" action, and the account
+menu. The theme button sits beside the account menu. The left column groups
+navigation into Explore, Contribute, Mine and Tools; the same partial renders into
+the mobile drawer, so a reader learns one map.
 
-The sidebar collapses into the header menu (`≡`); the outline keeps its margin.
+### Tablet (64rem–75rem)
 
-### Phone (< 40rem)
+The sidebar becomes the header drawer. The reading column keeps its measure; the
+outline moves into the "On this page" disclosure above the article while the
+72ch reading measure stays intact.
+
+### Phone (< 48rem)
 
 ```
 ┌──────────────────────────┐
-│ Djanki      Ruping   ≡   │
-│ ⌕ Search pages           │
+│ D  ＋  ◐  Ⓤ  ≡           │
+│ ⌕ Search pages     [⌕]   │
 ├──────────────────────────┤
-│ Last edited │ By Ruping  │
-│ Revisions 128            │
 │ Kassel                   │
-│ [ Edit ] History …       │
-│ ▸ On this page           │  outline as a disclosure
+│ Last edited … · By …     │
+│ Read Edit History ☆ ⋯    │  horizontally scrollable tab row
 │ prose …                  │
 └──────────────────────────┘
 ```
@@ -136,12 +148,12 @@ Breakpoints and what changes at each:
 
 | Width | Change | Why |
 | --- | --- | --- |
-| 40rem | header wraps to two rows; search becomes full width | a 26rem search field and a brand do not fit on one line |
-| 72rem | the outline moves into a right margin column | below this, a 13.5rem column would eat the measure |
-| 80rem | the navigation sidebar appears; the header menu disappears | the same navigation tree, presented where there is room |
+| 48rem | header wraps to two rows; search becomes full width; secondary tab labels become icons | a search field and a brand do not fit on one line |
+| 64rem | the sidebar becomes a drawer | below this the navigation column would crowd the reading measure |
+| 75rem | the outline moves back into the right margin | below this a 14rem column would eat the measure |
 
-Alignment: everything is left-aligned. The text block is optically centred by the
-outline's symmetric absence on the left, never justified.
+Alignment: reading text is left-aligned. Utility pages use a wider 72rem column
+because tables and filters need horizontal room; the prose measure never widens.
 
 ## Components, and why each one exists
 
@@ -151,25 +163,25 @@ not in the interface. The class API, markup and states are in
 
 | Component | Why it exists | Why here | Without it |
 | --- | --- | --- | --- |
-| **Site header** | Answers "where am I, and what else is here" in one line, on every page. | Sticky, because a long article scrolls far past the top and the two things needed mid-article are search and the page's own actions. | Every navigation costs a page load. |
+| **App header** | Answers "where am I, and what else is here" in one line, on every page. | Sticky, with the global search, the create action, the theme button and the account menu. | Search and account management become destinations. |
 | **Brand** | Returns to a stable home. A wiki has no other root. | Top-left, the conventional origin. | Readers cannot get home from the middle of an article. |
 | **Search field in the chrome** | A wiki is navigated by retrieval, not by a tree. | Header: finding a page never costs a page load; the `/search/` page reuses the same field instead of drawing a second one. | Search becomes a destination rather than a reflex. |
 | **Account slot** | Signing in is what puts a name on a save. | Right of the search field, lowest prominence — most readers are anonymous. | Readers cannot tell whether their edits will be attributed. |
-| **Menu disclosure (`≡`)** | Carries the navigation below the sidebar breakpoint. | Header, only when the sidebar is not shown. | Narrow viewports lose every destination except search. |
-| **Sidebar / nav tree** | The site's persistent destinations, in one place. | A left column at ≥80rem; the same partial rendered into the menu below that. | Navigation would live only in a dropdown, invisible until opened. |
+| **Navigation drawer** | Carries the same grouped navigation below the sidebar breakpoint. | Header, only when the sidebar is not shown; a `<details>` element so it works without JavaScript. | Narrow viewports lose every destination except search. |
+| **Sidebar / nav groups** | The site's persistent destinations, in one place, grouped by intent. | A left column at ≥64rem; the same partial rendered into the drawer below that. | Navigation would live only in a dropdown, invisible until opened. |
 | **Running head** | A reader needs provenance before trusting text: last save, who, how many revisions. | Directly above the title, as a labelled strip divided by hairlines. It is the page's colophon. | Freshness and authorship are hidden on a separate history page. |
 | **Page title** | The page's identity; aliases 301 to it. | The largest type on the page, once. | — |
-| **Action row** | The four things one can do to a document. | Under the title, where the reader decides what to do next. | Actions would be scattered between a menu and a footer. |
-| **Primary button ("Edit")** | Editing is the wiki's core gesture. | The only filled control on the screen. Every other action is a quiet button, so there is exactly one obvious next step. | Every action competes for attention; none reads as primary. |
-| **Outline** | Long reference pages are unreadable without an index of their sections. | The right margin at ≥72rem (generated from real `h2`/`h3` headings, with a current-section marker); a `<details>` disclosure above the article below that. | Long pages have no entry points other than scrolling. |
-| **Prose column** | The content is the product. | 68ch, Literata, 18px/1.72. | — |
+| **Page tabs** | The conventional wiki actions: Read, Edit, History. | Under the title; Watch and a "More" menu (Properties, Move, Paragraph review, Page information) sit at the trailing edge. | Actions would be scattered between a menu and a footer. |
+| **Primary button** | Editing and creating are the wiki's core gestures. | The filled "Create page" in the header and the filled Edit action on a page. Everything else is a quiet button or a menu item. | Every action competes for attention; none reads as primary. |
+| **Outline** | Long reference pages are unreadable without an index of their sections. | The right margin at ≥75rem (generated from real `h2`/`h3` headings, with a current-section marker); a `<details>` disclosure above the article below that. | Long pages have no entry points other than scrolling. |
+| **Prose column** | The content is the product. | 72ch, Literata, 17px/1.72. | — |
 | **Document footer** | The colophon: which revision this is, a permanent link, page information. | After the text, where a reader looks once finished. | No stable way to cite exactly what was read. |
-| **List rows** | Pages, categories and search hits are homogeneous — a table of equals. | Hairline-separated rows, not cards: a card implies a self-contained object with its own hierarchy, and a list row is one line of a longer list. | Either a wall of cards or an unreadable paragraph of links. |
-| **Tables** (history, recent changes, special listings) | Revision facts are genuinely tabular: date, editor, summary, revision. | Tables, with tabular numerals and a sticky-free header. | Scanning a sequence over time becomes guesswork. |
+| **List rows** | Pages, categories and search hits are homogeneous — a table of equals. | Rows inside one card: the card groups the list, not each item. | Either a wall of cards or an unreadable paragraph of links. |
+| **Tables** (history, recent changes, special listings) | Revision facts are genuinely tabular: date, editor, summary, revision. | One table card, sticky header, row hover; below 48rem each row becomes a labelled card through `data-label`. | Scanning a sequence over time becomes guesswork, and mobile readers get horizontal scroll. |
 | **Chips** | Mark a row's exceptional state (minor, bot, suppressed, locked, conflict). | Inline, after the text they qualify, never as a colour-only signal — each chip carries a word. | Exceptions are invisible, or encoded only in colour. |
-| **Notices** | Explain a consequence before it happens: old revision, edit conflict, closed registration. | Above the content they qualify, with a 3px leading rule in the semantic colour. | Readers act without knowing the state of what they are editing. |
+| **Notices** | Explain a consequence before it happens: old revision, edit conflict, closed registration. | Above the content they qualify, with a 4px leading rule in the semantic colour. | Readers act without knowing the state of what they are editing. |
 | **Info disclosure** | Optional detail that would otherwise become a permanent helper paragraph. | Behind a small `i` trigger next to the label it qualifies. | The detail is either always visible or missing. |
-| **Forms** | The write path. | One column, labels above fields, hints below, actions in a rule-separated bar. | — |
+| **Forms** | The write path. | Cards group related fields; one column on phones, a two-column grid for genuinely paired values; actions at the card footer. | — |
 | **Source textarea** | The source is markup; the face should show its structure. | Monospace, full measure, resizable. | Prose styling lies about the content being edited. |
 | **Diff** | Shows what changed between two revisions. | Full-width lines coloured by kind, signs kept in the text so a copied diff is still a diff. | The reader compares two pages by eye. |
 | **Facts list** (`<dl>`) | Metadata is term/definition pairs, not prose. | Two-column definition grid, collapsing to one column on phones. | Metadata becomes a paragraph nobody scans. |
@@ -185,13 +197,16 @@ not in the interface. The class API, markup and states are in
   link button. A page with several independent forms may show one per form, but only
   the page's own primary action reads as the next step; repeated row-level saves of the
   same action may stay filled.
-- **Hairlines, not shadows or cards.** Structure is drawn with 1px rules.
-- **No decoration that carries no information.** The outline exists because headings
-  exist; the running head exists because the revision does.
-- **No icon-only controls.** Every action is a word. The one exception is the info
-  disclosure: it is an information affordance, not an action, and it carries a
-  visually hidden accessible name.
-- **Sentence case everywhere.** No all-caps labels, no eyebrow labels above headings.
+- **Prose stays plain; utility surfaces use cards.** Reading text is never boxed.
+  Lists, forms, editors and metadata get one card each so a reader can see where a
+  task begins and ends.
+- **Icons support words, never replace them** — except in the compact header on
+  phones, where the create, theme and menu controls keep an accessible name. The
+  inline SVG sprite is the only icon mechanism; there is no icon font.
+- **One semantic colour per state.** Chips and notices carry a word as well as a
+  colour.
+- **Sentence case everywhere.** Labels may be bold but are never set in tracked
+  capitals.
 
 ### The copy rule
 
@@ -283,9 +298,11 @@ described in [ADR 0019](../../../arch/decisions/0019-mediawiki-namespace-interfa
 The English source string remains the gettext msgid, and `ui_lazy` gives form labels
 the same runtime resolution. `LANGUAGES` ships English and Simplified Chinese;
 `locale/zh_Hans/LC_MESSAGES/django.po` holds the messages with `nplurals=1` (Chinese
-has one plural form). The switcher is a POST to `set_language` that carries `next`, so
-the reader stays where they were. Dates are rendered through Django's localized
-`date` filter, and language-sensitive numerals use `tabular-nums`.
+has one plural form). The footer language switch (and the sign-in card) is a POST to
+`set_language` carrying `next`, so the reader stays where they were; the same choice
+is available in Preferences. Dates use the unambiguous `Y-m-d H:i` shape so a
+localized month name never changes the reading rhythm, and language-sensitive
+numerals use `tabular-nums`.
 
 ## Extension seams
 
@@ -302,23 +319,23 @@ than bolted on later:
   sidebar can replace that partial's contents; the containers, breakpoints and the
   `aria-current` logic stay as they are. This parser is not implemented yet.
 
-The sidebar slot is reserved in the responsive grid (12.5rem at ≥80rem, header menu
-below), so adding entries or replacing the tree with site-defined sections does not
-change the layout.
+The sidebar slot is reserved in the responsive grid (14rem at ≥64rem, the header
+drawer below), so adding entries or replacing the groups with site-defined sections
+does not change the layout.
 
 ## Rejected on purpose
 
 | Rejected | Why |
 | --- | --- |
-| Cards for lists and metadata | A card says "this is an object with its own hierarchy". A list row says "this is one of many". |
+| A card around every list row | One card groups a list; a row is not its own object. |
 | Gradient washes, glow, frosted layers | Decoration that competes with text. |
 | A dark-first palette | A reference work is read for hours; the paper-like light theme is the default, and dark follows the system. |
-| In-page theme toggle | The OS already knows the reader's preference. A toggle adds state, a control, and a thing to explain. |
-| A language switcher in the header or sidebar | A wiki has one working language; switching is a preference, not a daily action. The control belongs in Preferences. |
+| Theme setting buried only in the OS | A reader may want one site dark while the rest of the desktop stays light; the header offers the override. |
+| A language switcher in the primary header | The footer carries it: discoverable at the end of the page, not competing with search and account controls. |
 | A hero with a big statistic | A wiki's home is a page like any other; a metric hero is not its job. |
 | ALL-CAPS eyebrows and tracked labels | They appear on generated pages regardless of subject; sentence case carries labels here. |
 | Middle-dot metadata strings (`A · B · C`) | The running head uses labelled pairs and hairline dividers instead; a dot between two facts says nothing about where one ends. |
-| Icon-only buttons and an icon font | Every action here can be named in a word. The info disclosure is the single, documented exception. |
+| An icon font or icon CDN | One inline SVG sprite, self-hosted, keeps icons offline and theme-aware. |
 | Client-side-only rendering | It would break crawlers, no-JS readers, and the existing Django test suite, for a benefit the fragment layer already provides. |
 | Infinite scroll | It breaks the back button, the pager's position signal, and citation of "page 2". |
 | A floating action bar on phones | It covers the text being read. The Edit button sits under the title. |

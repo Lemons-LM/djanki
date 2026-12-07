@@ -15,24 +15,28 @@ hides chrome; it does not add component rules.
 
 | Token | Light | Dark | Role |
 | --- | --- | --- | --- |
-| `--paper` | `#f4f4ee` | `#141613` | Page background. A pale sage-grey stock, deliberately not cream. |
-| `--surface` | `#fbfbf6` | `#1b1e1a` | Inputs, panels, menu, info panel. One step up from paper. |
-| `--surface-sunken` | `#ecece4` | `#101210` | Code, diff hunks, disabled fields. |
-| `--ink` | `#1a1d19` | `#e7e9e1` | Body text and headings. Green-black, not neutral black. |
-| `--ink-2` | `#565b54` | `#a9afa6` | Secondary text: subtitles, labels, notices. |
-| `--ink-3` | `#636961` | `#8a9188` | Tertiary: column headers, timestamps, hints. AA on every surface. |
-| `--rule` | `#dddfd5` | `#2c302b` | Hairlines between rows and sections. |
-| `--rule-2` | `#c7cabe` | `#3b4039` | Stronger rules: input borders, table headers, panel borders. |
-| `--selection` | `#d8dfe8` | `#2f3a4a` | Text selection. |
-| `--row-hover` | `color-mix(in srgb, var(--ink) 3%, transparent)` | same | Table row hover. |
+| `--paper` | `#f1f2ec` | `#121411` | Page background. A pale sage-grey stock, deliberately not cream. |
+| `--surface` | `#fbfcf8` | `#1a1d18` | Inputs, panels, menu, info panel. One step up from paper. |
+| `--surface-2` | `#e9ebe2` | `#22261f` | Code, table headers, toolbar, hover fills. |
+| `--surface-3` | `#dfe3d7` | `#2c3128` | Stronger fills and pressed states. |
+| `--ink` | `#191c18` | `#e8ebe2` | Body text and headings. Green-black, not neutral black. |
+| `--ink-2` | `#4b5249` | `#b0b7aa` | Secondary text: subtitles, labels, notices. |
+| `--ink-3` | `#646c5f` | `#8c9487` | Tertiary: column headers, timestamps, hints. AA on every surface. |
+| `--rule` | `#d8dccd` | `#2c3129` | Hairlines between rows and sections. |
+| `--rule-2` | `#c2c8b5` | `#3c4238` | Stronger rules: input borders, table headers, panel borders. |
+| `--selection` | `#d5deee` | `#2f3a4a` | Text selection. |
+| `--row-hover` | `color-mix(in srgb, var(--ink) 3.5%, transparent)` | `6%` | Table row hover. |
 
 ### Interactive and semantic
 
 | Token | Light | Dark | Role |
 | --- | --- | --- | --- |
-| `--link` | `#22407a` | `#a6bbf0` | Links and the focus ring. Indigo, because a wiki link is a reference, not a brand. |
-| `--link-visited` | `#5a3e72` | `#c2a9da` | Visited links. |
-| `--link-hover` | `#14284f` | `#cdd9f8` | Hovered links. |
+| `--link` | `#21479b` | `#a9c0f5` | Links, focus ring and the primary action. |
+| `--brand` | `#21479b` | `#9db6f2` | Filled primary actions, active navigation, the mark. |
+| `--brand-ink` | `#ffffff` | `#101a33` | Text on a filled brand surface. |
+| `--brand-wash` | `#e6ecfa` | `#1e2740` | Active navigation, selected choices, brand chips. |
+| `--link-visited` | `#5b3f86` | `#c7afe0` | Visited links. |
+| `--link-hover` | `#142a60` | `#cdd9f8` | Hovered links. |
 | `--attention` | `#8a5310` | `#dea95e` | Locks, pending proposals, old revisions, warnings. |
 | `--attention-wash` | `#f6ecda` | `#2a2318` | Background for attention chips and notices. |
 | `--attention-border` | `color-mix(in srgb, var(--attention) 45%, transparent)` | same | Attention chip/button border. Notices keep a solid leading rule. |
@@ -46,7 +50,7 @@ hides chrome; it does not add component rules.
 ### Measured contrast
 
 Ratios are against the surfaces that role is actually used on: `--paper`, `--surface`,
-`--surface-sunken`, and the three washes. All text roles clear WCAG AA (4.5:1) on
+`--surface-2`, `--surface-3`, and the three washes. All text roles clear WCAG AA (4.5:1) on
 every one of them, in both schemes. The full matrix is in
 [accessibility.md](accessibility.md).
 
@@ -74,10 +78,10 @@ prose scale sizes headings inside article text. Do not use one for the other.
 | `--text-xs` | `0.75rem` (12px) | Labels, timestamps, chips, table headers. Nothing is set below this. |
 | `--text-sm` | `0.8125rem` (13px) | UI text, table cells, metadata. |
 | `--text-ui` | `0.9375rem` (15px) | Default body/UI size. |
-| `--text-body` | `1.125rem` (18px) | Prose. |
+| `--text-body` | `1.0625rem` (17px) | Prose. |
 | `--text-h3` | `1.25rem` (20px) | Section titles in app pages. |
 | `--text-h2` | `1.5rem` (24px) | Page-level secondary headings. |
-| `--text-h1` | `clamp(1.875rem, 1.45rem + 1.7vw, 2.375rem)` | Page title. Fluid between 30px and 38px. |
+| `--text-h1` | `clamp(1.9rem, 1.5rem + 1.6vw, 2.5rem)` | Page title. Fluid between 30px and 40px. |
 | `--prose-h1` | `1.5rem` | `h1` inside article prose. |
 | `--prose-h2` | `1.35rem` | `h2` inside article prose. |
 | `--prose-h3` | `1.15rem` | `h3` inside article prose. |
@@ -85,11 +89,13 @@ prose scale sizes headings inside article text. Do not use one for the other.
 
 | Token | Value | Role |
 | --- | --- | --- |
-| `--lh-prose` | `1.72` | Prose leading. A serif at a 68ch measure needs the room. |
+| `--lh-prose` | `1.72` | Prose leading. A serif at a 72ch measure needs the room. |
 | `--lh-ui` | `1.5` | UI leading. |
 | `--lh-tight` | `1.2` | Display headings. |
-| `--measure` | `68ch` | Reading measure. Less than 80 characters, per typographic guidance. |
-| `--frame` | `76rem` | Maximum page frame. |
+| `--measure` / `--reading` | `72ch` | Reading measure. |
+| `--shell` | `86rem` | Maximum page frame. |
+| `--sidebar` | `14rem` | Navigation column at ≥64rem. |
+| `--outline` | `14rem` | Outline margin at ≥75rem. |
 
 Families:
 
@@ -124,18 +130,19 @@ A 4px scale, with a 2px step for dense lists and hairline separations.
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `--control-h` | `2.25rem` (36px) | Floor for buttons, inputs, selects, menu summaries, language controls. |
-| `--control-h-lg` | `2.5rem` (40px) | Primary buttons and inputs. |
-| `--control-pad-y` / `--control-pad-x` | `0.4rem` / `0.9rem` | Default button geometry. |
-| `--input-pad-y` / `--input-pad-x` | `0.5rem` / `0.65rem` | Input/select/textarea geometry. |
-| `--r-control` | `4px` | Controls, inputs and chips. |
-| `--r-panel` | `8px` | Menu panel, info panel. |
-| `--header-h` | `3.5rem` (56px) | Sticky header height. |
-| `--sidebar` | `12.5rem` | Navigation column at ≥80rem. |
-| `--margin-col` | `13.5rem` | Outline margin at ≥72rem. |
-| `--margin-gap` | `2.5rem` | Gap between the reading column and the outline. |
-| `--editor-min-h` | `24rem` | Source textarea working height. |
-| `--shadow-panel` | `0 10px 24px rgb(0 0 0 / 8%)` | The menu and info panel's only shadow. |
+| `--control-h` | `2.5rem` (40px) | Buttons, inputs, selects, search and menu summaries. |
+| `--control-h-sm` | `2rem` (32px) | Small buttons and footer controls. |
+| `--control-pad-x` | `0.85rem` | Default button inline padding. |
+| `--input-pad-y` / `--input-pad-x` | `0.55rem` / `0.7rem` | Input/select/textarea geometry. |
+| `--r-xs` / `--r-sm` | `4px` / `6px` | Code and small marks / controls and inputs. |
+| `--r-md` / `--r-lg` | `10px` / `16px` | Cards and menus / the auth card. |
+| `--header-h` | `3.75rem` (60px; 3.5rem below 64rem) | Sticky header height. |
+| `--sidebar` | `14rem` | Navigation column at ≥64rem. |
+| `--outline` | `14rem` | Outline margin at ≥75rem. |
+| `--s7` | `3rem` | Gap between the reading column and the outline. |
+| `--editor-min-h` | `32rem` (24rem on phones) | Source textarea working height. |
+| `--shadow-menu` | `0 14px 32px rgb(20 26 20 / 14%)` | Menus and the mobile drawer. |
+| `--shadow-card` | `0 1px 2px rgb(20 26 20 / 5%)` | The card's barely-there lift. |
 
 The info disclosure's circular trigger is the one exception to the radius scale: a
 circle is the form the glyph needs, not a third radius.

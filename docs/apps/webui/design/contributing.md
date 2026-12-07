@@ -49,7 +49,7 @@ Before a component is done, check every state it can be in:
 - dark mode (the role tokens should make this automatic);
 - `prefers-reduced-motion: reduce` for anything that animates;
 - print for anything that appears in an article;
-- narrow widths (40rem) and the outline breakpoint (72rem) for anything in the page
+- narrow widths (48rem), the sidebar breakpoint (64rem) and the outline breakpoint (75rem) for anything in the page
   grid.
 
 If a state is a contract rather than something the app currently emits (for example,

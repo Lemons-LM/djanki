@@ -89,18 +89,29 @@ region alone (ADR 0017).
 
 - `static/webui/djanki.css` holds the design system: tokens, layout and components,
   organised in cascade layers (`reset`, `tokens`, `base`, `layout`, `components`,
-  `utilities`) so no selector fights another.
-- `static/webui/djanki.js` adds heading anchors and the margin outline, and upgrades
-  same-origin link clicks into client-side transitions. Both features are optional.
+  `utilities`) so no selector fights another. The shell is a sticky search header,
+  a grouped navigation sidebar (a drawer below 64rem), a reading column with an
+  optional margin outline, and a footer with the language switch.
+- `static/webui/djanki.js` adds a remembered light/dark theme, the mobile drawer and
+  disclosure behaviour, heading anchors and the margin outline, the editor toolbar
+  and preview, upload drag-and-drop, removable property rows, and same-origin History
+  API transitions. Every feature is optional.
 - `static/webui/fonts/` self-hosts Literata and Schibsted Grotesk (OFL, latin and
   latin-ext woff2). CJK falls back to the platform's serif/sans stack.
+- `templatetags/webui_tags.py` also exposes `{% icon "name" %}`; symbols live in
+  `webui/_icons.html` as one inline SVG sprite, so an icon needs no network request
+  or icon font.
+- The footer language form posts to Django's `set_language` with `next`; a signed-in
+  reader's `UserPreferences.language` still wins on the next preference save.
 - `seo.py` derives the meta description, canonical URL and `Article` JSON-LD from the
   rendered page; `context_processors.page_meta` supplies the canonical URL and language.
 - `templatetags/webui_tags.py` provides `diff_rows`, which classifies unified-diff lines
   for the diff view.
 - Interface text renders through `{% ui %}` from `apps.interface`; the English
   source string is the default and gettext msgid, while `MediaWiki:<key>` pages
-  override it. Form labels use `ui_lazy` for the same behavior.
+  override it. Form labels use `ui_lazy` for the same behavior. Every new `{% ui %}`
+  string must also be added to `locale/zh_Hans/LC_MESSAGES/django.po`; the extractor
+  keeps `apps/interface/contracts/messages.json` in sync.
 - `base.html` injects `MediaWiki:Common.css` and `MediaWiki:Common.js` through
   `{% block site_styles %}`/`{% block site_scripts %}`; `{% block head_extra %}`
   remains a free insertion point. Navigation lives in `webui/_site_nav.html` so a

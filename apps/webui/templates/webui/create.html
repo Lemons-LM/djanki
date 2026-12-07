@@ -1,0 +1,39 @@
+{% extends base_template|default:"webui/base.html" %}
+{% load i18n interface_tags webui_tags %}
+
+{% block title %}{% ui "Create a page" %} — Djanki{% endblock %}
+{% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+
+{% block content %}
+<div class="auth-layout">
+  <div class="auth-card">
+    <a class="auth-card__brand" href="{% url 'wiki-home' %}">
+      <span class="brand__mark" aria-hidden="true">D</span>
+      <span>Djanki</span>
+    </a>
+    <h1 class="auth-card__title">{% ui "Create a page" %}</h1>
+    <p class="auth-card__lede">{% ui "Give the new page a title. You will write its first revision on the next screen." %}</p>
+
+    {% if form.non_field_errors %}
+      <div class="notice notice--danger" role="alert">
+        <span class="notice__icon" aria-hidden="true">{% icon "x-circle" %}</span>
+        <span class="notice__text">{{ form.non_field_errors }}</span>
+      </div>
+    {% endif %}
+
+    <form class="form" method="post">
+      {% csrf_token %}
+      <div class="field">
+        {{ form.title.label_tag }}
+        {{ form.title }}
+        {{ form.title.errors }}
+        <p class="field__hint">{% ui "If the title already exists, you will go to that page instead." %}</p>
+      </div>
+      <div class="form-actions">
+        <button class="button button--primary" type="submit">{% icon "arrow-right" %}{% ui "Continue to the editor" %}</button>
+        <a class="button button--link" href="{% url 'wiki-home' %}">{% ui "Cancel" %}</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

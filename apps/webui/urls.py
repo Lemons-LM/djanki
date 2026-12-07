@@ -17,6 +17,8 @@ from apps.webui.views.navigation import (
 )
 from apps.webui.views.interface import all_messages_view
 from apps.webui.views.pages import (
+    create_view,
+    edit_preview_view,
     edit_view,
     move_view,
     page_view,
@@ -63,6 +65,7 @@ from apps.webui.views.users import (
 
 urlpatterns = [
     path("", home_view, name="wiki-home"),
+    path("new/", create_view, name="wiki-create"),
     path("login/", login_view, name="wiki-login"),
     path("logout/", logout_view, name="wiki-logout"),
     path("register/", register_view, name="wiki-register"),
@@ -135,6 +138,7 @@ urlpatterns = [
     path("paragraphs/<path:title>/lock", paragraph_lock_view, name="wiki-paragraph-lock"),
     path("paragraphs/<path:title>/edit", paragraph_edit_view, name="wiki-paragraph-edit"),
     path("paragraphs/<path:title>", paragraphs_view, name="wiki-paragraphs"),
+    path("edit/<path:title>/preview", edit_preview_view, name="wiki-edit-preview"),
     path("edit/<path:title>", edit_view, name="wiki-edit"),
     path("properties/<path:title>", properties_view, name="wiki-properties"),
     path("move/<path:title>", move_view, name="wiki-move"),

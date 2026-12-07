@@ -1,5 +1,10 @@
 # 组件
 
+> 2026-12-07 重设计后的组件清单以英文版 [components.md](../../../../apps/webui/design/components.md)
+> 为准；本页保留早期阅读界面的说明。外壳类名现为 `.app-header`、`.app-body`、
+> `.site-nav`、`.page-tabs`、`.card`、`.editor-*` 和 `.toolbar`。
+
+
 界面的词汇表：每个类用于什么、期望什么标记、必须支持哪些状态。Token 见
 [tokens.md](tokens.md)；可访问性规则见 [accessibility.md](accessibility.md)；每个
 组件的理由见 [index.md](index.md)。

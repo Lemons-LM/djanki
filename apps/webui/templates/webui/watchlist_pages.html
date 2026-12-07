@@ -1,5 +1,5 @@
 {% extends base_template|default:"webui/base.html" %}
-{% load i18n interface_tags %}
+{% load i18n interface_tags webui_tags %}
 
 {% block title %}{% ui "Watched pages" %} — Djanki{% endblock %}
 
@@ -7,26 +7,34 @@
 <div class="page-column">
   <header class="doc-head">
     <h1 class="doc-title">{% ui "Watched pages" %}</h1>
-    <div class="doc-actions">
-      <a class="button" href="{% url 'wiki-watchlist' %}">{% ui "Watchlist changes" %}</a>
-    </div>
+    <p class="doc-subtitle">{% ui "The pages you follow, without their changes." %}</p>
   </header>
 
+  <nav class="page-tabs" aria-label="{% ui 'Watchlist views' %}">
+    <a class="page-tabs__link" href="{% url 'wiki-watchlist' %}">{% icon "clock" %}{% ui "Changes" %}</a>
+    <span class="page-tabs__link" aria-current="page">{% icon "list" %}{% ui "Watched pages" %}</span>
+  </nav>
+
   {% if rows %}
-    <ul class="list">
-      {% for row in rows %}
-        <li class="list__item">
-          <a class="list__title" href="{{ row.page_url }}">{{ row.title }}</a>
-        </li>
-      {% endfor %}
-    </ul>
+    <div class="card">
+      <ul class="list list--padded">
+        {% for row in rows %}
+          <li class="list__item">
+            <a class="list__title" href="{{ row.page_url }}">{{ row.title }}</a>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
     {% ui "Previous" as prev_label %}
     {% ui "Next" as next_label %}
     {% include "webui/_pager.html" with prev_label=prev_label next_label=next_label %}
   {% else %}
     <div class="empty">
       <span class="empty__title">{% ui "No watched pages." %}</span>
-      {% ui "Open a page and choose Watch to follow its changes." %}
+      <p>{% ui "Open a page and choose Watch to follow its changes." %}</p>
+      <div class="empty__actions">
+        <a class="button button--primary" href="{% url 'wiki-recent-changes' %}">{% ui "Browse recent changes" %}</a>
+      </div>
     </div>
   {% endif %}
 </div>

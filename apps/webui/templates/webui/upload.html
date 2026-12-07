@@ -1,5 +1,5 @@
 {% extends base_template|default:"webui/base.html" %}
-{% load i18n interface_tags %}
+{% load i18n interface_tags webui_tags %}
 
 {% block title %}{% ui "Upload a file" %} — Djanki{% endblock %}
 
@@ -14,93 +14,113 @@
 
   {% if form.non_field_errors %}
     <div class="notice notice--danger" role="alert">
-      <span class="notice__title">{% ui "The file was not uploaded" %}</span>
-      {{ form.non_field_errors }}
+      <span class="notice__icon" aria-hidden="true">{% icon "x-circle" %}</span>
+      <span class="notice__text">
+        <span class="notice__title">{% ui "The file was not uploaded" %}</span>
+        {{ form.non_field_errors }}
+      </span>
     </div>
   {% endif %}
 
   <form class="form" method="post" enctype="multipart/form-data">
     {% csrf_token %}
 
-    <div class="field">
-      {{ form.file.label_tag }}
-      {{ form.file }}
-      {{ form.file.errors }}
-    </div>
-
-    <div class="field">
-      {{ form.title.label_tag }}
-      {{ form.title }}
-      {{ form.title.errors }}
-      <p class="field__hint">{% ui "Leave empty to use the file's own name." %}</p>
-    </div>
-
-    <div class="field">
-      {{ form.license.label_tag }}
-      {{ form.license }}
-      {{ form.license.errors }}
-      <datalist id="license-options">
-        <option value="CC0-1.0"></option>
-        <option value="CC-BY-4.0"></option>
-        <option value="CC-BY-SA-4.0"></option>
-        <option value="Public domain"></option>
-        <option value="Proprietary"></option>
-      </datalist>
-    </div>
-
-    <div class="field">
-      {{ form.description.label_tag }}
-      {{ form.description }}
-      {{ form.description.errors }}
-    </div>
-
-    <div class="field">
-      {{ form.author.label_tag }}
-      {{ form.author }}
-      {{ form.author.errors }}
-    </div>
-
-    <div class="field">
-      {{ form.source.label_tag }}
-      {{ form.source }}
-      {{ form.source.errors }}
-    </div>
-
-    <section class="section">
-      <h2 class="section__title">{% ui "Categories" %}</h2>
-      <p class="field__hint">{% ui "One category per row. Fill a blank row to add one." %}</p>
-      <div class="property-rows" data-property-rows="category">
-        {% for row in category_rows %}
-          <div class="property-row">
-            <input class="input" type="text" name="category" value="{{ row.value }}" aria-label="{% ui 'Category' %}">
-            <label class="property-row__remove">
-              <input type="checkbox" name="remove_category" value="{{ forloop.counter0 }}"{% if row.removed %} checked{% endif %}>
-              {% ui "Remove" %}
-            </label>
-          </div>
-        {% endfor %}
+    <section class="card">
+      <div class="card__header"><h2 class="card__title">{% ui "Choose a file" %}</h2></div>
+      <div class="card__body form">
+        <label class="dropzone" data-dropzone>
+          {{ form.file }}
+          <span class="dropzone__icon" aria-hidden="true">{% icon "upload" "icon--large" %}</span>
+          <span class="dropzone__title">{% ui "Drop a file here, or choose one" %}</span>
+          <span class="dropzone__hint">{% ui "Images, documents and other files up to %(limit)s." limit=max_bytes|filesizeformat %}</span>
+          <span class="dropzone__file" data-file-name></span>
+        </label>
+        {{ form.file.errors }}
+        <div class="field">
+          {{ form.title.label_tag }}
+          {{ form.title }}
+          {{ form.title.errors }}
+          <p class="field__hint">{% ui "Leave empty to use the file's own name." %}</p>
+        </div>
       </div>
-      <button type="button" class="button" data-add-property-row="category">{% ui "Add category" %}</button>
     </section>
 
-    <div class="field">
-      {{ form.comment.label_tag }}
-      {{ form.comment }}
-      {{ form.comment.errors }}
-    </div>
+    <section class="card">
+      <div class="card__header"><h2 class="card__title">{% ui "Describe the file" %}</h2></div>
+      <div class="card__body form-grid">
+        <div class="field">
+          {{ form.license.label_tag }}
+          {{ form.license }}
+          {{ form.license.errors }}
+          <datalist id="license-options">
+            <option value="CC0-1.0"></option>
+            <option value="CC-BY-4.0"></option>
+            <option value="CC-BY-SA-4.0"></option>
+            <option value="Public domain"></option>
+            <option value="Proprietary"></option>
+          </datalist>
+        </div>
+        <div class="field">
+          {{ form.description.label_tag }}
+          {{ form.description }}
+          {{ form.description.errors }}
+        </div>
+        <div class="field">
+          {{ form.author.label_tag }}
+          {{ form.author }}
+          {{ form.author.errors }}
+        </div>
+        <div class="field">
+          {{ form.source.label_tag }}
+          {{ form.source }}
+          {{ form.source.errors }}
+        </div>
+      </div>
+    </section>
 
-    <div class="form-actions">
-      <button class="button button--primary" type="submit">{% ui "Upload" %}</button>
-      <a class="button button--link" href="{% url 'wiki-home' %}">{% ui "Cancel" %}</a>
-    </div>
+    <section class="card">
+      <div class="card__header"><h2 class="card__title">{% ui "Categories" %}</h2></div>
+      <div class="card__body">
+        <p class="field__hint">{% ui "One category per row. Fill a blank row to add one." %}</p>
+        <div class="property-rows" data-property-rows="category">
+          {% for row in category_rows %}
+            <div class="property-row{% if row.removed %} is-removed{% endif %}">
+              <input class="input" type="text" name="category" value="{{ row.value }}" aria-label="{% ui 'Category' %}">
+              <span class="property-row__remove">
+                <input type="checkbox" name="remove_category" value="{{ forloop.counter0 }}"{% if row.removed %} checked{% endif %}>
+                <button class="button button--small button--quiet" type="button" data-remove-row
+                  data-remove-label="{% ui 'Remove' %}" data-undo-label="{% ui 'Restore' %}">{% if row.removed %}{% ui "Restore" %}{% else %}{% ui "Remove" %}{% endif %}</button>
+              </span>
+            </div>
+          {% endfor %}
+        </div>
+        <p><button type="button" class="button button--small" data-add-property-row="category">{% icon "plus" %}{% ui "Add category" %}</button></p>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card__header"><h2 class="card__title">{% ui "Publish" %}</h2></div>
+      <div class="card__body form">
+        <div class="field">
+          {{ form.comment.label_tag }}
+          {{ form.comment }}
+          {{ form.comment.errors }}
+        </div>
+        <div class="form-actions">
+          <button class="button button--primary" type="submit">{% icon "upload" %}{% ui "Upload file" %}</button>
+          <a class="button button--quiet" href="{% url 'wiki-home' %}">{% ui "Cancel" %}</a>
+        </div>
+      </div>
+    </section>
 
     <template data-property-template="category">
       <div class="property-row">
         <input class="input" type="text" name="category" value="" aria-label="{% ui 'Category' %}">
-        <label class="property-row__remove">
+        <span class="property-row__remove">
           <input type="checkbox" name="remove_category" value="">
-          {% ui "Remove" %}
-        </label>
+          <button class="button button--small button--quiet" type="button" data-remove-row
+            data-remove-label="{% ui 'Remove' %}" data-undo-label="{% ui 'Restore' %}">{% ui "Remove" %}</button>
+        </span>
       </div>
     </template>
   </form>

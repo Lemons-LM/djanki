@@ -1,11 +1,12 @@
 {% extends "webui/special/base.html" %}
-{% load i18n interface_tags %}
+{% load i18n interface_tags webui_tags %}
 
 {% block title %}{% ui "Category tree" %} — Djanki{% endblock %}
 
 {% block special %}
   <header class="doc-head">
     <h1 class="doc-title">{% ui "Category tree" %}</h1>
+    <p class="doc-subtitle">{% ui "Categories nested by their own membership." %}</p>
   </header>
 
   <ul class="tree">

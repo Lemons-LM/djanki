@@ -1,21 +1,29 @@
 {% extends base_template|default:"webui/base.html" %}
-{% load i18n interface_tags %}
+{% load i18n interface_tags webui_tags %}
 
 {% block title %}{% ui "Email confirmation" %} — Djanki{% endblock %}
 {% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
 
 {% block content %}
-<div class="page-column page-column--narrow">
-  <header class="doc-head">
-    <h1 class="doc-title">{% ui "Email confirmation" %}</h1>
-  </header>
-  {% if confirmed %}
-    <div class="notice notice--success" role="status">{% ui "Your email address is confirmed." %}</div>
-  {% else %}
-    <div class="notice notice--danger" role="alert">
-      {% ui "That confirmation link is invalid or has expired. Request a new one from your preferences." %}
-    </div>
-  {% endif %}
-  <p><a class="button button--link" href="{% url 'wiki-preferences' %}?section=email">{% ui "Back to preferences" %}</a></p>
+<div class="auth-layout">
+  <div class="auth-card">
+    <a class="auth-card__brand" href="{% url 'wiki-home' %}">
+      <span class="brand__mark" aria-hidden="true">D</span>
+      <span>Djanki</span>
+    </a>
+    <h1 class="auth-card__title">{% ui "Email confirmation" %}</h1>
+    {% if confirmed %}
+      <div class="notice notice--success" role="status">
+        <span class="notice__icon" aria-hidden="true">{% icon "check-circle" %}</span>
+        <span class="notice__text">{% ui "Your email address is confirmed." %}</span>
+      </div>
+    {% else %}
+      <div class="notice notice--danger" role="alert">
+        <span class="notice__icon" aria-hidden="true">{% icon "x-circle" %}</span>
+        <span class="notice__text">{% ui "That confirmation link is invalid or has expired. Request a new one from your preferences." %}</span>
+      </div>
+    {% endif %}
+    <p class="auth-card__alt"><a class="button button--link" href="{% url 'wiki-preferences' %}?section=email">{% ui "Back to preferences" %}</a></p>
+  </div>
 </div>
 {% endblock %}

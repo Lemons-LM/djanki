@@ -75,7 +75,9 @@ See [API app](../apps/api/index.md) for request/response details.
 | GET | `/wiki/Special:AllMessages` (redirects to the message catalogue) |
 | GET | `/history/{title}` |
 | GET/POST | `/wiki/{title}?action=edit\|history\|watch` (MediaWiki compatibility) |
+| GET | `/new/` (title prompt; redirects to `/edit/{title}` or the page) |
 | GET/POST | `/edit/{title}` (content only; creates when missing) |
+| POST | `/edit/{title}/preview` (renders editor text, writes nothing) |
 | GET/POST | `/properties/{title}` (aliases, categories, infobox rows) |
 | GET/POST | `/move/{title}` (rename/swap with optional redirect) |
 | POST | `/watch/{title}` |
@@ -124,17 +126,18 @@ thumbnails, and the MediaWiki compatibility routes above mirror the same actions
 Paragraph locks, paragraph edits and merge-proposal review are available at
 `/paragraphs/{title}` (ADR 0013), with the REST API remaining the programmatic surface.
 
-`/` is a hub rather than a redirect: it names the site, offers search, links to the
-main page when the wiki has one, shows the most recent saves and points at the browse
-listings. The complete page list lives at `/special/all-pages/`.
+`/` redirects to the wiki's main page named by `MediaWiki:Mainpage` (default
+`Main Page`), so the home is an ordinary document with a history and edit actions.
+The complete page list lives at `/special/all-pages/`.
 
 Every route renders a whole document. A request carrying `X-Djanki-Fragment: 1`
 receives the same page template with a fragment base, so `djanki.js` can swap the
 content region during History API navigation (ADR 0017). No route is fragment-only,
 and nothing requires JavaScript.
 
-The interface is translated through Django's `gettext` catalogs (`en`, `zh-hans`);
-a wiki has one working language, and `/i18n/setlang/` is the preference endpoint
-behind the language field in Preferences. The chrome has no language switcher. Design
-tokens, component rationale and breakpoints are documented in
+The interface is translated through Django's `gettext` catalogs (`en`, `zh-hans`).
+`/i18n/setlang/` is reached by the footer language switch, the sign-in card and the
+language field in Preferences; the preference is stored on `UserPreferences.language`
+and the footer switch sets the session/cookie for anonymous readers. Design tokens,
+component rationale and breakpoints are documented in
 [the web UI design](../apps/webui/design/index.md).

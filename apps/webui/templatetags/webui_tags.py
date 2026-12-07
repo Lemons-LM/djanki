@@ -4,8 +4,24 @@ from __future__ import annotations
 
 from django import template
 from django.urls import reverse
+from django.utils.html import format_html
 
 register = template.Library()
+
+
+@register.simple_tag
+def icon(name: str, css_class: str = "") -> str:
+    """Render one sprite icon as an inline SVG.
+
+    Symbols live in ``webui/_icons.html``; the markup is a single ``<use>``
+    reference so an icon costs one small element per use. Icons are decorative
+    by default — the surrounding link or button supplies the accessible name.
+    """
+    return format_html(
+        '<svg class="icon {}" aria-hidden="true" focusable="false"><use href="#i-{}"></use></svg>',
+        css_class,
+        name,
+    )
 
 
 @register.simple_tag

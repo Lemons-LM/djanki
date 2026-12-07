@@ -1,5 +1,5 @@
 {% extends base_template|default:"webui/base.html" %}
-{% load i18n interface_tags %}
+{% load i18n interface_tags webui_tags %}
 
 {% block title %}{{ title }} — Djanki{% endblock %}
 {% block og_type %}article{% endblock %}
@@ -14,11 +14,12 @@
 {% block content %}
 <article class="doc doc--outlined">
   <header class="doc-head">
+    <h1 class="doc-title">{{ title }}</h1>
     <dl class="running-head">
       {% if revision %}
         <div class="running-head__pair">
           <dt>{% ui "Last edited" %}</dt>
-          <dd><time datetime="{{ revision.created_at|date:'c' }}">{{ revision.created_at|date:"j M Y, H:i" }}</time></dd>
+          <dd><time datetime="{{ revision.created_at|date:'c' }}">{{ revision.created_at|date:"Y-m-d H:i" }}</time></dd>
         </div>
         <div class="running-head__pair">
           <dt>{% ui "By" %}</dt>
@@ -30,28 +31,42 @@
         <dd><a href="{% url 'wiki-history' title=title %}">{{ page.revision_count }}</a></dd>
       </div>
     </dl>
-
-    <h1 class="doc-title">{{ title }}</h1>
-
-    <div class="doc-actions">
-      {% if can_edit %}
-        <a class="button button--primary" href="{{ edit_url }}">{% ui "Edit" %}</a>
-        <a class="button" href="{{ properties_url }}">{% ui "Properties" %}</a>
-      {% endif %}
-      {% if can_move %}
-        <a class="button" href="{{ move_url }}">{% ui "Move" %}</a>
-      {% endif %}
-      <a class="button" href="{% url 'wiki-history' title=title %}">{% ui "History" %}</a>
-      <a class="button" href="{% url 'wiki-paragraphs' title=title %}">{% ui "Paragraphs" %}</a>
-      {% if user.is_authenticated %}
-        <form class="doc-actions__form" method="post" action="{% url 'wiki-watch' title=title %}">
-          {% csrf_token %}
-          <input type="hidden" name="action" value="{{ watch_action }}">
-          <button class="button" type="submit">{% if watching %}{% ui "Unwatch" %}{% else %}{% ui "Watch" %}{% endif %}</button>
-        </form>
-      {% endif %}
-    </div>
   </header>
+
+  <nav class="page-tabs" aria-label="{% ui 'Page actions' %}">
+    <a class="page-tabs__link" href="{{ request.path }}" aria-current="page">{% ui "Read" %}</a>
+    {% if can_edit %}
+      <a class="page-tabs__link" href="{{ edit_url }}">{% icon "edit" %}{% ui "Edit" %}</a>
+    {% endif %}
+    <a class="page-tabs__link" href="{% url 'wiki-history' title=title %}">{% icon "history" %}{% ui "History" %}</a>
+    <span class="page-tabs__spacer"></span>
+
+    {% if user.is_authenticated %}
+      <form class="doc-actions__form" method="post" action="{% url 'wiki-watch' title=title %}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="{{ watch_action }}">
+        <button class="button button--quiet button--small" type="submit" aria-pressed="{% if watching %}true{% else %}false{% endif %}" aria-label="{% if watching %}{% ui 'Unwatch' %}{% else %}{% ui 'Watch' %}{% endif %}">
+          {% icon "star" %}<span class="page-tabs__label">{% if watching %}{% ui "Watching" %}{% else %}{% ui "Watch" %}{% endif %}</span>
+        </button>
+      </form>
+    {% endif %}
+
+    <details class="action-menu">
+      <summary class="button button--quiet button--small action-menu__summary" aria-label="{% ui 'More actions' %}">
+        {% icon "more" %}<span class="page-tabs__label">{% ui "More" %}</span>
+      </summary>
+      <div class="action-menu__panel">
+        {% if can_edit %}
+          <a class="action-menu__item" href="{{ properties_url }}">{% icon "tag" %}{% ui "Properties" %}</a>
+        {% endif %}
+        {% if can_move %}
+          <a class="action-menu__item" href="{{ move_url }}">{% icon "arrow-right" %}{% ui "Move" %}</a>
+        {% endif %}
+        <a class="action-menu__item" href="{% url 'wiki-paragraphs' title=title %}">{% icon "list" %}{% ui "Paragraph review" %}</a>
+        <a class="action-menu__item" href="{% url 'wiki-special-page-info' %}?title={{ title|urlencode }}">{% icon "info" %}{% ui "Page information" %}</a>
+      </div>
+    </details>
+  </nav>
 
   <details class="outline-disclosure" data-outline-disclosure hidden>
     <summary>{% ui "On this page" %}</summary>

@@ -1,5 +1,5 @@
 {% extends "webui/special/base.html" %}
-{% load i18n interface_tags %}
+{% load i18n interface_tags webui_tags %}
 
 {% block title %}{% ui "Namespaces" %} — Djanki{% endblock %}
 
@@ -9,24 +9,26 @@
     <p class="doc-subtitle">{% ui "Each namespace separates one kind of page from another. The case rule decides when two titles are the same title." %}</p>
   </header>
 
-  <div class="table-wrap">
-    <table class="table">
-      <thead>
-        <tr>
-          <th scope="col" class="is-numeric">{% ui "ID" %}</th>
-          <th scope="col">{% ui "Name" %}</th>
-          <th scope="col">{% ui "Case" %}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for namespace in namespaces %}
+  <div class="table-card">
+    <div class="table-wrap">
+      <table class="table table--responsive">
+        <thead>
           <tr>
-            <td class="is-numeric">{{ namespace.id }}</td>
-            <td>{% if namespace.name %}{{ namespace.name }}{% else %}<span class="faint">{% ui "(main)" %}</span>{% endif %}</td>
-            <td>{{ namespace.case }}</td>
+            <th scope="col" class="is-numeric">{% ui "ID" %}</th>
+            <th scope="col">{% ui "Name" %}</th>
+            <th scope="col">{% ui "Case" %}</th>
           </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {% for namespace in namespaces %}
+            <tr>
+              <td class="is-numeric" data-label="{% ui 'ID' %}">{{ namespace.id }}</td>
+              <td data-label="{% ui 'Name' %}">{% if namespace.name %}{{ namespace.name }}{% else %}<span class="faint">{% ui "(main)" %}</span>{% endif %}</td>
+              <td data-label="{% ui 'Case' %}">{{ namespace.case }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </div>
 {% endblock %}

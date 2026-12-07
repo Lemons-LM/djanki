@@ -1,40 +1,51 @@
 {% extends base_template|default:"webui/base.html" %}
-{% load i18n interface_tags %}
+{% load i18n interface_tags webui_tags %}
 
 {% block title %}{% ui "Sign in" %} — Djanki{% endblock %}
 {% block og_title %}{% ui "Sign in" %}{% endblock %}
 {% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
 
 {% block content %}
-<div class="page-column page-column--narrow">
-  <header class="doc-head">
-    <h1 class="doc-title">{% ui "Sign in" %}</h1>
-  </header>
+<div class="auth-layout">
+  <div class="auth-card">
+    <a class="auth-card__brand" href="{% url 'wiki-home' %}">
+      <span class="brand__mark" aria-hidden="true">D</span>
+      <span>Djanki</span>
+    </a>
+    <h1 class="auth-card__title">{% ui "Sign in" %}</h1>
+    <p class="auth-card__lede">{% ui "Sign in to edit pages, follow changes and keep your preferences." %}</p>
 
-  {% if form.non_field_errors %}
-    <div class="notice notice--danger" role="alert">
-      <span class="notice__title">{% ui "Could not sign you in" %}</span>
-      {{ form.non_field_errors }}
-    </div>
-  {% endif %}
+    {% if form.non_field_errors %}
+      <div class="notice notice--danger" role="alert">
+        <span class="notice__icon" aria-hidden="true">{% icon "x-circle" %}</span>
+        <span class="notice__text">
+          <span class="notice__title">{% ui "Could not sign you in" %}</span>
+          {{ form.non_field_errors }}
+        </span>
+      </div>
+    {% endif %}
 
-  <form class="form" method="post">
-    {% csrf_token %}
-    <input type="hidden" name="next" value="{{ next }}">
-    <div class="field">
-      {{ form.username.label_tag }}
-      {{ form.username }}
-      {{ form.username.errors }}
-    </div>
-    <div class="field">
-      {{ form.password.label_tag }}
-      {{ form.password }}
-      {{ form.password.errors }}
-    </div>
-    <div class="form-actions">
-      <button class="button button--primary" type="submit">{% ui "Sign in" %}</button>
-      <a class="button button--link" href="{% url 'wiki-register' %}">{% ui "Create an account" %}</a>
-    </div>
-  </form>
+    <form class="form" method="post">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+      <div class="field">
+        {{ form.username.label_tag }}
+        {{ form.username }}
+        {{ form.username.errors }}
+      </div>
+      <div class="field">
+        {{ form.password.label_tag }}
+        {{ form.password }}
+        {{ form.password.errors }}
+      </div>
+      <div class="form-actions">
+        <button class="button button--primary" type="submit">{% ui "Sign in" %}</button>
+        <a class="button button--link" href="{% url 'wiki-register' %}">{% ui "Create an account" %}</a>
+      </div>
+    </form>
+
+    <p class="auth-card__alt"><a href="{% url 'wiki-password-reset' %}">{% ui "Forgot your password?" %}</a></p>
+    <p class="auth-card__foot">{% ui "Djanki — a free wiki engine under GPL-3.0." %}</p>
+  </div>
 </div>
 {% endblock %}
