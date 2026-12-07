@@ -516,3 +516,51 @@ def test_redirect_resolves_for_inclusion(user, tmp_path):
     response = client.get("/wiki/Redirect_Host")
 
     assert b'<img src="/api/v1/files/' in response.content
+
+
+def test_backfill_file_pages_creates_missing_pages(user):
+    """The command creates missing description pages and is idempotent."""
+    from django.core.management import call_command
+
+    from apps.file.services.description import description_page
+
+    _make_file("Backfill A.txt")
+    _make_file("Backfill B.txt")
+
+    call_command("backfill_file_pages", user="alice")
+
+    assert description_page("Backfill A.txt") is not None
+    assert description_page("Backfill B.txt") is not None
+    count = File.objects.count()
+    call_command("backfill_file_pages", user="alice")
+    assert File.objects.count() == count
+
+
+def test_backfill_file_pages_dry_run_writes_nothing(user):
+    """``--dry-run`` reports without creating pages."""
+    from django.core.management import call_command
+
+    from apps.file.services.description import description_page
+
+    _make_file("Dry Run.txt")
+
+    call_command("backfill_file_pages", user="alice", dry_run=True)
+
+    assert description_page("Dry Run.txt") is None
+
+
+def test_backfill_file_pages_check_reports_orphans(user):
+    """``--check`` reports drift and exits non-zero without writing."""
+    from django.core.management import call_command
+    from django.core.management.base import CommandError
+
+    from apps.file.services.description import description_page
+    from tests.factories import make_page
+
+    _make_file("Check Missing.txt")
+    make_page(title="Orphan Description.png", author=user, namespace=6)
+
+    with pytest.raises(CommandError):
+        call_command("backfill_file_pages", check=True)
+
+    assert description_page("Check Missing.txt") is None
