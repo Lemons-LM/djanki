@@ -8,25 +8,78 @@
   <header class="doc-head">
     <h1 class="doc-title">{{ title }}</h1>
     <div class="doc-actions">
-      <a class="button button--primary" href="{{ download_url }}">{% ui "Download" %}</a>
+      {% if file %}
+        <a class="button button--primary" href="{{ download_url }}">{% ui "Download" %}</a>
+      {% endif %}
+      {% if has_page and can_edit %}
+        <a class="button" href="{{ edit_url }}">{% ui "Edit" %}</a>
+      {% endif %}
+      {% if not has_page and can_create %}
+        <a class="button button--primary" href="{{ create_url }}">{% ui "Create description" %}</a>
+      {% endif %}
+      {% if has_page %}
+        <a class="button" href="{% url 'wiki-history' title=title %}">{% ui "History" %}</a>
+      {% endif %}
     </div>
   </header>
 
-  <section class="section">
-    <h2 class="section__title">{% ui "File facts" %}</h2>
-    <dl class="facts">
-      <dt>{% ui "Original name" %}</dt><dd>{{ file.original_name }}</dd>
-      <dt>{% ui "Size" %}</dt><dd>{{ file.size|filesizeformat }}</dd>
-      <dt>{% ui "Type" %}</dt><dd>{{ file.mime_type }}</dd>
-      <dt>{% ui "Versions" %}</dt><dd>{{ file.revision_count }}</dd>
-      <dt>{% ui "Uploaded" %}</dt>
-      <dd><time datetime="{{ file.created_at|date:'c' }}">{{ file.created_at|date:"j M Y, H:i" }}</time></dd>
-      <dt>{% ui "Checksum" %}</dt><dd><code>{{ file.sha1 }}</code></dd>
-    </dl>
-  </section>
+  {% if not file %}
+    <div class="notice">
+      <span class="notice__title">{% ui "No file uploaded" %}</span>
+      {% ui "This description page has no stored file yet." %}
+    </div>
+  {% endif %}
 
-  <p class="muted">
-    {% ui "Pages show this file by linking to it with its File: title." %}
-  </p>
+  {% if file %}
+    <section class="section">
+      <h2 class="section__title">{% ui "File facts" %}</h2>
+      <dl class="facts">
+        <dt>{% ui "Original name" %}</dt><dd>{{ file.original_name }}</dd>
+        <dt>{% ui "Size" %}</dt><dd>{{ file.size|filesizeformat }}</dd>
+        <dt>{% ui "Type" %}</dt><dd>{{ file.mime_type }}</dd>
+        <dt>{% ui "Versions" %}</dt><dd>{{ file.revision_count }}</dd>
+        <dt>{% ui "Uploaded" %}</dt>
+        <dd><time datetime="{{ file.created_at|date:'c' }}">{{ file.created_at|date:"j M Y, H:i" }}</time></dd>
+        <dt>{% ui "Checksum" %}</dt><dd><code>{{ file.sha1 }}</code></dd>
+      </dl>
+    </section>
+  {% endif %}
+
+  {% if file_info.description or file_info.license or file_info.author or file_info.source %}
+    <section class="section">
+      <h2 class="section__title">{% ui "File information" %}</h2>
+      <dl class="facts">
+        {% if file_info.description %}<dt>{% ui "Description" %}</dt><dd>{{ file_info.description }}</dd>{% endif %}
+        {% if file_info.license %}<dt>{% ui "License" %}</dt><dd>{{ file_info.license }}</dd>{% endif %}
+        {% if file_info.author %}<dt>{% ui "Author" %}</dt><dd>{{ file_info.author }}</dd>{% endif %}
+        {% if file_info.source %}<dt>{% ui "Source" %}</dt><dd>{{ file_info.source }}</dd>{% endif %}
+      </dl>
+    </section>
+  {% endif %}
+
+  {% if content %}
+    <div class="doc-body">
+      <div class="prose" data-page-body>{{ content|safe }}</div>
+    </div>
+  {% endif %}
+
+  {% if category_rows %}
+    <section class="section">
+      <h2 class="section__title">{% ui "Categories" %}</h2>
+      <ul class="list">
+        {% for row in category_rows %}
+          <li class="list__item">
+            <a class="list__title" href="{{ row.url }}">{{ row.title }}</a>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  {% if not has_page %}
+    <p class="muted">
+      {% ui "Pages show this file by linking to it with its File: title." %}
+    </p>
+  {% endif %}
 </div>
 {% endblock %}

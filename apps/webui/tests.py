@@ -927,3 +927,98 @@ def test_upload_page_offers_license_presets(user):
 
     assert 'list="license-options"' in body
     assert "CC-BY-4.0" in body
+
+
+def test_file_description_page_renders_metadata_and_body(user, settings, tmp_path):
+    """A description page renders facts, metadata, body and category links."""
+    settings.MEDIA_ROOT = str(tmp_path)
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from apps.file.services.files import upload_file
+
+    upload_file(
+        uploaded_file=SimpleUploadedFile("Described.txt", b"body"),
+        author=user,
+        main="**Hello**",
+        description="A guide",
+        license="CC-BY-4.0",
+        categories=["Manuals"],
+    )
+    client = Client()
+    client.force_login(user)
+
+    response = client.get("/wiki/File:Described.txt")
+    body = response.content.decode()
+
+    assert "CC-BY-4.0" in body
+    assert "A guide" in body
+    assert "<strong>Hello</strong>" in body
+    assert 'href="/wiki/Category:Manuals"' in body
+    assert "/api/v1/files/" in body
+
+
+def test_file_page_without_file_renders_notice(user):
+    """A namespace-6 Page with no File row still renders its body."""
+    create_page(title="Only Page.png", namespace=6, main_content="Body text", author=user)
+    client = Client()
+    client.force_login(user)
+
+    response = client.get("/wiki/File:Only_Page.png")
+    body = response.content.decode()
+
+    assert response.status_code == 200
+    assert "No file uploaded" in body
+    assert "Body text" in body
+
+
+def test_legacy_file_without_description_page_shows_create_link(user, settings, tmp_path):
+    """A File row with no description page keeps the facts view and offers edit."""
+    settings.MEDIA_ROOT = str(tmp_path)
+    from apps.file.models import File
+
+    File.objects.create(
+        title="Legacy.txt",
+        namespace=6,
+        storage_key="uploads/legacy",
+        original_name="Legacy.txt",
+        mime_type="text/plain",
+        size=1,
+        sha1="0" * 40,
+    )
+    client = Client()
+    client.force_login(user)
+
+    response = client.get("/wiki/File:Legacy.txt")
+    body = response.content.decode()
+
+    assert response.status_code == 200
+    assert "Create description" in body
+    assert "/api/v1/files/" in body
+
+
+def test_deleted_description_page_falls_back_to_facts(user, settings, tmp_path):
+    """Deleting the description page leaves the file facts reachable."""
+    settings.MEDIA_ROOT = str(tmp_path)
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from apps.core.services.pages import delete_page
+    from apps.file.services.description import description_page
+    from apps.file.services.files import upload_file
+
+    record = upload_file(
+        uploaded_file=SimpleUploadedFile("Gone.txt", b"body"),
+        author=user,
+        description="Will be deleted",
+    ).value
+    page = description_page(record.title)
+    assert page is not None
+    delete_page(page_id=page.pk, author=user, base_revid=page.current_revision_id)
+    client = Client()
+    client.force_login(user)
+
+    response = client.get("/wiki/File:Gone.txt")
+    body = response.content.decode()
+
+    assert response.status_code == 200
+    assert "/api/v1/files/" in body
+    assert "Create description" in body

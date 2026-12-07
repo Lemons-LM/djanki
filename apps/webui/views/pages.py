@@ -129,6 +129,9 @@ def page_view(request, title: str) -> HttpResponse:
         resolution.canonical_binding.namespace,
         resolution.canonical_binding.display_title,
     )
+    if page.namespace == FILE:
+        return _file_page_response(request, page, revision, state, canonical_title)
+
     main_slot = state[SlotRole.MAIN]
     main_text = expand_templates(
         main_slot.text,
@@ -284,6 +287,85 @@ def _full_title(namespace: int, display_title: str) -> str:
     return f"{prefix}:{display_title}" if prefix else display_title
 
 
+def _file_page_response(
+    request,
+    page,
+    revision,
+    state,
+    canonical_title: str,
+) -> HttpResponse:
+    """Render a File-namespace description page with its file facts."""
+    from apps.file.models import File
+
+    normalized = normalize_title(canonical_title, FILE)
+    file_record = File.objects.filter(
+        namespace=FILE,
+        title=normalized.display,
+        is_deleted=False,
+    ).first()
+
+    main_slot = state[SlotRole.MAIN]
+    main_text = expand_templates(main_slot.text, user=request.user, context_title=canonical_title)
+    images = image_url_map(main_text)
+    if main_slot.content_model == ContentModel.MARKDOWN:
+        content = render_markdown_text(main_text, image_map=images)
+    else:
+        content = render_wikitext(main_text, image_map=images)
+    content = str(
+        apply_filters(
+            "render.html",
+            content,
+            page=page,
+            content_model=main_slot.content_model,
+        )
+    )
+
+    properties = state[SlotRole.PROPERTIES].as_json()
+    raw_file_info = properties.get("file")
+    file_info = raw_file_info if isinstance(raw_file_info, dict) else {}
+    raw_categories = properties.get("categories")
+    category_rows = []
+    if isinstance(raw_categories, list):
+        for raw in raw_categories:
+            if not isinstance(raw, str) or not raw.strip():
+                continue
+            category = normalize_title(raw, CATEGORY)
+            category_rows.append(
+                {
+                    "title": category.display,
+                    "url": reverse(
+                        "wiki-page",
+                        kwargs={"title": _full_title(CATEGORY, category.display)},
+                    ),
+                }
+            )
+
+    watching = is_watching(user=request.user, page=page)
+    return render(
+        request,
+        "webui/file.html",
+        {
+            "title": canonical_title,
+            "file": file_record,
+            "has_page": True,
+            "download_url": (
+                reverse("api-file-download", kwargs={"file_id": file_record.pk})
+                if file_record is not None
+                else ""
+            ),
+            "content": content,
+            "page": page,
+            "revision": revision,
+            "can_edit": can(request.user, "edit", page),
+            "edit_url": wiki_edit_url(canonical_title),
+            "watching": watching,
+            "watch_action": "unwatch" if watching else "watch",
+            "file_info": file_info,
+            "category_rows": category_rows,
+        },
+    )
+
+
 def _file_view(request, raw_title: str) -> HttpResponse | None:
     """Render a File-namespace description page, or return ``None`` if it is not one."""
     try:
@@ -310,7 +392,13 @@ def _file_view(request, raw_title: str) -> HttpResponse | None:
         {
             "title": normalized.full_title,
             "file": file_record,
+            "has_page": False,
             "download_url": reverse("api-file-download", kwargs={"file_id": file_record.pk}),
+            "can_create": can(request.user, "edit"),
+            "create_url": wiki_edit_url(normalized.full_title),
+            "file_info": {},
+            "category_rows": [],
+            "content": "",
         },
     )
 
