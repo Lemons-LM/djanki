@@ -144,8 +144,28 @@ class MediaWikiActionView(APIView):
         props = values.get("prop_set", set())
         file_namespace = NAMESPACE_IDS_BY_NAME.get("file", 6)
         if namespace == file_namespace and ("imageinfo" in props or "fileusage" in props):
-            return self._file_query(request, title, file_namespace, props)
-        resolution = resolve_title(title, namespace)
+            return self._file_query(request, title, file_namespace, props, values)
+        try:
+            resolution = resolve_title(title, namespace)
+        except PageNotFound:
+            if namespace == file_namespace:
+                normalized = normalize_title(title, file_namespace)
+                return Response(
+                    {
+                        "query": {
+                            "pages": {
+                                "-1": {
+                                    "ns": file_namespace,
+                                    "title": _full_title(
+                                        normalized.display, file_namespace
+                                    ),
+                                    "missing": "",
+                                }
+                            }
+                        }
+                    }
+                )
+            raise
         page = resolution.page
         require(request.user, "read", page)
         revision = page.current_revision
@@ -197,18 +217,33 @@ class MediaWikiActionView(APIView):
             if protection.is_active
         ]
 
-    def _file_query(self, request, title: str, file_namespace: int, props: set[str]) -> Response:
-        """Return imageinfo and/or fileusage for a File-namespace title."""
+    def _file_query(
+        self,
+        request,
+        title: str,
+        file_namespace: int,
+        props: set[str],
+        values: dict,
+    ) -> Response:
+        """Return file facts merged with page props for a File-namespace title."""
         from apps.file.models import File
+        from apps.file.services.names import resolve_file_names
 
         require(request.user, "read")
         normalized = normalize_title(title, file_namespace)
         full_title = _full_title(normalized.display, file_namespace)
-        file_record = File.objects.filter(
-            namespace=file_namespace,
-            title=normalized.display,
-            is_deleted=False,
-        ).first()
+        file_record = resolve_file_names([title]).get(normalized.key)
+        if file_record is None:
+            file_record = File.objects.filter(
+                namespace=file_namespace,
+                title=normalized.display,
+                is_deleted=False,
+            ).first()
+        try:
+            page = resolve_title(full_title, file_namespace).page
+        except PageNotFound:
+            page = None
+
         payload: dict = {"ns": file_namespace, "title": full_title}
         if "imageinfo" in props:
             if file_record is None:
@@ -231,7 +266,31 @@ class MediaWikiActionView(APIView):
                     }
                 ]
         if "fileusage" in props:
-            payload["fileusage"] = self._file_usage_rows(request, normalized.key)
+            usage_key = (
+                normalize_title(file_record.title, file_namespace).key
+                if file_record is not None
+                else normalized.key
+            )
+            payload["fileusage"] = self._file_usage_rows(request, usage_key)
+        if "categories" in props:
+            if page is None or page.current_revision is None:
+                payload["missing"] = ""
+            else:
+                payload["categories"] = self._category_rows(
+                    get_revision_state(page.current_revision)["properties"].as_json()
+                )
+        if "revisions" in props and page is not None:
+            payload["revisions"] = self._revisions(request, page, values)
+        if "info" in props and page is not None:
+            inprops = values.get("inprop_set", set())
+            if "url" in inprops:
+                page_title = _full_title(page.primary_title, page.namespace)
+                payload["fullurl"] = reverse("wiki-page", kwargs={"title": page_title})
+                payload["editurl"] = (
+                    f"{reverse('wiki-page', kwargs={'title': page_title})}?action=edit"
+                )
+            if "protection" in inprops:
+                payload["protection"] = self._protection_rows(page)
         key = str(file_record.pk) if file_record is not None else "-1"
         return Response({"query": {"pages": {key: payload}}})
 

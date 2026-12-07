@@ -28,3 +28,93 @@ def test_api_upload_creates_description_page(user, settings, tmp_path):
     assert response.data["description"] == "From API"
     assert response.data["license"] == "CC0-1.0"
     assert response.data["categories"] == ["Api Docs"]
+
+
+def test_mediawiki_imageinfo_merges_categories(user, settings, tmp_path):
+    """``prop=imageinfo|categories`` returns file facts and description categories."""
+    settings.MEDIA_ROOT = str(tmp_path)
+    client = APIClient()
+    client.force_authenticate(user=user)
+    client.post(
+        "/api/v1/files/",
+        {
+            "file": SimpleUploadedFile("Media.txt", b"x"),
+            "description": "Media file",
+            "categories": ["Manuals"],
+        },
+        format="multipart",
+    )
+
+    response = client.get(
+        "/api.php",
+        {"action": "query", "title": "File:Media.txt", "prop": "imageinfo|categories"},
+    )
+
+    assert response.status_code == 200
+    page = next(iter(response.data["query"]["pages"].values()))
+    assert page["imageinfo"][0]["size"] == 1
+    assert page["categories"] == [{"ns": 14, "title": "Category:Manuals"}]
+
+
+def test_mediawiki_categories_without_description_page_is_missing(user):
+    """A File title with no description page returns a missing page entry."""
+    from apps.file.models import File
+
+    File.objects.create(
+        title="Bare Media.txt",
+        namespace=6,
+        storage_key="uploads/bare-media",
+        original_name="Bare Media.txt",
+        mime_type="text/plain",
+        size=1,
+        sha1="0" * 40,
+    )
+    client = APIClient()
+    client.force_authenticate(user=user)
+
+    response = client.get(
+        "/api.php",
+        {"action": "query", "title": "File:Bare Media.txt", "prop": "categories"},
+    )
+
+    assert response.status_code == 200
+    page = next(iter(response.data["query"]["pages"].values()))
+    assert page["missing"] == ""
+
+
+def test_mediawiki_imageinfo_accepts_aliases(user, settings, tmp_path):
+    """``prop=imageinfo`` follows a description-page alias to the primary file."""
+    settings.MEDIA_ROOT = str(tmp_path)
+    from apps.core.services.content import copy_properties
+    from apps.core.services.pages import edit_page
+    from apps.core.services.revisions import get_revision_state
+    from apps.file.services.description import description_page
+
+    client = APIClient()
+    client.force_authenticate(user=user)
+    upload = client.post(
+        "/api/v1/files/",
+        {"file": SimpleUploadedFile("Real.png", b"png"), "description": "Real file"},
+        format="multipart",
+    )
+    page = description_page(upload.data["title"])
+    assert page is not None
+    properties = copy_properties(
+        get_revision_state(page.current_revision)["properties"].as_json()
+    )
+    properties["titles"]["aliases"] = ["Alias.png"]
+    edit_page(
+        page_id=page.pk,
+        author=user,
+        base_revid=page.current_revision_id,
+        properties=properties,
+    )
+
+    response = client.get(
+        "/api.php",
+        {"action": "query", "title": "File:Alias.png", "prop": "imageinfo"},
+    )
+
+    assert response.status_code == 200
+    page_payload = next(iter(response.data["query"]["pages"].values()))
+    assert page_payload["imageinfo"][0]["size"] == 3
