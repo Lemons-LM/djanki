@@ -451,3 +451,68 @@ def test_version_upload_leaves_existing_description_page_untouched(user, tmp_pat
     assert page.current_revision_id == first_revision_id
     properties = get_revision_state(page.current_revision)["properties"].as_json()
     assert properties["file"]["description"] == "First description"
+
+
+def test_alias_resolves_for_inclusion_and_usage(user, tmp_path):
+    """An alias renders the image and usage is attributed to the primary file."""
+    from django.test import Client
+
+    from apps.core.namespaces import FILE
+    from apps.core.services.content import copy_properties
+    from apps.core.services.pages import create_page, edit_page
+    from apps.core.services.revisions import get_revision_state
+    from apps.core.titles import normalize_title
+    from apps.file.models import FileUsageBinding
+    from apps.file.services.description import description_page
+    from apps.file.services.files import upload_file
+
+    with override_settings(MEDIA_ROOT=tmp_path):
+        record = upload_file(
+            uploaded_file=SimpleUploadedFile("Primary.png", b"png"), author=user
+        ).value
+    page = description_page(record.title)
+    assert page is not None
+    properties = copy_properties(
+        get_revision_state(page.current_revision)["properties"].as_json()
+    )
+    properties["titles"]["aliases"] = ["Alias.png"]
+    edit_page(
+        page_id=page.pk,
+        author=user,
+        base_revid=page.current_revision_id,
+        properties=properties,
+    )
+
+    host = create_page(
+        title="Alias Host", main_content="[[File:Alias.png]]", author=user
+    ).value
+    client = Client()
+    client.force_login(user)
+
+    response = client.get("/wiki/Alias_Host")
+
+    assert b'<img src="/api/v1/files/' in response.content
+    binding = FileUsageBinding.objects.get(page=host, released_at__isnull=True)
+    assert binding.normalized_title == normalize_title("Primary.png", FILE).key
+
+
+def test_redirect_resolves_for_inclusion(user, tmp_path):
+    """A renamed file's old title still renders through its redirect page."""
+    from django.test import Client
+
+    from apps.core.services.pages import create_page
+    from apps.file.services.files import move_file, upload_file
+
+    with override_settings(MEDIA_ROOT=tmp_path):
+        record = upload_file(
+            uploaded_file=SimpleUploadedFile("Moved.png", b"png"), author=user
+        ).value
+        move_file(file_id=record.pk, new_title="New.png", author=user)
+
+    create_page(title="Redirect Host", main_content="[[File:Moved.png]]", author=user)
+    client = Client()
+    client.force_login(user)
+
+    response = client.get("/wiki/Redirect_Host")
+
+    assert b'<img src="/api/v1/files/' in response.content

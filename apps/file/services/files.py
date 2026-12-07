@@ -297,29 +297,36 @@ def file_revision_history(file_record: File) -> QuerySet[FileRevision]:
 
 
 def image_url_map(text: str) -> dict[str, str]:
-    """Return file-name to download-URL mappings for the files linked in ``text``."""
+    """Return file-name to inline-URL mappings for the files linked in ``text``.
+
+    Names resolve through description-page aliases and redirects, and the map
+    includes both the written name and the primary file title so the renderer's
+    exact-name lookup succeeds either way.
+    """
     from apps.core.exceptions import InvalidTitle
     from apps.core.namespaces import FILE
     from apps.core.services.parser import parse_wikitext
     from apps.core.titles import normalize_title
-    from apps.file.models import File
+    from apps.file.services.names import resolve_file_names
 
-    names: set[str] = set()
-    for raw in parse_wikitext(text).images:
+    raw_names = list(parse_wikitext(text).images)
+    resolved = resolve_file_names(raw_names)
+    if not resolved:
+        return {}
+    url_by_key = {
+        key: reverse("api-file-inline", kwargs={"file_id": file_record.pk})
+        for key, file_record in resolved.items()
+    }
+    urls: dict[str, str] = {}
+    for raw in raw_names:
         try:
             normalized = normalize_title(raw, FILE)
         except InvalidTitle:
             continue
-        if normalized.namespace == FILE:
-            names.add(normalized.display)
-    if not names:
-        return {}
-    records = File.objects.filter(
-        namespace=FILE,
-        title__in=list(names),
-        is_deleted=False,
-    )
-    return {
-        record.title: reverse("api-file-inline", kwargs={"file_id": record.pk})
-        for record in records
-    }
+        url = url_by_key.get(normalized.key)
+        if url is None:
+            continue
+        urls[raw] = url
+        urls[normalized.display] = url
+        urls[resolved[normalized.key].title] = url
+    return urls

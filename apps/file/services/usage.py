@@ -19,6 +19,7 @@ from apps.core.services.parser import parse_markdown_facts, parse_wikitext
 from apps.core.services.revisions import get_revision_state
 from apps.core.titles import normalize_title
 from apps.file.models import FileUsageBinding
+from apps.file.services.names import resolve_file_names
 
 
 @dataclass
@@ -37,12 +38,21 @@ def _desired_usage(revision) -> dict[str, str]:
         images = parse_markdown_facts(main.text).images
     else:
         images = parse_wikitext(main.text).images
+    resolved = resolve_file_names(list(images))
     desired: dict[str, str] = {}
     for raw in images:
-        normalized = normalize_title(raw, FILE)
+        try:
+            normalized = normalize_title(raw, FILE)
+        except InvalidTitle:
+            continue
         if normalized.namespace != FILE:
             continue
-        desired[normalized.key] = normalized.display
+        file_record = resolved.get(normalized.key)
+        if file_record is None:
+            desired[normalized.key] = normalized.display
+            continue
+        canonical = normalize_title(file_record.title, FILE)
+        desired[canonical.key] = canonical.display
     return desired
 
 
