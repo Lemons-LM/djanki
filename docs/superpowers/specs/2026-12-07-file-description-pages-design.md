@@ -1,7 +1,7 @@
 # File description pages, licenses and file categories — design
 
 Date: 2026-12-07
-Status: proposed
+Status: approved (2026-12-07)
 Scope: `apps.file`, `apps.core` (move/title registry), `apps.webui`, `apps.special`,
 `apps.api`, docs, ADR 0021
 
