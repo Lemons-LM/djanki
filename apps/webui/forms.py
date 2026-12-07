@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import cast
 
 from django import forms
@@ -65,6 +66,25 @@ class EditPageForm(forms.Form):
         max_length=1000,
         widget=forms.TextInput(attrs={"class": "input"}),
     )
+    infobox = forms.CharField(
+        label=_("Infobox (JSON object)"),
+        required=False,
+        strip=False,
+        widget=forms.Textarea(
+            attrs={
+                "rows": 6,
+                "class": "textarea textarea--code",
+                "spellcheck": "false",
+                "autocomplete": "off",
+            }
+        ),
+        help_text=_('Optional structured properties such as {"location": "Coast"}.'),
+    )
+    minor = forms.BooleanField(
+        label=_("This is a minor edit"),
+        required=False,
+        widget=forms.CheckboxInput(),
+    )
     comment = forms.CharField(
         label=_("Edit summary"),
         required=False,
@@ -76,6 +96,40 @@ class EditPageForm(forms.Form):
                 "maxlength": 500,
             }
         ),
+    )
+
+    def clean_infobox(self) -> dict:
+        """Parse the infobox textarea as a JSON object; blank means no infobox."""
+        raw = self.cleaned_data.get("infobox", "")
+        if not raw or not raw.strip():
+            return {}
+        try:
+            value = json.loads(raw)
+        except (TypeError, ValueError) as exc:
+            raise forms.ValidationError(_("Enter a valid JSON object.")) from exc
+        if not isinstance(value, dict):
+            raise forms.ValidationError(_("The infobox must be a JSON object."))
+        return value
+
+
+class MovePageForm(forms.Form):
+    """Rename a page and optionally leave a redirect at the old title."""
+
+    new_title = forms.CharField(
+        label=_("New title"),
+        max_length=255,
+        widget=forms.TextInput(attrs={"class": "input", "autocomplete": "off"}),
+    )
+    reason = forms.CharField(
+        label=_("Reason"),
+        required=False,
+        max_length=255,
+        widget=forms.TextInput(attrs={"class": "input"}),
+    )
+    create_redirect = forms.BooleanField(
+        label=_("Leave a redirect at the old title"),
+        required=False,
+        initial=True,
     )
 
 

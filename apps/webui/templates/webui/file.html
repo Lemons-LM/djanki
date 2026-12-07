@@ -14,6 +14,9 @@
       {% if has_page and can_edit %}
         <a class="button" href="{{ edit_url }}">{% ui "Edit" %}</a>
       {% endif %}
+      {% if has_page and can_move %}
+        <a class="button" href="{{ move_url }}">{% ui "Move" %}</a>
+      {% endif %}
       {% if not has_page and can_create %}
         <a class="button button--primary" href="{{ create_url }}">{% ui "Create description" %}</a>
       {% endif %}

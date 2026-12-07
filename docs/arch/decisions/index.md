@@ -28,3 +28,4 @@ Each ADR follows the same structure: status, context, decision, consequences, re
 - [0019: Interface messages in the MediaWiki namespace](0019-mediawiki-namespace-interface-messages.md)
 - [0020: Typed hook contracts and a plugin host](0020-typed-hooks-and-plugin-host.md)
 - [0021: File description pages](0021-file-description-pages.md)
+- [0022: Browser editing of content and properties](0022-browser-content-and-property-editing.md)

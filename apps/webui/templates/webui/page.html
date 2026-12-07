@@ -37,6 +37,9 @@
       {% if can_edit %}
         <a class="button button--primary" href="{{ edit_url }}">{% ui "Edit" %}</a>
       {% endif %}
+      {% if can_move %}
+        <a class="button" href="{{ move_url }}">{% ui "Move" %}</a>
+      {% endif %}
       <a class="button" href="{% url 'wiki-history' title=title %}">{% ui "History" %}</a>
       <a class="button" href="{% url 'wiki-paragraphs' title=title %}">{% ui "Paragraphs" %}</a>
       {% if user.is_authenticated %}
@@ -59,6 +62,19 @@
   <div class="doc-body">
     <div class="prose" data-page-body>{{ content|safe }}</div>
 
+    {% if subcategory_rows %}
+      <section class="section">
+        <h2 class="section__title">{% ui "Subcategories" %}</h2>
+        <ul class="list">
+          {% for row in subcategory_rows %}
+            <li class="list__item">
+              <a class="list__title" href="{{ row.page_url }}">{{ row.title }}</a>
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+
     {% if category_rows %}
       <section class="section">
         <h2 class="section__title">{% ui "Pages in this category" %}</h2>
@@ -66,6 +82,19 @@
           {% for row in category_rows %}
             <li class="list__item">
               <a class="list__title" href="{{ row.page_url }}">{{ row.title }}</a>
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+
+    {% if page_category_rows %}
+      <section class="section">
+        <h2 class="section__title">{% if is_category_page %}{% ui "Parent categories" %}{% else %}{% ui "Categories" %}{% endif %}</h2>
+        <ul class="list">
+          {% for row in page_category_rows %}
+            <li class="list__item">
+              <a class="list__title" href="{{ row.url }}">{{ row.title }}</a>
             </li>
           {% endfor %}
         </ul>

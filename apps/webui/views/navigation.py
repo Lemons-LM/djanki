@@ -494,25 +494,32 @@ def watchlist_pages_view(request) -> HttpResponse:
 
 
 def category_view(request, normalized) -> HttpResponse:
-    """Render a category page with its visible members."""
+    """Render a missing category page with its visible members."""
     bindings = category_members(
         normalized.key,
         namespace=CATEGORY,
         hide_suppressed_revisions=not can_review_suppressed(request.user),
     )
-    rows = [
-        {
+    subcategories = []
+    rows = []
+    for binding in bindings:
+        row = {
             "page_url": _page_url(binding.page),
             "title": binding.page.primary_title or f"Page {binding.page_id}",
         }
-        for binding in bindings
-    ]
+        if binding.page.namespace == CATEGORY:
+            subcategories.append(row)
+        else:
+            rows.append(row)
     return render(
         request,
         "webui/category.html",
         {
             "title": normalized.full_title,
             "rows": rows,
+            "subcategory_rows": subcategories,
+            "page_category_rows": [],
+            "is_category_page": True,
             "edit_url": wiki_edit_url(normalized.full_title),
         },
     )

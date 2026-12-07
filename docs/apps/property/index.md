@@ -19,6 +19,13 @@ Titles may be written with or without the `Category:` prefix. Normalization uses
 core title normalizer with namespace 14, so underscores, whitespace, Unicode and case
 behave consistently with page titles. Categories in another namespace are rejected.
 
+The browser edit form writes this list through `edit_page()` together with the main
+slot; it never writes `CategoryBinding` rows directly (ADR 0022). Every page view shows
+its own categories, and a Category page shows its subcategories separately from its
+ordinary members. `GET /api/v1/categories/` lists categories that have active members,
+with per-category counts; `GET /api/v1/categories/members/` and
+`GET /api/v1/categories/bindings/` remain the member and history views.
+
 ## `CategoryBinding`
 
 - `page` FK, `namespace` (default 14), `display_title`, `normalized_title`

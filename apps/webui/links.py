@@ -18,6 +18,11 @@ def wiki_history_url(title: str) -> str:
     return wiki_action_url("history", title)
 
 
+def wiki_move_url(title: str) -> str:
+    """Return the move/rename URL for a title."""
+    return wiki_action_url("move", title)
+
+
 def wiki_watch_url(title: str) -> str:
     """Return the watch-toggle URL for a title."""
     return wiki_action_url("watch", title)

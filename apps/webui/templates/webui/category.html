@@ -13,6 +13,17 @@
     </div>
   </header>
 
+  {% if subcategory_rows %}
+    <h2 class="section__title">{% ui "Subcategories" %}</h2>
+    <ul class="list">
+      {% for row in subcategory_rows %}
+        <li class="list__item">
+          <a class="list__title" href="{{ row.page_url }}">{{ row.title }}</a>
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+
   <h2 class="section__title">
     {% ui "Pages in this category" %}
     <span class="faint">{% blocktranslate count counter=rows|length %}{{ counter }} page{% plural %}{{ counter }} pages{% endblocktranslate %}</span>

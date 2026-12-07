@@ -53,6 +53,7 @@ only edits wikitext pages and creates new pages as wikitext.
 | GET | `/api/v1/revisions/{lookup}/slots/` | Slot map only |
 | GET | `/api/v1/titles/?title=...&namespace=0` | Resolve title/alias/redirect |
 | GET | `/api/v1/titles/bindings/?title=...` | Binding history |
+| GET | `/api/v1/categories/` | Categories with active members and their counts |
 | GET | `/api/v1/categories/members/?title=...&namespace=14` | Active members of a category |
 | GET | `/api/v1/categories/bindings/?title=...&namespace=14` | Membership interval history |
 | POST | `/api/v1/users/{id}/block` | Create a user block |
@@ -128,6 +129,10 @@ A mismatch returns `409 edit_conflict` and the database is unchanged.
 Page creation and editing accept `additional_slots`. Each additional slot maps a role
 name to `{"content_model": "...", "content": ...}`; unchanged slots are reused or
 carried forward automatically.
+
+An edit that supplies only `properties` is still an ordinary revision: categories,
+aliases and title bindings are projected from that revision inside the same
+transaction. Callers should not write category rows or title bindings directly.
 
 ## Error envelope
 

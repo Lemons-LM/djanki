@@ -1,5 +1,7 @@
 """Browser-facing page rendering, editing and canonical redirects."""
 
+import json
+
 from django.conf import settings
 from django.http import (
     Http404,
@@ -29,6 +31,7 @@ from apps.core.namespaces import CATEGORY, FILE, MEDIAWIKI, namespace_name
 from apps.core.permissions import can, can_review_suppressed
 from apps.core.services.content import copy_properties, default_properties
 from apps.core.services.diff import diff_revisions
+from apps.core.services.moves import move_page
 from apps.core.services.pages import create_page, edit_page
 from apps.core.services.parser import render_markdown_text, render_wikitext
 from apps.core.services.revisions import get_revision_state, resolve_revision
@@ -42,8 +45,8 @@ from apps.user.services.watchlist import is_watching, unwatch_page, watch_page
 from apps.template.services.transclusion import expand_templates
 
 from apps.interface.services.messages import ui
-from apps.webui.forms import EditPageForm, UploadFileForm, split_list
-from apps.webui.links import wiki_edit_url
+from apps.webui.forms import EditPageForm, MovePageForm, UploadFileForm, split_list
+from apps.webui.links import wiki_edit_url, wiki_move_url
 from apps.webui.seo import article_json_ld, plain_text_summary
 from common.hooks import apply_filters
 
@@ -154,28 +157,16 @@ def page_view(request, title: str) -> HttpResponse:
         )
     )
     watching = is_watching(user=request.user, page=page)
-    category_rows = []
+    properties = state[SlotRole.PROPERTIES].as_json()
+    page_category_rows = _category_rows_from_properties(properties)
+    subcategory_rows: list[dict[str, str]] = []
+    category_rows: list[dict[str, str]] = []
     if page.namespace == CATEGORY and page.primary_title:
         normalized_page_title = normalize_title(page.primary_title, CATEGORY)
-        category_rows = [
-            {
-                "page_url": reverse(
-                    "wiki-page",
-                    kwargs={
-                        "title": _full_title(
-                            binding.page.namespace,
-                            binding.page.primary_title or f"Page {binding.page_id}",
-                        )
-                    },
-                ),
-                "title": binding.page.primary_title or f"Page {binding.page_id}",
-            }
-            for binding in category_members(
-                normalized_page_title.key,
-                namespace=CATEGORY,
-                hide_suppressed_revisions=not can_review_suppressed(request.user),
-            )
-        ]
+        subcategory_rows, category_rows = _category_member_rows(
+            request.user,
+            normalized_page_title,
+        )
     summary = plain_text_summary(content)
     return render(
         request,
@@ -195,22 +186,22 @@ def page_view(request, title: str) -> HttpResponse:
                 language=get_language() or None,
             ),
             "category_rows": category_rows,
+            "subcategory_rows": subcategory_rows,
+            "page_category_rows": page_category_rows,
+            "is_category_page": page.namespace == CATEGORY,
             "watching": watching,
             "watch_action": "unwatch" if watching else "watch",
             "watch_label": "Unwatch" if watching else "Watch",
             "can_edit": can(request.user, "edit", page),
-            "edit_url": wiki_edit_url(
-                _full_title(
-                    resolution.canonical_binding.namespace,
-                    resolution.canonical_binding.display_title,
-                )
-            ),
+            "can_move": can(request.user, "move", page),
+            "edit_url": wiki_edit_url(canonical_title),
+            "move_url": wiki_move_url(canonical_title),
         },
     )
 
 
 def edit_view(request, title: str) -> HttpResponse:
-    """Render an edit form and persist submitted main-slot text through core services."""
+    """Render an edit form and persist content and properties through core services."""
     if request.method not in ("GET", "POST"):
         return HttpResponseNotAllowed(["GET", "POST"])
 
@@ -235,14 +226,16 @@ def edit_view(request, title: str) -> HttpResponse:
     if revision is None:
         raise Http404
     state = get_revision_state(revision)
+    current_properties = state[SlotRole.PROPERTIES].as_json()
     is_file_page = page.namespace == FILE
     if request.method == "GET":
         initial = {
             "main": state[SlotRole.MAIN].text,
             "base_revid": revision.pk,
+            **_properties_form_initial(current_properties),
         }
         if is_file_page:
-            initial.update(_file_form_initial(state[SlotRole.PROPERTIES].as_json()))
+            initial.update(_file_form_initial(current_properties))
         form = EditPageForm(initial=initial)
         return _render_edit_form(request, canonical_title, form, file_page=is_file_page)
 
@@ -251,24 +244,22 @@ def edit_view(request, title: str) -> HttpResponse:
         return _render_edit_form(request, canonical_title, form, status=400, file_page=is_file_page)
 
     try:
+        properties = _properties_from_form(
+            current_properties,
+            form,
+            include_infobox="infobox" in request.POST,
+        )
         if is_file_page:
-            properties = _file_properties_from_form(state[SlotRole.PROPERTIES].as_json(), form)
-            edit_page(
-                page_id=page.pk,
-                author=request.user,
-                base_revid=form.cleaned_data["base_revid"],
-                main=form.cleaned_data["main"],
-                properties=properties,
-                comment=form.cleaned_data["comment"],
-            )
-        else:
-            edit_page(
-                page_id=page.pk,
-                author=request.user,
-                base_revid=form.cleaned_data["base_revid"],
-                main=form.cleaned_data["main"],
-                comment=form.cleaned_data["comment"],
-            )
+            properties = _file_properties_from_form(properties, form)
+        edit_page(
+            page_id=page.pk,
+            author=request.user,
+            base_revid=form.cleaned_data["base_revid"],
+            main=form.cleaned_data["main"],
+            properties=properties,
+            comment=form.cleaned_data["comment"],
+            minor=form.cleaned_data["minor"],
+        )
     except EditConflict:
         form.add_error(
             None,
@@ -284,19 +275,28 @@ def edit_view(request, title: str) -> HttpResponse:
     return HttpResponseRedirect(reverse("wiki-page", kwargs={"title": canonical_title}))
 
 
-def _file_form_initial(properties: dict) -> dict[str, str]:
-    """Return edit-form initial values for a file description page."""
+def _properties_form_initial(properties: dict) -> dict[str, str]:
+    """Return edit-form initial values for the shared page properties."""
     titles = properties.get("titles")
     titles = titles if isinstance(titles, dict) else {}
     aliases = titles.get("aliases")
     aliases = aliases if isinstance(aliases, list) else []
     categories = properties.get("categories")
     categories = categories if isinstance(categories, list) else []
+    infobox = properties.get("infobox")
+    infobox = infobox if isinstance(infobox, dict) else {}
+    return {
+        "aliases": ", ".join(item for item in aliases if isinstance(item, str)),
+        "categories": ", ".join(_category_display(item) for item in categories if _is_text(item)),
+        "infobox": json.dumps(infobox, ensure_ascii=False, indent=2) if infobox else "",
+    }
+
+
+def _file_form_initial(properties: dict) -> dict[str, str]:
+    """Return edit-form initial values specific to a file description page."""
     file_info = properties.get("file")
     file_info = file_info if isinstance(file_info, dict) else {}
     return {
-        "aliases": ", ".join(item for item in aliases if isinstance(item, str)),
-        "categories": ", ".join(item for item in categories if isinstance(item, str)),
         "description": file_info.get("description", ""),
         "license": file_info.get("license", ""),
         "author": file_info.get("author", ""),
@@ -304,13 +304,29 @@ def _file_form_initial(properties: dict) -> dict[str, str]:
     }
 
 
-def _file_properties_from_form(properties: dict, form: EditPageForm) -> dict:
-    """Merge the file-page form fields into a copy of the current properties."""
+def _properties_from_form(
+    properties: dict,
+    form: EditPageForm,
+    *,
+    include_infobox: bool,
+) -> dict:
+    """Merge the shared property fields into a copy of the current properties."""
     updated = copy_properties(properties)
-    updated["titles"]["aliases"] = split_list(form.cleaned_data["aliases"])
-    updated["categories"] = split_list(form.cleaned_data["categories"])
+    titles = updated.get("titles")
+    if not isinstance(titles, dict):
+        titles = {"primary": properties.get("titles", {}).get("primary", ""), "aliases": []}
+        updated["titles"] = titles
+    titles["aliases"] = split_list(form.cleaned_data.get("aliases", ""))
+    updated["categories"] = split_list(form.cleaned_data.get("categories", ""))
+    if include_infobox:
+        updated["infobox"] = form.cleaned_data.get("infobox") or {}
+    return updated
+
+
+def _file_properties_from_form(properties: dict, form: EditPageForm) -> dict:
+    """Merge the file-page metadata fields into an already updated properties object."""
     return build_file_properties(
-        updated,
+        properties,
         description=form.cleaned_data["description"],
         license=form.cleaned_data["license"],
         author=form.cleaned_data["author"],
@@ -339,6 +355,72 @@ def _full_title(namespace: int, display_title: str) -> str:
     """Return a namespace-prefixed display title for browser URLs and headings."""
     prefix = namespace_name(namespace)
     return f"{prefix}:{display_title}" if prefix else display_title
+
+
+def _is_text(value: object) -> bool:
+    """Return whether a properties list entry is a non-empty string."""
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _category_display(raw: str) -> str:
+    """Return a category title's display form, tolerating malformed legacy values."""
+    try:
+        return normalize_title(raw, CATEGORY).display
+    except InvalidTitle:
+        return raw
+
+
+def _category_rows_from_properties(properties: dict) -> list[dict[str, str]]:
+    """Return linked category rows for a properties object, deduplicated by key."""
+    raw_categories = properties.get("categories")
+    if not isinstance(raw_categories, list):
+        return []
+    rows: dict[str, dict[str, str]] = {}
+    for raw in raw_categories:
+        if not _is_text(raw):
+            continue
+        try:
+            category = normalize_title(raw, CATEGORY)
+        except InvalidTitle:
+            continue
+        rows.setdefault(
+            category.key,
+            {
+                "title": category.display,
+                "url": reverse(
+                    "wiki-page",
+                    kwargs={"title": _full_title(CATEGORY, category.display)},
+                ),
+            },
+        )
+    return list(rows.values())
+
+
+def _category_member_rows(
+    user, normalized_title
+) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
+    """Return ``(subcategories, pages)`` for one category, titles resolved in a prefetch."""
+    subcategories: list[dict[str, str]] = []
+    pages: list[dict[str, str]] = []
+    bindings = category_members(
+        normalized_title.key,
+        namespace=CATEGORY,
+        hide_suppressed_revisions=not can_review_suppressed(user),
+    )
+    for binding in bindings:
+        title = binding.page.primary_title or f"Page {binding.page_id}"
+        row = {
+            "page_url": reverse(
+                "wiki-page",
+                kwargs={"title": _full_title(binding.page.namespace, title)},
+            ),
+            "title": title,
+        }
+        if binding.page.namespace == CATEGORY:
+            subcategories.append(row)
+        else:
+            pages.append(row)
+    return subcategories, pages
 
 
 def _file_page_response(
@@ -377,22 +459,7 @@ def _file_page_response(
     properties = state[SlotRole.PROPERTIES].as_json()
     raw_file_info = properties.get("file")
     file_info = raw_file_info if isinstance(raw_file_info, dict) else {}
-    raw_categories = properties.get("categories")
-    category_rows = []
-    if isinstance(raw_categories, list):
-        for raw in raw_categories:
-            if not isinstance(raw, str) or not raw.strip():
-                continue
-            category = normalize_title(raw, CATEGORY)
-            category_rows.append(
-                {
-                    "title": category.display,
-                    "url": reverse(
-                        "wiki-page",
-                        kwargs={"title": _full_title(CATEGORY, category.display)},
-                    ),
-                }
-            )
+    category_rows = _category_rows_from_properties(properties)
 
     watching = is_watching(user=request.user, page=page)
     return render(
@@ -411,7 +478,9 @@ def _file_page_response(
             "page": page,
             "revision": revision,
             "can_edit": can(request.user, "edit", page),
+            "can_move": can(request.user, "move", page),
             "edit_url": wiki_edit_url(canonical_title),
+            "move_url": wiki_move_url(canonical_title),
             "watching": watching,
             "watch_action": "unwatch" if watching else "watch",
             "file_info": file_info,
@@ -518,6 +587,87 @@ def watch_view(request, title: str) -> HttpResponse:
     return HttpResponseRedirect(reverse("wiki-page", kwargs={"title": canonical_title}))
 
 
+def move_view(request, title: str) -> HttpResponse:
+    """Render a rename form and move the page through the core service."""
+    if request.method not in ("GET", "POST"):
+        return HttpResponseNotAllowed(["GET", "POST"])
+
+    try:
+        resolution = resolve_title(title)
+    except (InvalidTitle, PageNotFound, RedirectLoop) as exc:
+        raise Http404 from exc
+
+    page = resolution.page
+    canonical_title = _full_title(
+        resolution.canonical_binding.namespace,
+        resolution.canonical_binding.display_title,
+    )
+    if request.method == "GET" and (resolution.is_alias or resolution.is_redirect):
+        return HttpResponsePermanentRedirect(wiki_move_url(canonical_title))
+    if not can(request.user, "move", page):
+        return HttpResponseForbidden(ui("You do not have permission to move this page."))
+    if page.current_revision_id is None:
+        raise Http404
+
+    if request.method == "GET":
+        form = MovePageForm(
+            initial={
+                "new_title": resolution.canonical_binding.display_title,
+                "reason": "",
+                "create_redirect": True,
+            }
+        )
+        return render(
+            request,
+            "webui/move.html",
+            {"title": canonical_title, "form": form},
+        )
+
+    form = MovePageForm(request.POST)
+    if not form.is_valid():
+        return render(
+            request,
+            "webui/move.html",
+            {"title": canonical_title, "form": form},
+            status=400,
+        )
+    try:
+        result = move_page(
+            page_id=page.pk,
+            new_title=form.cleaned_data["new_title"],
+            author=request.user,
+            base_revid=page.current_revision_id,
+            reason=form.cleaned_data["reason"],
+            create_redirect=form.cleaned_data["create_redirect"],
+        ).value
+    except EditConflict:
+        form.add_error(
+            None,
+            "This page changed while you were moving it. Reload and try again.",
+        )
+        return render(
+            request,
+            "webui/move.html",
+            {"title": canonical_title, "form": form},
+            status=409,
+        )
+    except (ContentValidationError, InvalidTitle, TitleConflict) as exc:
+        form.add_error(None, getattr(exc, "message", str(exc)))
+        return render(
+            request,
+            "webui/move.html",
+            {"title": canonical_title, "form": form},
+            status=400,
+        )
+    except PageNotFound as exc:
+        raise Http404 from exc
+    except PermissionDenied:
+        return HttpResponseForbidden(ui("You do not have permission to move this page."))
+
+    new_title = _full_title(result.page.namespace, result.new_primary)
+    return HttpResponseRedirect(reverse("wiki-page", kwargs={"title": new_title}))
+
+
 def _missing_edit_view(request, title: str) -> HttpResponse:
     """Create a page from the browser when the title does not exist yet."""
     try:
@@ -530,8 +680,15 @@ def _missing_edit_view(request, title: str) -> HttpResponse:
         return HttpResponseForbidden(ui("You do not have permission to edit the interface."))
 
     is_file_page = normalized.namespace == FILE
+    blank_properties = default_properties(normalized.display)
     if request.method == "GET":
-        form = EditPageForm(initial={"main": "", "base_revid": 0})
+        form = EditPageForm(
+            initial={
+                "main": "",
+                "base_revid": 0,
+                **_properties_form_initial(blank_properties),
+            }
+        )
         return _render_edit_form(request, normalized.full_title, form, file_page=is_file_page)
 
     form = EditPageForm(request.POST)
@@ -540,26 +697,22 @@ def _missing_edit_view(request, title: str) -> HttpResponse:
             request, normalized.full_title, form, status=400, file_page=is_file_page
         )
     try:
+        properties = _properties_from_form(
+            blank_properties,
+            form,
+            include_infobox="infobox" in request.POST,
+        )
         if is_file_page:
-            properties = _file_properties_from_form(default_properties(normalized.display), form)
-            create_page(
-                title=normalized.display,
-                namespace=normalized.namespace,
-                main_content=form.cleaned_data["main"],
-                author=request.user,
-                properties=properties,
-                comment=form.cleaned_data["comment"],
-                content_model=ContentModel.MARKDOWN,
-            )
-        else:
-            create_page(
-                title=normalized.display,
-                namespace=normalized.namespace,
-                main_content=form.cleaned_data["main"],
-                author=request.user,
-                comment=form.cleaned_data["comment"],
-                content_model=ContentModel.MARKDOWN,
-            )
+            properties = _file_properties_from_form(properties, form)
+        create_page(
+            title=normalized.display,
+            namespace=normalized.namespace,
+            main_content=form.cleaned_data["main"],
+            author=request.user,
+            properties=properties,
+            comment=form.cleaned_data["comment"],
+            content_model=ContentModel.MARKDOWN,
+        )
     except (ContentValidationError, InvalidTitle, TitleConflict) as exc:
         form.add_error(None, exc.message if hasattr(exc, "message") else str(exc))
         return _render_edit_form(

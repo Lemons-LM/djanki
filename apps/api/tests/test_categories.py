@@ -127,3 +127,18 @@ def test_category_bindings_hide_deleted_pages_from_readers():
 
     assert response.status_code == 200
     assert response.data["results"] == []
+
+
+def test_category_listing_lists_categories_with_member_counts(api_client):
+    """The category index exposes active categories and their member counts."""
+    _create_page_with_category(api_client, "Index One", "Index Category")
+    _create_page_with_category(api_client, "Index Two", "Index Category")
+    _create_page_with_category(api_client, "Other Member", "Other Category")
+
+    response = api_client.get("/api/v1/categories/")
+
+    assert response.status_code == 200
+    rows = {row["title"]: row for row in response.data["results"]}
+    assert rows["Index Category"]["members"] == 2
+    assert rows["Other Category"]["members"] == 1
+    assert rows["Index Category"]["normalized_title"] == "index category"

@@ -198,6 +198,12 @@ the small follow-ups that remain unscheduled. Development guides are in
 - Renderer nested tables and `class`/`id` table attributes, with conformance cases.
 - Browser page creation from a missing title (Markdown default), category member
   pages, paginated web search and a file upload form.
+- Browser content and property editing (2026-12-07): the edit form writes aliases,
+  categories and the infobox alongside the main slot, so property-only changes are
+  ordinary revisions; every page view lists its categories, Category pages separate
+  subcategories from member pages, `/move/{title}` renames pages and revises category
+  members, and `GET /api/v1/categories/` lists used categories with counts. See
+  [ADR 0022](arch/decisions/0022-browser-content-and-property-editing.md).
 - Native Markdown content language (ADR 0015): `markdown` is the default content
   model, `markdown-v1` contract and CJK-safe emphasis, web UI/action=parse dispatch
   by content model, and MediaWiki edit restricted to wikitext pages.

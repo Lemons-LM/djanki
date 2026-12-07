@@ -2,9 +2,9 @@
 
 The browser routes include `/` (redirecting to the main page), `/wiki/{title}` for
 reading and editing/history/watch actions under separate top-level prefixes (`/edit/{title}`,
-`/history/{title}`, `/watch/{title}`) so a page title may itself be `edit/sth` or
-`sth/edit` without colliding. For MediaWiki compatibility, `/wiki/{title}` also
-accepts `?action=edit`, `?action=history` and `?action=watch`; both styles resolve
+`/move/{title}`, `/history/{title}`, `/watch/{title}`) so a page title may itself be
+`edit/sth` or `sth/edit` without colliding. For MediaWiki compatibility, `/wiki/{title}`
+also accepts `?action=edit`, `?action=history` and `?action=watch`; both styles resolve
 the same title and never conflict with a title containing `/edit`,
 `/r/{revid-or-slug}`
 for revision permalinks, `/recent-changes/` and `/search/`. Read routes resolve titles
@@ -13,8 +13,12 @@ redirect pages to the canonical title, and render the main slot through
 `render_markdown_text()` for Markdown pages or `render_wikitext()` for wikitext
 pages: headings, internal links, lists and emphasis are HTML, and all
 other source text is escaped. The edit form calls `edit_page()` with the displayed revision ID, or `create_page()`
-with `base_revid=0` for a missing title, and preserves drafts on edit conflicts. Template transclusion is applied
-before rendering. Linked uploaded files render through an image map, including `thumb` figures,
+with `base_revid=0` for a missing title, and preserves drafts on edit conflicts.
+Content and properties are saved together: the form edits aliases, categories and the
+`infobox` object as well as the main slot, so a property-only change is still an
+ordinary revision (ADR 0022). Moving a page from the browser calls `move_page()` and
+can leave a redirect. Template transclusion is applied before rendering. Linked
+uploaded files render through an image map, including `thumb` figures,
 `NNpx` widths and captions; broader navigation and non-numeric image sizing remain.
 
 ## Routes
@@ -35,10 +39,11 @@ before rendering. Linked uploaded files render through an image map, including `
 | `/special/user-rights/` | `special_users.user_rights_view` | Load an account and change groups |
 | `/special/group-rights/` | `special_users.group_rights_view` | Group × permission matrix |
 | `/special/block/` / `/special/unblock/` | `special_users.block_view` / `unblock_view` | Place or lift a block |
-| `/wiki/{title}` | `pages.page_view` | Read a page, canonicalize titles, `?oldid=` permalink, `?diff=` unified diff |
-| `/wiki/File:{name}` | `pages.page_view` (file branch) | File facts, license/description infobox, rendered body, categories and download link; a file with no page keeps the facts view |
+| `/wiki/{title}` | `pages.page_view` | Read a page, canonicalize titles, `?oldid=` permalink, `?diff=` unified diff, and show its categories; a Category page separates subcategories and member pages |
+| `/wiki/File:{name}` | `pages.page_view` (file branch) | File facts, license/description metadata, rendered body, categories and download link; a file with no page keeps the facts view |
 | `/history/{title}` | `navigation.history_view` | Paginated revision history with permalinks |
-| `/edit/{title}` | `pages.edit_view` | Edit the main slot; File-namespace pages also expose license, description, author, source, categories and aliases; creates a new Markdown page when the title is missing |
+| `/edit/{title}` | `pages.edit_view` | Edit the main slot plus aliases, categories and infobox; File-namespace pages also expose license, description, author and source; creates a new Markdown page when the title is missing |
+| `/move/{title}` | `pages.move_view` | Rename/swap a page, with an optional redirect; category moves revise member properties |
 | `/paragraphs/{title}` | `paragraphs.paragraphs_view` | Paragraph list, lock state and pending merge proposals |
 | `/paragraphs/{title}/lock` | `paragraphs.paragraph_lock_view` | Claim or release a paragraph lock |
 | `/paragraphs/{title}/edit` | `paragraphs.paragraph_edit_view` | Submit a paragraph modification or deletion |

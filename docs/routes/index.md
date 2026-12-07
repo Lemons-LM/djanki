@@ -28,6 +28,7 @@ See [API app](../apps/api/index.md) for request/response details.
 | GET | `/api/v1/revisions/{revid-or-slug}/slots/` |
 | GET | `/api/v1/titles/?title=...&namespace=0` |
 | GET | `/api/v1/titles/bindings/?title=...` |
+| GET | `/api/v1/categories/` |
 | GET | `/api/v1/categories/members/?title=...&namespace=14` |
 | GET | `/api/v1/categories/bindings/?title=...&namespace=14` |
 | GET | `/api/v1/users/{id}/` |
@@ -74,7 +75,8 @@ See [API app](../apps/api/index.md) for request/response details.
 | GET | `/wiki/Special:AllMessages` (redirects to the message catalogue) |
 | GET | `/history/{title}` |
 | GET/POST | `/wiki/{title}?action=edit\|history\|watch` (MediaWiki compatibility) |
-| GET/POST | `/edit/{title}` (creates when missing) |
+| GET/POST | `/edit/{title}` (content and properties; creates when missing) |
+| GET/POST | `/move/{title}` (rename/swap with optional redirect) |
 | POST | `/watch/{title}` |
 | GET | `/paragraphs/{title}` |
 | POST | `/paragraphs/{title}/lock` |

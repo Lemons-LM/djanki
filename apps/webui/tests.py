@@ -1239,3 +1239,281 @@ def test_file_page_shows_watch_control(user, settings, tmp_path):
 
     assert "/watch/File:" in body
     assert 'name="action"' in body
+
+
+def test_edit_form_exposes_page_properties_and_minor_flag(user):
+    """Every page edit form offers aliases, categories, infobox and a minor flag."""
+    create_page(title="Property Form", main_content="Body", author=user)
+    client = Client()
+    client.force_login(user)
+
+    response = client.get("/edit/Property_Form")
+    body = response.content.decode()
+
+    assert response.status_code == 200
+    assert 'name="aliases"' in body
+    assert 'name="categories"' in body
+    assert 'name="infobox"' in body
+    assert 'name="minor"' in body
+
+
+def test_editing_properties_creates_a_normal_revision(user):
+    """A properties-only change is still an ordinary edit with a new revision."""
+    page = create_page(title="Property Edit", main_content="Body", author=user).value
+    first_revid = page.current_revision_id
+    assert first_revid is not None
+    client = Client()
+    client.force_login(user)
+
+    response = client.post(
+        "/edit/Property_Edit",
+        {
+            "main": "Body",
+            "base_revid": first_revid,
+            "comment": "add properties",
+            "aliases": "Property Alias",
+            "categories": "People, Stubs",
+            "infobox": '{"location": "Coast"}',
+            "minor": "on",
+        },
+    )
+
+    assert response.status_code == 302
+    page.refresh_from_db()
+    assert page.current_revision_id != first_revid
+    assert page.revision_count == 2
+    revision = page.current_revision
+    assert revision is not None
+    assert revision.minor is True
+    state = get_revision_state(revision)
+    assert state[SlotRole.MAIN].text == "Body"
+    properties = state[SlotRole.PROPERTIES].as_json()
+    assert properties["titles"]["aliases"] == ["Property Alias"]
+    assert properties["categories"] == ["People", "Stubs"]
+    assert properties["infobox"] == {"location": "Coast"}
+    assert page.category_bindings.filter(released_at__isnull=True).count() == 2
+
+    alias_response = client.get("/wiki/Property_Alias")
+    assert alias_response.status_code == 301
+    assert alias_response["Location"].endswith("/wiki/Property%20Edit")
+
+    view = client.get("/wiki/Property_Edit")
+    body = view.content.decode()
+    assert "Categories" in body
+    assert 'href="/wiki/Category:People"' in body
+
+
+def test_removing_a_category_releases_its_binding(user):
+    """Clearing the categories field releases the active membership."""
+    page = create_page(
+        title="Categorized Edit",
+        main_content="Body",
+        author=user,
+        properties={
+            "schema": 1,
+            "titles": {"primary": "Categorized Edit", "aliases": []},
+            "categories": ["Old Category"],
+        },
+    ).value
+    assert page.category_bindings.filter(released_at__isnull=True).count() == 1
+    client = Client()
+    client.force_login(user)
+
+    response = client.post(
+        "/edit/Categorized_Edit",
+        {
+            "main": "Body",
+            "base_revid": page.current_revision_id,
+            "comment": "remove category",
+            "aliases": "",
+            "categories": "",
+            "infobox": "",
+        },
+    )
+
+    assert response.status_code == 302
+    assert page.category_bindings.filter(released_at__isnull=True).count() == 0
+    assert page.category_bindings.filter(released_at__isnull=False).count() == 1
+
+
+def test_create_page_from_browser_with_properties(user):
+    """A new page can be created with aliases, categories and infobox values."""
+    client = Client()
+    client.force_login(user)
+
+    response = client.post(
+        "/edit/New_Property_Page",
+        {
+            "main": "# New page",
+            "base_revid": 0,
+            "comment": "create with properties",
+            "aliases": "New Property Alias",
+            "categories": "Manuals, Guides",
+            "infobox": '{"owner": "Team"}',
+            "minor": "",
+        },
+    )
+
+    assert response.status_code == 302
+    alias_response = client.get("/wiki/New_Property_Alias")
+    assert alias_response.status_code == 301
+    body = client.get("/wiki/New_Property_Page").content.decode()
+    assert 'href="/wiki/Category:Manuals"' in body
+    assert 'href="/wiki/Category:Guides"' in body
+
+
+def test_invalid_infobox_json_is_rejected(user):
+    """Bad infobox JSON is a form error and does not create a revision."""
+    page = create_page(title="Bad Infobox", main_content="Body", author=user).value
+    client = Client()
+    client.force_login(user)
+
+    response = client.post(
+        "/edit/Bad_Infobox",
+        {
+            "main": "Body",
+            "base_revid": page.current_revision_id,
+            "comment": "",
+            "aliases": "",
+            "categories": "",
+            "infobox": "{not json",
+        },
+    )
+
+    assert response.status_code == 400
+    page.refresh_from_db()
+    assert page.revision_count == 1
+
+
+def test_category_page_separates_subcategories_and_member_pages(user):
+    """A category page lists child categories apart from ordinary pages."""
+    create_page(
+        title="Grandparent Category",
+        namespace=14,
+        main_content="",
+        author=user,
+        properties={
+            "schema": 1,
+            "titles": {"primary": "Grandparent Category", "aliases": []},
+            "categories": [],
+        },
+    )
+    create_page(
+        title="Parent Category",
+        namespace=14,
+        main_content="Parent description",
+        author=user,
+        properties={
+            "schema": 1,
+            "titles": {"primary": "Parent Category", "aliases": []},
+            "categories": ["Grandparent Category"],
+        },
+    )
+    create_page(
+        title="Child Category",
+        namespace=14,
+        main_content="",
+        author=user,
+        properties={
+            "schema": 1,
+            "titles": {"primary": "Child Category", "aliases": []},
+            "categories": ["Parent Category"],
+        },
+    )
+    create_page(
+        title="Regular Member",
+        main_content="Text",
+        author=user,
+        properties={
+            "schema": 1,
+            "titles": {"primary": "Regular Member", "aliases": []},
+            "categories": ["Parent Category"],
+        },
+    )
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/wiki/Category:Parent_Category").content.decode()
+
+    assert "Subcategories" in body
+    assert "Child Category" in body
+    assert "Pages in this category" in body
+    assert "Regular Member" in body
+    assert "Parent categories" in body
+    assert 'href="/wiki/Category:Grandparent%20Category"' in body
+
+
+def test_move_view_renames_page_and_creates_redirect(user):
+    """The browser move form renames a page and leaves a redirect behind."""
+    page = create_page(title="Move Source", main_content="Text", author=user).value
+    client = Client()
+    client.force_login(user)
+
+    form = client.get("/move/Move_Source")
+    assert form.status_code == 200
+    assert b'name="new_title"' in form.content
+
+    response = client.post(
+        "/move/Move_Source",
+        {
+            "new_title": "Move Target",
+            "reason": "rename",
+            "create_redirect": "on",
+        },
+    )
+
+    assert response.status_code == 302
+    page.refresh_from_db()
+    assert page.primary_title == "Move Target"
+    redirect = client.get("/wiki/Move_Source")
+    assert redirect.status_code == 301
+    assert redirect["Location"].endswith("/wiki/Move%20Target")
+
+
+def test_moving_a_category_updates_member_properties_through_the_browser(user):
+    """Renaming a category page from the browser rewrites member category values."""
+    create_page(
+        title="Browser Category",
+        namespace=14,
+        main_content="",
+        author=user,
+    )
+    member = create_page(
+        title="Browser Member",
+        main_content="",
+        author=user,
+        properties={
+            "schema": 1,
+            "titles": {"primary": "Browser Member", "aliases": []},
+            "categories": ["Browser Category"],
+        },
+    ).value
+    client = Client()
+    client.force_login(user)
+
+    response = client.post(
+        "/move/Category:Browser_Category",
+        {
+            "new_title": "Renamed Browser Category",
+            "reason": "category rename",
+            "create_redirect": "on",
+        },
+    )
+
+    assert response.status_code == 302
+    member.refresh_from_db()
+    revision = member.current_revision
+    assert revision is not None
+    properties = get_revision_state(revision)[SlotRole.PROPERTIES].as_json()
+    assert properties["categories"] == ["Category:Renamed Browser Category"]
+
+
+def test_move_view_requires_move_permission(plain_user, user):
+    """A reader without move rights cannot open the move form."""
+    create_page(title="Restricted Move", main_content="Text", author=user)
+    client = Client()
+    client.force_login(plain_user)
+
+    response = client.get("/move/Restricted_Move")
+
+    assert response.status_code == 403

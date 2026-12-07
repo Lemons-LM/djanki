@@ -16,7 +16,7 @@ from apps.webui.views.navigation import (
     watchlist_view,
 )
 from apps.webui.views.interface import all_messages_view
-from apps.webui.views.pages import edit_view, page_view, watch_view, upload_view
+from apps.webui.views.pages import edit_view, move_view, page_view, watch_view, upload_view
 from apps.webui.views.paragraphs import (
     paragraph_edit_view,
     paragraph_lock_view,
@@ -129,6 +129,7 @@ urlpatterns = [
     path("paragraphs/<path:title>/edit", paragraph_edit_view, name="wiki-paragraph-edit"),
     path("paragraphs/<path:title>", paragraphs_view, name="wiki-paragraphs"),
     path("edit/<path:title>", edit_view, name="wiki-edit"),
+    path("move/<path:title>", move_view, name="wiki-move"),
     path("history/<path:title>", history_view, name="wiki-history"),
     path("watch/<path:title>", watch_view, name="wiki-watch"),
     path(

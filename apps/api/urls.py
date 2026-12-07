@@ -4,6 +4,7 @@ from django.urls import path
 
 from apps.api.views import (
     CategoryBindingsView,
+    CategoryListView,
     CategoryMembersView,
     BotCredentialCreateView,
     BotCredentialRevokeView,
@@ -82,6 +83,7 @@ urlpatterns = [
     path("blocks/", PlaceBlockView.as_view(), name="api-block-place"),
     path("blocks/lift", LiftBlockView.as_view(), name="api-block-lift"),
     path("blocks/ip/", IpBlocksView.as_view(), name="api-block-ip"),
+    path("categories/", CategoryListView.as_view(), name="api-category-list"),
     path("categories/members/", CategoryMembersView.as_view(), name="api-category-members"),
     path("categories/bindings/", CategoryBindingsView.as_view(), name="api-category-bindings"),
     path("files/", FileUploadView.as_view(), name="api-file-upload"),

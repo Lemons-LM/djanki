@@ -1,6 +1,6 @@
 """API views."""
 
-from .categories import CategoryBindingsView, CategoryMembersView
+from .categories import CategoryBindingsView, CategoryListView, CategoryMembersView
 from .credentials import BotCredentialCreateView, BotCredentialRevokeView
 from .files import (
     FileDownloadView,
@@ -54,6 +54,7 @@ from .users import (
 
 __all__ = [
     "CategoryBindingsView",
+    "CategoryListView",
     "CategoryMembersView",
     "BotCredentialCreateView",
     "BotCredentialRevokeView",
