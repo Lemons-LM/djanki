@@ -16,6 +16,7 @@ from apps.core.exceptions import (
 )
 from apps.core.models.page import Page
 from apps.core.models.title_binding import TitleBinding
+from apps.core.projections import notify_page_title_changed
 from apps.core.titles import NormalizedTitle, normalize_title
 
 
@@ -103,6 +104,16 @@ def sync_title_bindings(*, page: Page, revision, properties: dict) -> None:
             }
         )
 
+    old_primary = next(
+        (
+            binding
+            for binding in active
+            if binding.is_primary and binding.namespace == page.namespace
+        ),
+        None,
+    )
+    new_primary = next(wanted["display"] for wanted in desired.values() if wanted["is_primary"])
+
     now = timezone.now()
     active_by_key = {binding.normalized_title: binding for binding in active}
 
@@ -137,6 +148,13 @@ def sync_title_bindings(*, page: Page, revision, properties: dict) -> None:
                     "title": wanted["display"],
                 }
             ) from exc
+
+    if old_primary is not None and old_primary.display_title != new_primary:
+        notify_page_title_changed(
+            page=page,
+            old_title=old_primary.display_title,
+            new_title=new_primary,
+        )
 
 
 def resolve_title(raw_title: str, namespace: int = 0) -> TitleResolution:

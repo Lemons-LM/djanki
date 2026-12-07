@@ -19,11 +19,13 @@ from typing import Callable
 ProjectionSync = Callable[..., None]
 ProjectionRelease = Callable[..., None]
 CategoryRenameHandler = Callable[..., None]
+PageTitleHandler = Callable[..., None]
 CascadeProtectionResolver = Callable[..., tuple[str, ...]]
 
 _REGISTRATIONS: dict[str, ProjectionSync] = {}
 _RELEASE_REGISTRATIONS: dict[str, ProjectionRelease] = {}
 _CATEGORY_RENAME_HANDLERS: dict[str, CategoryRenameHandler] = {}
+_PAGE_TITLE_HANDLERS: dict[str, PageTitleHandler] = {}
 _CASCADE_PROTECTION_RESOLVERS: dict[str, CascadeProtectionResolver] = {}
 
 
@@ -74,6 +76,21 @@ def notify_category_titles_changed(*, title_map: dict[str, str], author) -> None
     """Notify projection apps of category title changes inside the move transaction."""
     for handler in _CATEGORY_RENAME_HANDLERS.values():
         handler(title_map=title_map, author=author)
+
+
+def register_page_title_handler(name: str, handler: PageTitleHandler) -> None:
+    """Register a handler for a page primary-title change.
+
+    Registering the same name twice replaces the previous entry, so ``ready()`` may
+    run more than once (e.g. under test overrides).
+    """
+    _PAGE_TITLE_HANDLERS[name] = handler
+
+
+def notify_page_title_changed(*, page, old_title: str, new_title: str) -> None:
+    """Notify every registered handler after a page's primary title changes."""
+    for handler in _PAGE_TITLE_HANDLERS.values():
+        handler(page=page, old_title=old_title, new_title=new_title)
 
 
 def register_cascade_protection_resolver(

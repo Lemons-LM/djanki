@@ -130,6 +130,13 @@ def validate_properties(value) -> dict:
     if not isinstance(infobox, dict):
         raise ContentValidationError("properties.infobox must be an object")
 
+    file_metadata = value.get("file")
+    if file_metadata is not None:
+        if not isinstance(file_metadata, dict) or any(
+            not isinstance(item, str) for item in file_metadata.values()
+        ):
+            raise ContentValidationError("properties.file must be an object of strings")
+
     return value
 
 
