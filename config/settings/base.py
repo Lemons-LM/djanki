@@ -30,6 +30,9 @@ DEBUG = False
 
 ALLOWED_HOSTS: list[str] = []
 
+SECURE_CONTENT_TYPE_NOSNIFF = True
+"""Files are served as attachments; keep browsers from sniffing active types."""
+
 AUTH_USER_MODEL = "user.WikiUser"
 
 AUTHENTICATION_BACKENDS = ["apps.user.backends.WikiUserBackend"]

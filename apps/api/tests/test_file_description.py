@@ -118,3 +118,28 @@ def test_mediawiki_imageinfo_accepts_aliases(user, settings, tmp_path):
     assert response.status_code == 200
     page_payload = next(iter(response.data["query"]["pages"].values()))
     assert page_payload["imageinfo"][0]["size"] == 3
+
+
+def test_file_serving_safety(user, settings, tmp_path):
+    """Active content is always served as an attachment with nosniff."""
+    settings.MEDIA_ROOT = str(tmp_path)
+    client = APIClient()
+    client.force_authenticate(user=user)
+    payload = b"<html><script>alert(1)</script></html>"
+
+    for name in ("evil.html", "evil.svg", "evil.php"):
+        upload = client.post(
+            "/api/v1/files/",
+            {"file": SimpleUploadedFile(name, payload, content_type="text/html")},
+            format="multipart",
+        )
+        assert upload.status_code == 201
+        file_id = upload.data["id"]
+        for url in (
+            f"/api/v1/files/{file_id}/",
+            f"/api/v1/files/{file_id}/inline/",
+        ):
+            served = client.get(url)
+            assert served["Content-Type"] == "application/octet-stream"
+            assert served["Content-Disposition"].startswith("attachment;")
+            assert served["X-Content-Type-Options"] == "nosniff"
