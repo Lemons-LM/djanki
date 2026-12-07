@@ -1022,3 +1022,142 @@ def test_deleted_description_page_falls_back_to_facts(user, settings, tmp_path):
     assert response.status_code == 200
     assert "/api/v1/files/" in body
     assert "Create description" in body
+
+
+def test_edit_file_page_updates_metadata_and_aliases(user, settings, tmp_path):
+    """An ordinary editor can change file metadata and add an alias."""
+    settings.MEDIA_ROOT = str(tmp_path)
+    from django.contrib.auth.models import Group
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from apps.core.services.revisions import get_revision_state
+    from apps.file.services.description import description_page
+    from apps.file.services.files import upload_file
+    from tests.factories import make_user
+
+    record = upload_file(
+        uploaded_file=SimpleUploadedFile("Doc.txt", b"body"),
+        author=user,
+        description="First description",
+    ).value
+    page = description_page(record.title)
+    assert page is not None
+
+    member = make_user(username="file-editor")
+    member.groups.add(Group.objects.get(name="user"))
+    client = Client()
+    client.force_login(member)
+
+    response = client.post(
+        f"/edit/File:{record.title}",
+        {
+            "main": "New body",
+            "base_revid": page.current_revision_id,
+            "comment": "update metadata",
+            "aliases": "Doc Alias",
+            "license": "CC0-1.0",
+            "description": "Updated",
+            "author": "Me",
+            "source": "https://example.org",
+            "categories": "Manuals, Guides",
+        },
+    )
+
+    assert response.status_code == 302
+    page.refresh_from_db()
+    properties = get_revision_state(page.current_revision)["properties"].as_json()
+    assert properties["titles"]["aliases"] == ["Doc Alias"]
+    assert properties["categories"] == ["Manuals", "Guides"]
+    assert properties["file"]["license"] == "CC0-1.0"
+
+    alias = client.get("/wiki/File:Doc_Alias")
+    assert alias.status_code == 301
+    assert alias["Location"].endswith("/wiki/File:Doc.txt")
+
+
+def test_file_page_property_only_edit_creates_revision(user, settings, tmp_path):
+    """Changing only metadata still creates a revision."""
+    settings.MEDIA_ROOT = str(tmp_path)
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from apps.core.services.revisions import get_revision_state
+    from apps.file.services.description import description_page
+    from apps.file.services.files import upload_file
+
+    record = upload_file(
+        uploaded_file=SimpleUploadedFile("OnlyMeta.txt", b"body"),
+        author=user,
+        description="First description",
+    ).value
+    page = description_page(record.title)
+    assert page is not None
+    first_revision_id = page.current_revision_id
+    client = Client()
+    client.force_login(user)
+
+    response = client.post(
+        f"/edit/File:{record.title}",
+        {
+            "main": "",
+            "base_revid": first_revision_id,
+            "comment": "metadata only",
+            "aliases": "",
+            "license": "CC-BY-4.0",
+            "description": "First description",
+            "author": "",
+            "source": "",
+            "categories": "",
+        },
+    )
+
+    assert response.status_code == 302
+    page.refresh_from_db()
+    assert page.current_revision_id != first_revision_id
+    properties = get_revision_state(page.current_revision)["properties"].as_json()
+    assert properties["file"]["license"] == "CC-BY-4.0"
+
+
+def test_create_file_description_page_for_existing_file(user, settings, tmp_path):
+    """Editing a bare File title creates its description page with metadata."""
+    settings.MEDIA_ROOT = str(tmp_path)
+    from apps.core.services.revisions import get_revision_state
+    from apps.file.models import File
+    from apps.file.services.description import description_page
+
+    File.objects.create(
+        title="New.txt",
+        namespace=6,
+        storage_key="uploads/new",
+        original_name="New.txt",
+        mime_type="text/plain",
+        size=1,
+        sha1="0" * 40,
+    )
+    client = Client()
+    client.force_login(user)
+
+    get_response = client.get("/edit/File:New.txt")
+    assert get_response.status_code == 200
+    assert b"name=\"aliases\"" in get_response.content
+
+    response = client.post(
+        "/edit/File:New.txt",
+        {
+            "main": "Created body",
+            "base_revid": 0,
+            "comment": "create description",
+            "aliases": "New Alias",
+            "license": "Public domain",
+            "description": "Created",
+            "author": "",
+            "source": "",
+            "categories": "Manuals",
+        },
+    )
+
+    assert response.status_code == 302
+    page = description_page("New.txt")
+    assert page is not None
+    properties = get_revision_state(page.current_revision)["properties"].as_json()
+    assert properties["titles"]["aliases"] == ["New Alias"]
+    assert properties["categories"] == ["Manuals"]

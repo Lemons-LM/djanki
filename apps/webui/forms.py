@@ -29,6 +29,42 @@ class EditPageForm(forms.Form):
         ),
     )
     base_revid = forms.IntegerField(min_value=0, widget=forms.HiddenInput)
+    description = forms.CharField(
+        label=_("Description"),
+        required=False,
+        max_length=500,
+        widget=forms.TextInput(attrs={"class": "input"}),
+    )
+    license = forms.CharField(
+        label=_("License"),
+        required=False,
+        max_length=100,
+        widget=forms.TextInput(attrs={"class": "input", "list": "license-options"}),
+    )
+    author = forms.CharField(
+        label=_("Author"),
+        required=False,
+        max_length=255,
+        widget=forms.TextInput(attrs={"class": "input"}),
+    )
+    source = forms.CharField(
+        label=_("Source"),
+        required=False,
+        max_length=255,
+        widget=forms.TextInput(attrs={"class": "input"}),
+    )
+    categories = forms.CharField(
+        label=_("Categories"),
+        required=False,
+        max_length=1000,
+        widget=forms.TextInput(attrs={"class": "input"}),
+    )
+    aliases = forms.CharField(
+        label=_("Aliases"),
+        required=False,
+        max_length=1000,
+        widget=forms.TextInput(attrs={"class": "input"}),
+    )
     comment = forms.CharField(
         label=_("Edit summary"),
         required=False,

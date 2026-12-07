@@ -30,6 +30,53 @@
       <p class="field__hint">{% ui "The whole page is replaced by what you save here." %}</p>
     </div>
 
+    {% if file_page %}
+      <div class="field">
+        {{ form.license.label_tag }}
+        {{ form.license }}
+        {{ form.license.errors }}
+        <datalist id="license-options">
+          <option value="CC0-1.0"></option>
+          <option value="CC-BY-4.0"></option>
+          <option value="CC-BY-SA-4.0"></option>
+          <option value="Public domain"></option>
+          <option value="Proprietary"></option>
+        </datalist>
+      </div>
+
+      <div class="field">
+        {{ form.description.label_tag }}
+        {{ form.description }}
+        {{ form.description.errors }}
+      </div>
+
+      <div class="field">
+        {{ form.author.label_tag }}
+        {{ form.author }}
+        {{ form.author.errors }}
+      </div>
+
+      <div class="field">
+        {{ form.source.label_tag }}
+        {{ form.source }}
+        {{ form.source.errors }}
+      </div>
+
+      <div class="field">
+        {{ form.categories.label_tag }}
+        {{ form.categories }}
+        {{ form.categories.errors }}
+        <p class="field__hint">{% ui "Comma-separated category names." %}</p>
+      </div>
+
+      <div class="field">
+        {{ form.aliases.label_tag }}
+        {{ form.aliases }}
+        {{ form.aliases.errors }}
+        <p class="field__hint">{% ui "Comma-separated alternate file names." %}</p>
+      </div>
+    {% endif %}
+
     <div class="field">
       {{ form.comment.label_tag }}
       {{ form.comment }}

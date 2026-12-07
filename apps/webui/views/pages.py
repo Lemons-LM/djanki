@@ -27,6 +27,7 @@ from apps.core.exceptions import (
 )
 from apps.core.namespaces import CATEGORY, FILE, MEDIAWIKI, namespace_name
 from apps.core.permissions import can, can_review_suppressed
+from apps.core.services.content import copy_properties, default_properties
 from apps.core.services.diff import diff_revisions
 from apps.core.services.pages import create_page, edit_page
 from apps.core.services.parser import render_markdown_text, render_wikitext
@@ -34,6 +35,7 @@ from apps.core.services.revisions import get_revision_state, resolve_revision
 from apps.core.services.titles import resolve_title
 from apps.core.titles import normalize_title
 from apps.file.exceptions import FileConflict
+from apps.file.services.description import build_file_properties
 from apps.file.services.files import image_url_map, upload_file
 from apps.property.selectors import category_members
 from apps.user.services.watchlist import is_watching, unwatch_page, watch_page
@@ -233,50 +235,110 @@ def edit_view(request, title: str) -> HttpResponse:
     if revision is None:
         raise Http404
     state = get_revision_state(revision)
+    is_file_page = page.namespace == FILE
     if request.method == "GET":
-        form = EditPageForm(
-            initial={
-                "main": state[SlotRole.MAIN].text,
-                "base_revid": revision.pk,
-            }
-        )
-        return _render_edit_form(request, canonical_title, form)
+        initial = {
+            "main": state[SlotRole.MAIN].text,
+            "base_revid": revision.pk,
+        }
+        if is_file_page:
+            initial.update(_file_form_initial(state[SlotRole.PROPERTIES].as_json()))
+        form = EditPageForm(initial=initial)
+        return _render_edit_form(request, canonical_title, form, file_page=is_file_page)
 
     form = EditPageForm(request.POST)
     if not form.is_valid():
-        return _render_edit_form(request, canonical_title, form, status=400)
+        return _render_edit_form(
+            request, canonical_title, form, status=400, file_page=is_file_page
+        )
 
     try:
-        edit_page(
-            page_id=page.pk,
-            author=request.user,
-            base_revid=form.cleaned_data["base_revid"],
-            main=form.cleaned_data["main"],
-            comment=form.cleaned_data["comment"],
-        )
+        if is_file_page:
+            properties = _file_properties_from_form(
+                state[SlotRole.PROPERTIES].as_json(), form
+            )
+            edit_page(
+                page_id=page.pk,
+                author=request.user,
+                base_revid=form.cleaned_data["base_revid"],
+                main=form.cleaned_data["main"],
+                properties=properties,
+                comment=form.cleaned_data["comment"],
+            )
+        else:
+            edit_page(
+                page_id=page.pk,
+                author=request.user,
+                base_revid=form.cleaned_data["base_revid"],
+                main=form.cleaned_data["main"],
+                comment=form.cleaned_data["comment"],
+            )
     except EditConflict:
         form.add_error(
             None,
             "This page changed while you were editing. Copy your text, reload, and compare.",
         )
-        return _render_edit_form(request, canonical_title, form, status=409)
-    except ContentValidationError as exc:
-        form.add_error(None, exc.message)
-        return _render_edit_form(request, canonical_title, form, status=400)
+        return _render_edit_form(
+            request, canonical_title, form, status=409, file_page=is_file_page
+        )
+    except (ContentValidationError, InvalidTitle, TitleConflict) as exc:
+        form.add_error(None, getattr(exc, "message", str(exc)))
+        return _render_edit_form(
+            request, canonical_title, form, status=400, file_page=is_file_page
+        )
     except PermissionDenied:
         return HttpResponseForbidden(ui("You do not have permission to edit this page."))
 
     return HttpResponseRedirect(reverse("wiki-page", kwargs={"title": canonical_title}))
 
 
+def _file_form_initial(properties: dict) -> dict[str, str]:
+    """Return edit-form initial values for a file description page."""
+    titles = properties.get("titles")
+    titles = titles if isinstance(titles, dict) else {}
+    aliases = titles.get("aliases")
+    aliases = aliases if isinstance(aliases, list) else []
+    categories = properties.get("categories")
+    categories = categories if isinstance(categories, list) else []
+    file_info = properties.get("file")
+    file_info = file_info if isinstance(file_info, dict) else {}
+    return {
+        "aliases": ", ".join(item for item in aliases if isinstance(item, str)),
+        "categories": ", ".join(item for item in categories if isinstance(item, str)),
+        "description": file_info.get("description", ""),
+        "license": file_info.get("license", ""),
+        "author": file_info.get("author", ""),
+        "source": file_info.get("source", ""),
+    }
+
+
+def _file_properties_from_form(properties: dict, form: EditPageForm) -> dict:
+    """Merge the file-page form fields into a copy of the current properties."""
+    updated = copy_properties(properties)
+    updated["titles"]["aliases"] = split_list(form.cleaned_data["aliases"])
+    updated["categories"] = split_list(form.cleaned_data["categories"])
+    return build_file_properties(
+        updated,
+        description=form.cleaned_data["description"],
+        license=form.cleaned_data["license"],
+        author=form.cleaned_data["author"],
+        source=form.cleaned_data["source"],
+    )
+
+
 def _render_edit_form(
-    request, title: str, form: EditPageForm, *, status: int = 200
+    request,
+    title: str,
+    form: EditPageForm,
+    *,
+    status: int = 200,
+    file_page: bool = False,
 ) -> HttpResponse:
     """Render the edit form with its canonical title and supplied status."""
     return render(
         request,
         "webui/edit.html",
-        {"title": title, "form": form},
+        {"title": title, "form": form, "file_page": file_page},
         status=status,
     )
 
@@ -475,25 +537,46 @@ def _missing_edit_view(request, title: str) -> HttpResponse:
     if normalized.namespace == MEDIAWIKI and not can(request.user, "edit_interface"):
         return HttpResponseForbidden(ui("You do not have permission to edit the interface."))
 
+    is_file_page = normalized.namespace == FILE
     if request.method == "GET":
         form = EditPageForm(initial={"main": "", "base_revid": 0})
-        return _render_edit_form(request, normalized.full_title, form)
+        return _render_edit_form(
+            request, normalized.full_title, form, file_page=is_file_page
+        )
 
     form = EditPageForm(request.POST)
     if not form.is_valid():
-        return _render_edit_form(request, normalized.full_title, form, status=400)
-    try:
-        create_page(
-            title=normalized.display,
-            namespace=normalized.namespace,
-            main_content=form.cleaned_data["main"],
-            author=request.user,
-            comment=form.cleaned_data["comment"],
-            content_model=ContentModel.MARKDOWN,
+        return _render_edit_form(
+            request, normalized.full_title, form, status=400, file_page=is_file_page
         )
+    try:
+        if is_file_page:
+            properties = _file_properties_from_form(
+                default_properties(normalized.display), form
+            )
+            create_page(
+                title=normalized.display,
+                namespace=normalized.namespace,
+                main_content=form.cleaned_data["main"],
+                author=request.user,
+                properties=properties,
+                comment=form.cleaned_data["comment"],
+                content_model=ContentModel.MARKDOWN,
+            )
+        else:
+            create_page(
+                title=normalized.display,
+                namespace=normalized.namespace,
+                main_content=form.cleaned_data["main"],
+                author=request.user,
+                comment=form.cleaned_data["comment"],
+                content_model=ContentModel.MARKDOWN,
+            )
     except (ContentValidationError, InvalidTitle, TitleConflict) as exc:
         form.add_error(None, exc.message if hasattr(exc, "message") else str(exc))
-        return _render_edit_form(request, normalized.full_title, form, status=400)
+        return _render_edit_form(
+            request, normalized.full_title, form, status=400, file_page=is_file_page
+        )
     except PermissionDenied:
         return HttpResponseForbidden(ui("You do not have permission to create pages."))
     return HttpResponseRedirect(reverse("wiki-page", kwargs={"title": normalized.full_title}))
