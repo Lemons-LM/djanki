@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import cast
 
 from django import forms
@@ -30,6 +29,34 @@ class EditPageForm(forms.Form):
         ),
     )
     base_revid = forms.IntegerField(min_value=0, widget=forms.HiddenInput)
+    minor = forms.BooleanField(
+        label=_("This is a minor edit"),
+        required=False,
+        widget=forms.CheckboxInput(),
+    )
+    comment = forms.CharField(
+        label=_("Edit summary"),
+        required=False,
+        max_length=255,
+        widget=forms.TextInput(
+            attrs={
+                "class": "input",
+                "placeholder": _("What did you change?"),
+                "maxlength": 500,
+            }
+        ),
+    )
+
+
+class PropertiesForm(forms.Form):
+    """Validate the property editor's rows and the optimistic revision marker.
+
+    Categories, aliases and infobox entries are repeated inputs rather than a
+    serialized string. Each row can be edited in place or removed with its checkbox;
+    blank rows are how new values are added.
+    """
+
+    base_revid = forms.IntegerField(min_value=0, widget=forms.HiddenInput)
     description = forms.CharField(
         label=_("Description"),
         required=False,
@@ -54,32 +81,6 @@ class EditPageForm(forms.Form):
         max_length=255,
         widget=forms.TextInput(attrs={"class": "input"}),
     )
-    categories = forms.CharField(
-        label=_("Categories"),
-        required=False,
-        max_length=1000,
-        widget=forms.TextInput(attrs={"class": "input"}),
-    )
-    aliases = forms.CharField(
-        label=_("Aliases"),
-        required=False,
-        max_length=1000,
-        widget=forms.TextInput(attrs={"class": "input"}),
-    )
-    infobox = forms.CharField(
-        label=_("Infobox (JSON object)"),
-        required=False,
-        strip=False,
-        widget=forms.Textarea(
-            attrs={
-                "rows": 6,
-                "class": "textarea textarea--code",
-                "spellcheck": "false",
-                "autocomplete": "off",
-            }
-        ),
-        help_text=_('Optional structured properties such as {"location": "Coast"}.'),
-    )
     minor = forms.BooleanField(
         label=_("This is a minor edit"),
         required=False,
@@ -98,18 +99,56 @@ class EditPageForm(forms.Form):
         ),
     )
 
-    def clean_infobox(self) -> dict:
-        """Parse the infobox textarea as a JSON object; blank means no infobox."""
-        raw = self.cleaned_data.get("infobox", "")
-        if not raw or not raw.strip():
-            return {}
+    def _posted_list(self, name: str) -> list[str]:
+        """Return every submitted value for a repeated input."""
+        getlist = getattr(self.data, "getlist", None)
+        if getlist is None:
+            value = self.data.get(name)
+            return [value] if value else []
+        return list(getlist(name))
+
+    def _text_rows(self, field: str, remove_field: str) -> list[str]:
+        """Return the non-removed, non-blank values from repeated text rows."""
+        values = self._posted_list(field)
+        removed = set(self._posted_list(remove_field))
+        return [
+            value.strip()
+            for index, value in enumerate(values)
+            if str(index) not in removed and value.strip()
+        ]
+
+    def _infobox_rows(self) -> dict[str, str]:
+        """Return key/value rows as an object, rejecting blank or duplicate keys."""
+        keys = self._posted_list("infobox_key")
+        values = self._posted_list("infobox_value")
+        removed = set(self._posted_list("remove_infobox"))
+        if len(keys) != len(values):
+            raise forms.ValidationError(_("Every infobox row needs a key and a value."))
+        result: dict[str, str] = {}
+        for index, (raw_key, raw_value) in enumerate(zip(keys, values)):
+            if str(index) in removed:
+                continue
+            key = raw_key.strip()
+            value = raw_value.strip()
+            if not key and not value:
+                continue
+            if not key:
+                raise forms.ValidationError(_("Every infobox row needs a key."))
+            if key in result:
+                raise forms.ValidationError(_("Infobox keys must be unique."))
+            result[key] = value
+        return result
+
+    def clean(self):
+        """Collect the repeated rows into the property values the service expects."""
+        cleaned = super().clean() or {}
         try:
-            value = json.loads(raw)
-        except (TypeError, ValueError) as exc:
-            raise forms.ValidationError(_("Enter a valid JSON object.")) from exc
-        if not isinstance(value, dict):
-            raise forms.ValidationError(_("The infobox must be a JSON object."))
-        return value
+            cleaned["aliases"] = self._text_rows("alias", "remove_alias")
+            cleaned["categories"] = self._text_rows("category", "remove_category")
+            cleaned["infobox"] = self._infobox_rows()
+        except forms.ValidationError as exc:
+            self.add_error(None, exc)
+        return cleaned
 
 
 class MovePageForm(forms.Form):
@@ -170,23 +209,12 @@ class UploadFileForm(forms.Form):
         max_length=255,
         widget=forms.TextInput(attrs={"class": "input"}),
     )
-    categories = forms.CharField(
-        label=_("Categories"),
-        required=False,
-        max_length=1000,
-        widget=forms.TextInput(attrs={"class": "input"}),
-    )
     comment = forms.CharField(
         label=_("Comment"),
         required=False,
         max_length=500,
         widget=forms.TextInput(attrs={"class": "input"}),
     )
-
-
-def split_list(value: str) -> list[str]:
-    """Split a comma-separated form value into stripped, non-empty items."""
-    return [item.strip() for item in value.split(",") if item.strip()]
 
 
 class LoginForm(forms.Form):

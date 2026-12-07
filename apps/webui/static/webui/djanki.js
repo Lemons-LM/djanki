@@ -264,6 +264,7 @@
         }
         syncChrome(result.finalUrl);
         initOutline();
+        initPropertyRows();
         window.scrollTo(0, 0);
       })
       .catch(function () {
@@ -293,12 +294,44 @@
   }
 
   /* ---------------------------------------------------------------------- *
+   * Property editor rows
+   * ---------------------------------------------------------------------- */
+
+  /** Append one blank category, alias or infobox row to the property editor. */
+  function initPropertyRows() {
+    document.querySelectorAll("[data-add-property-row]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        var kind = button.getAttribute("data-add-property-row");
+        var container = document.querySelector('[data-property-rows="' + kind + '"]');
+        var template = document.querySelector(
+          'template[data-property-template="' + kind + '"]'
+        );
+        if (!container || !template || !template.content.firstElementChild) {
+          return;
+        }
+        var field = kind === "infobox" ? "infobox_key" : kind;
+        var index = container.querySelectorAll('[name="' + field + '"]').length;
+        var row = template.content.firstElementChild.cloneNode(true);
+        row.querySelectorAll('input[type="checkbox"]').forEach(function (box) {
+          box.value = String(index);
+        });
+        container.appendChild(row);
+        var input = row.querySelector("input");
+        if (input) {
+          input.focus();
+        }
+      });
+    });
+  }
+
+  /* ---------------------------------------------------------------------- *
    * Boot
    * ---------------------------------------------------------------------- */
 
   function init() {
     initOutline();
     initNavigation();
+    initPropertyRows();
   }
 
   if (document.readyState === "loading") {

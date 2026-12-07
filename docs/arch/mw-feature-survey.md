@@ -25,7 +25,7 @@ Legend:
 | Area | MediaWiki behaviour | Djanki status |
 | --- | --- | --- |
 | Page views | Namespaces, talk pages, redirects, section anchors, printable view | **Implemented** for read/render/redirects; printable view is a **Gap** |
-| Editing | Wikitext, edit summary, minor flag, preview, show changes, section editing | **Implemented** for content plus property editing (aliases, categories, infobox), summary and minor; preview/show-changes and section editing are **Gaps** |
+| Editing | Wikitext, edit summary, minor flag, preview, show changes, section editing | **Implemented** for separate content and property editors (aliases, categories, infobox rows), summary and minor; preview/show-changes and section editing are **Gaps** |
 | Markdown | Not native in MediaWiki | **Implemented** as Djanki's default content model (ADR 0015) |
 | Edit conflicts | Three-way merge UI, section-level conflict | **Partial**: `base_revid` conflicts and paragraph merge proposals exist; wikitext three-way merge UI is a **Gap** |
 | History | Per-page history, byte sizes, tags, patrol markers, revision deletion | **Partial**: history, diffs and suppression exist; patrol markers and per-row byte sizes are **Gaps** |

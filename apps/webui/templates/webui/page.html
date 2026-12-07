@@ -36,6 +36,7 @@
     <div class="doc-actions">
       {% if can_edit %}
         <a class="button button--primary" href="{{ edit_url }}">{% ui "Edit" %}</a>
+        <a class="button" href="{{ properties_url }}">{% ui "Properties" %}</a>
       {% endif %}
       {% if can_move %}
         <a class="button" href="{{ move_url }}">{% ui "Move" %}</a>

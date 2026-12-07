@@ -903,7 +903,7 @@ def test_upload_form_stores_file_metadata(user, settings, tmp_path):
             "license": "CC0-1.0",
             "author": "Browser Author",
             "source": "https://example.org",
-            "categories": "Manuals, Guides",
+            "category": ["Manuals", "Guides"],
         },
     )
 
@@ -1026,12 +1026,13 @@ def test_deleted_description_page_falls_back_to_facts(user, settings, tmp_path):
     assert "Create description" in body
 
 
-def test_edit_file_page_updates_metadata_and_aliases(user, settings, tmp_path):
-    """An ordinary editor can change file metadata and add an alias."""
+def test_edit_file_page_updates_content_then_properties(user, settings, tmp_path):
+    """File content and file metadata use their own editors and revisions."""
     settings.MEDIA_ROOT = str(tmp_path)
     from django.contrib.auth.models import Group
     from django.core.files.uploadedfile import SimpleUploadedFile
 
+    from apps.core.constants import SlotRole
     from apps.core.services.revisions import get_revision_state
     from apps.file.services.description import description_page
     from apps.file.services.files import upload_file
@@ -1050,25 +1051,39 @@ def test_edit_file_page_updates_metadata_and_aliases(user, settings, tmp_path):
     client = Client()
     client.force_login(member)
 
-    response = client.post(
+    content_response = client.post(
         f"/edit/File:{record.title}",
         {
             "main": "New body",
             "base_revid": page.current_revision_id,
-            "comment": "update metadata",
-            "aliases": "Doc Alias",
+            "comment": "update body",
+        },
+    )
+    assert content_response.status_code == 302
+    page.refresh_from_db()
+    content_revid = page.current_revision_id
+    assert content_revid is not None
+
+    response = client.post(
+        f"/properties/File:{record.title}",
+        {
+            "base_revid": content_revid,
+            "comment": "update properties",
+            "alias": ["Doc Alias"],
             "license": "CC0-1.0",
             "description": "Updated",
             "author": "Me",
             "source": "https://example.org",
-            "categories": "Manuals, Guides",
+            "category": ["Manuals", "Guides"],
         },
     )
 
     assert response.status_code == 302
     page.refresh_from_db()
     assert page.current_revision is not None
-    properties = get_revision_state(page.current_revision)["properties"].as_json()
+    state = get_revision_state(page.current_revision)
+    assert state[SlotRole.MAIN].text == "New body"
+    properties = state[SlotRole.PROPERTIES].as_json()
     assert properties["titles"]["aliases"] == ["Doc Alias"]
     assert properties["categories"] == ["Manuals", "Guides"]
     assert properties["file"]["license"] == "CC0-1.0"
@@ -1079,7 +1094,7 @@ def test_edit_file_page_updates_metadata_and_aliases(user, settings, tmp_path):
 
 
 def test_file_page_property_only_edit_creates_revision(user, settings, tmp_path):
-    """Changing only metadata still creates a revision."""
+    """Changing only metadata through the property editor still creates a revision."""
     settings.MEDIA_ROOT = str(tmp_path)
     from django.core.files.uploadedfile import SimpleUploadedFile
 
@@ -1099,17 +1114,14 @@ def test_file_page_property_only_edit_creates_revision(user, settings, tmp_path)
     client.force_login(user)
 
     response = client.post(
-        f"/edit/File:{record.title}",
+        f"/properties/File:{record.title}",
         {
-            "main": "",
             "base_revid": first_revision_id,
             "comment": "metadata only",
-            "aliases": "",
             "license": "CC-BY-4.0",
             "description": "First description",
             "author": "",
             "source": "",
-            "categories": "",
         },
     )
 
@@ -1121,8 +1133,8 @@ def test_file_page_property_only_edit_creates_revision(user, settings, tmp_path)
     assert properties["file"]["license"] == "CC-BY-4.0"
 
 
-def test_create_file_description_page_for_existing_file(user, settings, tmp_path):
-    """Editing a bare File title creates its description page with metadata."""
+def test_create_file_description_page_then_edit_properties(user, settings, tmp_path):
+    """Creating a bare File description page is content-only; metadata follows."""
     settings.MEDIA_ROOT = str(tmp_path)
     from apps.core.services.revisions import get_revision_state
     from apps.file.models import File
@@ -1142,7 +1154,8 @@ def test_create_file_description_page_for_existing_file(user, settings, tmp_path
 
     get_response = client.get("/edit/File:New.txt")
     assert get_response.status_code == 200
-    assert b'name="aliases"' in get_response.content
+    assert b'name="main"' in get_response.content
+    assert b'name="aliases"' not in get_response.content
 
     response = client.post(
         "/edit/File:New.txt",
@@ -1150,18 +1163,29 @@ def test_create_file_description_page_for_existing_file(user, settings, tmp_path
             "main": "Created body",
             "base_revid": 0,
             "comment": "create description",
-            "aliases": "New Alias",
+        },
+    )
+    assert response.status_code == 302
+
+    page = description_page("New.txt")
+    assert page is not None
+    assert page.current_revision_id is not None
+    property_response = client.post(
+        "/properties/File:New.txt",
+        {
+            "base_revid": page.current_revision_id,
+            "comment": "set file properties",
+            "alias": ["New Alias"],
             "license": "Public domain",
             "description": "Created",
             "author": "",
             "source": "",
-            "categories": "Manuals",
+            "category": ["Manuals"],
         },
     )
+    assert property_response.status_code == 302
 
-    assert response.status_code == 302
-    page = description_page("New.txt")
-    assert page is not None
+    page.refresh_from_db()
     assert page.current_revision is not None
     properties = get_revision_state(page.current_revision)["properties"].as_json()
     assert properties["titles"]["aliases"] == ["New Alias"]
@@ -1241,8 +1265,8 @@ def test_file_page_shows_watch_control(user, settings, tmp_path):
     assert 'name="action"' in body
 
 
-def test_edit_form_exposes_page_properties_and_minor_flag(user):
-    """Every page edit form offers aliases, categories, infobox and a minor flag."""
+def test_content_and_property_editors_are_separate(user):
+    """The content editor does not render property fields; properties have their own URL."""
     create_page(title="Property Form", main_content="Body", author=user)
     client = Client()
     client.force_login(user)
@@ -1251,10 +1275,44 @@ def test_edit_form_exposes_page_properties_and_minor_flag(user):
     body = response.content.decode()
 
     assert response.status_code == 200
-    assert 'name="aliases"' in body
-    assert 'name="categories"' in body
-    assert 'name="infobox"' in body
+    assert 'name="main"' in body
+    assert 'name="comment"' in body
     assert 'name="minor"' in body
+    assert 'name="category"' not in body
+    assert 'name="alias"' not in body
+    assert 'name="infobox_key"' not in body
+    assert "/properties/" in body
+
+
+def test_properties_form_uses_add_remove_rows(user):
+    """Categories, aliases and infobox entries are repeated rows, not JSON."""
+    create_page(
+        title="Property Rows",
+        main_content="Body",
+        author=user,
+        properties={
+            "schema": 1,
+            "titles": {"primary": "Property Rows", "aliases": ["Old Alias"]},
+            "categories": ["People"],
+            "infobox": {"location": "Coast"},
+        },
+    )
+    client = Client()
+    client.force_login(user)
+
+    response = client.get("/properties/Property_Rows")
+    body = response.content.decode()
+
+    assert response.status_code == 200
+    assert 'name="main"' not in body
+    assert 'name="category" value="People"' in body
+    assert 'name="remove_category"' in body
+    assert 'name="alias" value="Old Alias"' in body
+    assert 'name="remove_alias"' in body
+    assert 'name="infobox_key" value="location"' in body
+    assert 'name="infobox_value" value="Coast"' in body
+    assert 'name="remove_infobox"' in body
+    assert "Add category" in body
 
 
 def test_editing_properties_creates_a_normal_revision(user):
@@ -1266,15 +1324,15 @@ def test_editing_properties_creates_a_normal_revision(user):
     client.force_login(user)
 
     response = client.post(
-        "/edit/Property_Edit",
+        "/properties/Property_Edit",
         {
-            "main": "Body",
             "base_revid": first_revid,
             "comment": "add properties",
-            "aliases": "Property Alias",
-            "categories": "People, Stubs",
-            "infobox": '{"location": "Coast"}',
             "minor": "on",
+            "category": ["People", "Stubs"],
+            "alias": ["Property Alias"],
+            "infobox_key": ["location"],
+            "infobox_value": ["Coast"],
         },
     )
 
@@ -1303,8 +1361,8 @@ def test_editing_properties_creates_a_normal_revision(user):
     assert 'href="/wiki/Category:People"' in body
 
 
-def test_removing_a_category_releases_its_binding(user):
-    """Clearing the categories field releases the active membership."""
+def test_removing_category_and_infobox_rows(user):
+    """Checking Remove on a row releases the category and drops the infobox entry."""
     page = create_page(
         title="Categorized Edit",
         main_content="Body",
@@ -1313,6 +1371,7 @@ def test_removing_a_category_releases_its_binding(user):
             "schema": 1,
             "titles": {"primary": "Categorized Edit", "aliases": []},
             "categories": ["Old Category"],
+            "infobox": {"location": "Coast"},
         },
     ).value
     assert page.category_bindings.filter(released_at__isnull=True).count() == 1
@@ -1320,24 +1379,33 @@ def test_removing_a_category_releases_its_binding(user):
     client.force_login(user)
 
     response = client.post(
-        "/edit/Categorized_Edit",
+        "/properties/Categorized_Edit",
         {
-            "main": "Body",
             "base_revid": page.current_revision_id,
-            "comment": "remove category",
-            "aliases": "",
-            "categories": "",
-            "infobox": "",
+            "comment": "remove category and infobox entry",
+            "category": ["Old Category"],
+            "remove_category": ["0"],
+            "infobox_key": ["location"],
+            "infobox_value": ["Coast"],
+            "remove_infobox": ["0"],
         },
     )
 
     assert response.status_code == 302
+    page.refresh_from_db()
     assert page.category_bindings.filter(released_at__isnull=True).count() == 0
     assert page.category_bindings.filter(released_at__isnull=False).count() == 1
+    revision = page.current_revision
+    assert revision is not None
+    properties = get_revision_state(revision)[SlotRole.PROPERTIES].as_json()
+    assert properties["categories"] == []
+    assert properties["infobox"] == {}
 
 
-def test_create_page_from_browser_with_properties(user):
-    """A new page can be created with aliases, categories and infobox values."""
+def test_create_page_then_edit_properties(user):
+    """Page creation is content-only; properties are added through their own editor."""
+    from apps.core.services.titles import resolve_title
+
     client = Client()
     client.force_login(user)
 
@@ -1347,14 +1415,25 @@ def test_create_page_from_browser_with_properties(user):
             "main": "# New page",
             "base_revid": 0,
             "comment": "create with properties",
-            "aliases": "New Property Alias",
-            "categories": "Manuals, Guides",
-            "infobox": '{"owner": "Team"}',
-            "minor": "",
         },
     )
-
     assert response.status_code == 302
+
+    page = resolve_title("New Property Page").page
+    assert page.current_revision_id is not None
+    property_response = client.post(
+        "/properties/New_Property_Page",
+        {
+            "base_revid": page.current_revision_id,
+            "comment": "set properties",
+            "alias": ["New Property Alias"],
+            "category": ["Manuals", "Guides"],
+            "infobox_key": ["owner"],
+            "infobox_value": ["Team"],
+        },
+    )
+    assert property_response.status_code == 302
+
     alias_response = client.get("/wiki/New_Property_Alias")
     assert alias_response.status_code == 301
     body = client.get("/wiki/New_Property_Page").content.decode()
@@ -1362,21 +1441,19 @@ def test_create_page_from_browser_with_properties(user):
     assert 'href="/wiki/Category:Guides"' in body
 
 
-def test_invalid_infobox_json_is_rejected(user):
-    """Bad infobox JSON is a form error and does not create a revision."""
+def test_invalid_infobox_rows_are_rejected(user):
+    """A blank infobox key is a form error and does not create a revision."""
     page = create_page(title="Bad Infobox", main_content="Body", author=user).value
     client = Client()
     client.force_login(user)
 
     response = client.post(
-        "/edit/Bad_Infobox",
+        "/properties/Bad_Infobox",
         {
-            "main": "Body",
             "base_revid": page.current_revision_id,
             "comment": "",
-            "aliases": "",
-            "categories": "",
-            "infobox": "{not json",
+            "infobox_key": ["", "owner"],
+            "infobox_value": ["x", "Team"],
         },
     )
 

@@ -9,6 +9,9 @@
     <h1 class="doc-title">{% ui "Editing %(title)s" title=title %}</h1>
     <p class="doc-subtitle">
       <a href="{% url 'wiki-page' title=title %}">{% ui "Back to the page" %}</a>
+      {% if page_exists %}
+        <a href="{% url 'wiki-properties' title=title %}">{% ui "Edit properties instead" %}</a>
+      {% endif %}
     </p>
   </header>
 
@@ -29,68 +32,6 @@
       {{ form.main.errors }}
       <p class="field__hint">{% ui "The whole page is replaced by what you save here." %}</p>
     </div>
-
-    {% if file_page %}
-      <section class="section">
-        <h2 class="section__title">{% ui "File information" %}</h2>
-
-        <div class="field">
-          {{ form.license.label_tag }}
-          {{ form.license }}
-          {{ form.license.errors }}
-          <datalist id="license-options">
-            <option value="CC0-1.0"></option>
-            <option value="CC-BY-4.0"></option>
-            <option value="CC-BY-SA-4.0"></option>
-            <option value="Public domain"></option>
-            <option value="Proprietary"></option>
-          </datalist>
-        </div>
-
-        <div class="field">
-          {{ form.description.label_tag }}
-          {{ form.description }}
-          {{ form.description.errors }}
-        </div>
-
-        <div class="field">
-          {{ form.author.label_tag }}
-          {{ form.author }}
-          {{ form.author.errors }}
-        </div>
-
-        <div class="field">
-          {{ form.source.label_tag }}
-          {{ form.source }}
-          {{ form.source.errors }}
-        </div>
-      </section>
-    {% endif %}
-
-    <section class="section">
-      <h2 class="section__title">{% ui "Page properties" %}</h2>
-
-      <div class="field">
-        {{ form.categories.label_tag }}
-        {{ form.categories }}
-        {{ form.categories.errors }}
-        <p class="field__hint">{% ui "Comma-separated category names. The Category: prefix is optional." %}</p>
-      </div>
-
-      <div class="field">
-        {{ form.aliases.label_tag }}
-        {{ form.aliases }}
-        {{ form.aliases.errors }}
-        <p class="field__hint">{% ui "Comma-separated alternate titles for this page." %}</p>
-      </div>
-
-      <div class="field">
-        {{ form.infobox.label_tag }}
-        {{ form.infobox }}
-        {{ form.infobox.errors }}
-        {% if form.infobox.help_text %}<p class="field__hint">{{ form.infobox.help_text }}</p>{% endif %}
-      </div>
-    </section>
 
     <div class="field field--checkbox">
       <label>

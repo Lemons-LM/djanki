@@ -12,14 +12,16 @@ through `apps.core.services.titles.resolve_title`, permanently redirect aliases 
 redirect pages to the canonical title, and render the main slot through
 `render_markdown_text()` for Markdown pages or `render_wikitext()` for wikitext
 pages: headings, internal links, lists and emphasis are HTML, and all
-other source text is escaped. The edit form calls `edit_page()` with the displayed revision ID, or `create_page()`
-with `base_revid=0` for a missing title, and preserves drafts on edit conflicts.
-Content and properties are saved together: the form edits aliases, categories and the
-`infobox` object as well as the main slot, so a property-only change is still an
-ordinary revision (ADR 0022). Moving a page from the browser calls `move_page()` and
-can leave a redirect. Template transclusion is applied before rendering. Linked
-uploaded files render through an image map, including `thumb` figures,
-`NNpx` widths and captions; broader navigation and non-numeric image sizing remain.
+other source text is escaped. The content editor calls `edit_page()` with the displayed
+revision ID, or `create_page()` with `base_revid=0` for a missing title, and preserves
+drafts on edit conflicts. Properties have their own editor at `/properties/{title}`:
+aliases, categories and infobox entries are one-per-row add/remove controls, and File
+pages also edit their license/description/author/source there. Both editors save
+through `edit_page()`, so a property-only change is still an ordinary revision
+(ADR 0022). Moving a page from the browser calls `move_page()` and can leave a
+redirect. Template transclusion is applied before rendering. Linked uploaded files
+render through an image map, including `thumb` figures, `NNpx` widths and captions;
+broader navigation and non-numeric image sizing remain.
 
 ## Routes
 
@@ -42,7 +44,8 @@ uploaded files render through an image map, including `thumb` figures,
 | `/wiki/{title}` | `pages.page_view` | Read a page, canonicalize titles, `?oldid=` permalink, `?diff=` unified diff, and show its categories; a Category page separates subcategories and member pages |
 | `/wiki/File:{name}` | `pages.page_view` (file branch) | File facts, license/description metadata, rendered body, categories and download link; a file with no page keeps the facts view |
 | `/history/{title}` | `navigation.history_view` | Paginated revision history with permalinks |
-| `/edit/{title}` | `pages.edit_view` | Edit the main slot plus aliases, categories and infobox; File-namespace pages also expose license, description, author and source; creates a new Markdown page when the title is missing |
+| `/edit/{title}` | `pages.edit_view` | Edit only the main slot with a summary and minor flag; creates a new Markdown page when the title is missing |
+| `/properties/{title}` | `pages.properties_view` | Edit aliases, categories and infobox key/value rows; File pages also edit license, description, author and source |
 | `/move/{title}` | `pages.move_view` | Rename/swap a page, with an optional redirect; category moves revise member properties |
 | `/paragraphs/{title}` | `paragraphs.paragraphs_view` | Paragraph list, lock state and pending merge proposals |
 | `/paragraphs/{title}/lock` | `paragraphs.paragraph_lock_view` | Claim or release a paragraph lock |

@@ -1,7 +1,5 @@
 """Browser-facing page rendering, editing and canonical redirects."""
 
-import json
-
 from django.conf import settings
 from django.http import (
     Http404,
@@ -29,7 +27,7 @@ from apps.core.exceptions import (
 )
 from apps.core.namespaces import CATEGORY, FILE, MEDIAWIKI, namespace_name
 from apps.core.permissions import can, can_review_suppressed
-from apps.core.services.content import copy_properties, default_properties
+from apps.core.services.content import copy_properties
 from apps.core.services.diff import diff_revisions
 from apps.core.services.moves import move_page
 from apps.core.services.pages import create_page, edit_page
@@ -45,8 +43,8 @@ from apps.user.services.watchlist import is_watching, unwatch_page, watch_page
 from apps.template.services.transclusion import expand_templates
 
 from apps.interface.services.messages import ui
-from apps.webui.forms import EditPageForm, MovePageForm, UploadFileForm, split_list
-from apps.webui.links import wiki_edit_url, wiki_move_url
+from apps.webui.forms import EditPageForm, MovePageForm, PropertiesForm, UploadFileForm
+from apps.webui.links import wiki_edit_url, wiki_move_url, wiki_properties_url
 from apps.webui.seo import article_json_ld, plain_text_summary
 from common.hooks import apply_filters
 
@@ -195,6 +193,7 @@ def page_view(request, title: str) -> HttpResponse:
             "can_edit": can(request.user, "edit", page),
             "can_move": can(request.user, "move", page),
             "edit_url": wiki_edit_url(canonical_title),
+            "properties_url": wiki_properties_url(canonical_title),
             "move_url": wiki_move_url(canonical_title),
         },
     )
@@ -226,37 +225,20 @@ def edit_view(request, title: str) -> HttpResponse:
     if revision is None:
         raise Http404
     state = get_revision_state(revision)
-    current_properties = state[SlotRole.PROPERTIES].as_json()
-    is_file_page = page.namespace == FILE
     if request.method == "GET":
-        initial = {
-            "main": state[SlotRole.MAIN].text,
-            "base_revid": revision.pk,
-            **_properties_form_initial(current_properties),
-        }
-        if is_file_page:
-            initial.update(_file_form_initial(current_properties))
-        form = EditPageForm(initial=initial)
-        return _render_edit_form(request, canonical_title, form, file_page=is_file_page)
+        form = EditPageForm(initial={"main": state[SlotRole.MAIN].text, "base_revid": revision.pk})
+        return _render_edit_form(request, canonical_title, form)
 
     form = EditPageForm(request.POST)
     if not form.is_valid():
-        return _render_edit_form(request, canonical_title, form, status=400, file_page=is_file_page)
+        return _render_edit_form(request, canonical_title, form, status=400)
 
     try:
-        properties = _properties_from_form(
-            current_properties,
-            form,
-            include_infobox="infobox" in request.POST,
-        )
-        if is_file_page:
-            properties = _file_properties_from_form(properties, form)
         edit_page(
             page_id=page.pk,
             author=request.user,
             base_revid=form.cleaned_data["base_revid"],
             main=form.cleaned_data["main"],
-            properties=properties,
             comment=form.cleaned_data["comment"],
             minor=form.cleaned_data["minor"],
         )
@@ -265,35 +247,113 @@ def edit_view(request, title: str) -> HttpResponse:
             None,
             "This page changed while you were editing. Copy your text, reload, and compare.",
         )
-        return _render_edit_form(request, canonical_title, form, status=409, file_page=is_file_page)
+        return _render_edit_form(request, canonical_title, form, status=409)
     except (ContentValidationError, InvalidTitle, TitleConflict) as exc:
         form.add_error(None, getattr(exc, "message", str(exc)))
-        return _render_edit_form(request, canonical_title, form, status=400, file_page=is_file_page)
+        return _render_edit_form(request, canonical_title, form, status=400)
     except PermissionDenied:
         return HttpResponseForbidden(ui("You do not have permission to edit this page."))
 
     return HttpResponseRedirect(reverse("wiki-page", kwargs={"title": canonical_title}))
 
 
-def _properties_form_initial(properties: dict) -> dict[str, str]:
-    """Return edit-form initial values for the shared page properties."""
-    titles = properties.get("titles")
-    titles = titles if isinstance(titles, dict) else {}
-    aliases = titles.get("aliases")
-    aliases = aliases if isinstance(aliases, list) else []
-    categories = properties.get("categories")
-    categories = categories if isinstance(categories, list) else []
-    infobox = properties.get("infobox")
-    infobox = infobox if isinstance(infobox, dict) else {}
-    return {
-        "aliases": ", ".join(item for item in aliases if isinstance(item, str)),
-        "categories": ", ".join(_category_display(item) for item in categories if _is_text(item)),
-        "infobox": json.dumps(infobox, ensure_ascii=False, indent=2) if infobox else "",
-    }
+def properties_view(request, title: str) -> HttpResponse:
+    """Render and save the page's structured properties as an ordinary revision."""
+    if request.method not in ("GET", "POST"):
+        return HttpResponseNotAllowed(["GET", "POST"])
+
+    try:
+        resolution = resolve_title(title)
+    except (InvalidTitle, PageNotFound, RedirectLoop) as exc:
+        raise Http404 from exc
+
+    page = resolution.page
+    canonical_title = _full_title(
+        resolution.canonical_binding.namespace,
+        resolution.canonical_binding.display_title,
+    )
+    if request.method == "GET" and (resolution.is_alias or resolution.is_redirect):
+        return HttpResponsePermanentRedirect(wiki_properties_url(canonical_title))
+    if not can(request.user, "edit", page):
+        return HttpResponseForbidden(ui("You do not have permission to edit this page."))
+
+    revision = page.current_revision
+    if revision is None:
+        raise Http404
+    state = get_revision_state(revision)
+    properties = state[SlotRole.PROPERTIES].as_json()
+    is_file_page = page.namespace == FILE
+
+    if request.method == "GET":
+        form = PropertiesForm(
+            initial={"base_revid": revision.pk, **_file_property_initial(properties)}
+        )
+        return _render_properties_form(
+            request,
+            canonical_title,
+            form,
+            properties=properties,
+            file_page=is_file_page,
+        )
+
+    form = PropertiesForm(request.POST)
+    if not form.is_valid():
+        return _render_properties_form(
+            request,
+            canonical_title,
+            form,
+            properties=properties,
+            file_page=is_file_page,
+            posted=request.POST,
+            status=400,
+        )
+
+    try:
+        edit_page(
+            page_id=page.pk,
+            author=request.user,
+            base_revid=form.cleaned_data["base_revid"],
+            properties=_properties_from_cleaned(
+                properties,
+                form.cleaned_data,
+                is_file_page=is_file_page,
+            ),
+            comment=form.cleaned_data["comment"],
+            minor=form.cleaned_data["minor"],
+        )
+    except EditConflict:
+        form.add_error(
+            None,
+            "This page changed while you were editing. Reload and try again.",
+        )
+        return _render_properties_form(
+            request,
+            canonical_title,
+            form,
+            properties=properties,
+            file_page=is_file_page,
+            posted=request.POST,
+            status=409,
+        )
+    except (ContentValidationError, InvalidTitle, TitleConflict) as exc:
+        form.add_error(None, getattr(exc, "message", str(exc)))
+        return _render_properties_form(
+            request,
+            canonical_title,
+            form,
+            properties=properties,
+            file_page=is_file_page,
+            posted=request.POST,
+            status=400,
+        )
+    except PermissionDenied:
+        return HttpResponseForbidden(ui("You do not have permission to edit this page."))
+
+    return HttpResponseRedirect(reverse("wiki-page", kwargs={"title": canonical_title}))
 
 
-def _file_form_initial(properties: dict) -> dict[str, str]:
-    """Return edit-form initial values specific to a file description page."""
+def _file_property_initial(properties: dict) -> dict[str, str]:
+    """Return the file-metadata initial values for the property editor."""
     file_info = properties.get("file")
     file_info = file_info if isinstance(file_info, dict) else {}
     return {
@@ -304,34 +364,112 @@ def _file_form_initial(properties: dict) -> dict[str, str]:
     }
 
 
-def _properties_from_form(
-    properties: dict,
-    form: EditPageForm,
-    *,
-    include_infobox: bool,
-) -> dict:
-    """Merge the shared property fields into a copy of the current properties."""
+def _properties_from_cleaned(properties: dict, cleaned: dict, *, is_file_page: bool) -> dict:
+    """Build a complete properties object from the property editor's rows."""
     updated = copy_properties(properties)
     titles = updated.get("titles")
     if not isinstance(titles, dict):
         titles = {"primary": properties.get("titles", {}).get("primary", ""), "aliases": []}
         updated["titles"] = titles
-    titles["aliases"] = split_list(form.cleaned_data.get("aliases", ""))
-    updated["categories"] = split_list(form.cleaned_data.get("categories", ""))
-    if include_infobox:
-        updated["infobox"] = form.cleaned_data.get("infobox") or {}
+    titles["aliases"] = cleaned["aliases"]
+    updated["categories"] = cleaned["categories"]
+    updated["infobox"] = cleaned["infobox"]
+    if is_file_page:
+        updated = build_file_properties(
+            updated,
+            description=cleaned["description"],
+            license=cleaned["license"],
+            author=cleaned["author"],
+            source=cleaned["source"],
+        )
     return updated
 
 
-def _file_properties_from_form(properties: dict, form: EditPageForm) -> dict:
-    """Merge the file-page metadata fields into an already updated properties object."""
-    return build_file_properties(
-        properties,
-        description=form.cleaned_data["description"],
-        license=form.cleaned_data["license"],
-        author=form.cleaned_data["author"],
-        source=form.cleaned_data["source"],
-    )
+def _text_rows(values: list[str]) -> list[dict]:
+    """Return editable text rows plus blank rows for adding new values."""
+    rows = [{"value": value, "removed": False} for value in values if isinstance(value, str)]
+    rows.extend({"value": "", "removed": False} for _ in range(2))
+    return rows
+
+
+def _infobox_rows(infobox: dict) -> list[dict]:
+    """Return key/value rows plus blank rows for adding new entries."""
+    rows = [
+        {"key": key, "value": value, "removed": False}
+        for key, value in infobox.items()
+        if isinstance(key, str) and isinstance(value, str)
+    ]
+    rows.extend({"key": "", "value": "", "removed": False} for _ in range(2))
+    return rows
+
+
+def _posted_text_rows(post, field: str, remove_field: str) -> list[dict]:
+    """Return submitted text rows, preserving removed checkboxes for re-rendering."""
+    values = post.getlist(field)
+    removed = set(post.getlist(remove_field))
+    rows = [
+        {"value": value, "removed": str(index) in removed} for index, value in enumerate(values)
+    ]
+    rows.extend({"value": "", "removed": False} for _ in range(2))
+    return rows
+
+
+def _posted_infobox_rows(post) -> list[dict]:
+    """Return submitted infobox rows, preserving removed checkboxes."""
+    keys = post.getlist("infobox_key")
+    values = post.getlist("infobox_value")
+    removed = set(post.getlist("remove_infobox"))
+    rows = [
+        {"key": key, "value": value, "removed": str(index) in removed}
+        for index, (key, value) in enumerate(zip(keys, values))
+    ]
+    rows.extend({"key": "", "value": "", "removed": False} for _ in range(2))
+    return rows
+
+
+def _property_rows(properties: dict, *, posted=None) -> dict[str, list[dict]]:
+    """Return the alias, category and infobox rows for the property editor."""
+    titles = properties.get("titles")
+    titles = titles if isinstance(titles, dict) else {}
+    aliases = titles.get("aliases")
+    aliases = aliases if isinstance(aliases, list) else []
+    categories = properties.get("categories")
+    categories = categories if isinstance(categories, list) else []
+    infobox = properties.get("infobox")
+    infobox = infobox if isinstance(infobox, dict) else {}
+    if posted is not None:
+        return {
+            "alias_rows": _posted_text_rows(posted, "alias", "remove_alias"),
+            "category_rows": _posted_text_rows(posted, "category", "remove_category"),
+            "infobox_rows": _posted_infobox_rows(posted),
+        }
+    return {
+        "alias_rows": _text_rows([item for item in aliases if isinstance(item, str)]),
+        "category_rows": _text_rows(
+            [_category_display(item) for item in categories if _is_text(item)]
+        ),
+        "infobox_rows": _infobox_rows(infobox),
+    }
+
+
+def _render_properties_form(
+    request,
+    title: str,
+    form: PropertiesForm,
+    *,
+    properties: dict,
+    file_page: bool,
+    posted=None,
+    status: int = 200,
+) -> HttpResponse:
+    """Render the property editor with its row lists and current title."""
+    context = {
+        "title": title,
+        "form": form,
+        "file_page": file_page,
+        **_property_rows(properties, posted=posted),
+    }
+    return render(request, "webui/properties.html", context, status=status)
 
 
 def _render_edit_form(
@@ -340,13 +478,13 @@ def _render_edit_form(
     form: EditPageForm,
     *,
     status: int = 200,
-    file_page: bool = False,
+    page_exists: bool = True,
 ) -> HttpResponse:
-    """Render the edit form with its canonical title and supplied status."""
+    """Render the content editor with its canonical title and supplied status."""
     return render(
         request,
         "webui/edit.html",
-        {"title": title, "form": form, "file_page": file_page},
+        {"title": title, "form": form, "page_exists": page_exists},
         status=status,
     )
 
@@ -480,6 +618,7 @@ def _file_page_response(
             "can_edit": can(request.user, "edit", page),
             "can_move": can(request.user, "move", page),
             "edit_url": wiki_edit_url(canonical_title),
+            "properties_url": wiki_properties_url(canonical_title),
             "move_url": wiki_move_url(canonical_title),
             "watching": watching,
             "watch_action": "unwatch" if watching else "watch",
@@ -679,44 +818,36 @@ def _missing_edit_view(request, title: str) -> HttpResponse:
     if normalized.namespace == MEDIAWIKI and not can(request.user, "edit_interface"):
         return HttpResponseForbidden(ui("You do not have permission to edit the interface."))
 
-    is_file_page = normalized.namespace == FILE
-    blank_properties = default_properties(normalized.display)
     if request.method == "GET":
-        form = EditPageForm(
-            initial={
-                "main": "",
-                "base_revid": 0,
-                **_properties_form_initial(blank_properties),
-            }
-        )
-        return _render_edit_form(request, normalized.full_title, form, file_page=is_file_page)
+        form = EditPageForm(initial={"main": "", "base_revid": 0})
+        return _render_edit_form(request, normalized.full_title, form, page_exists=False)
 
     form = EditPageForm(request.POST)
     if not form.is_valid():
         return _render_edit_form(
-            request, normalized.full_title, form, status=400, file_page=is_file_page
+            request,
+            normalized.full_title,
+            form,
+            status=400,
+            page_exists=False,
         )
     try:
-        properties = _properties_from_form(
-            blank_properties,
-            form,
-            include_infobox="infobox" in request.POST,
-        )
-        if is_file_page:
-            properties = _file_properties_from_form(properties, form)
         create_page(
             title=normalized.display,
             namespace=normalized.namespace,
             main_content=form.cleaned_data["main"],
             author=request.user,
-            properties=properties,
             comment=form.cleaned_data["comment"],
             content_model=ContentModel.MARKDOWN,
         )
     except (ContentValidationError, InvalidTitle, TitleConflict) as exc:
         form.add_error(None, exc.message if hasattr(exc, "message") else str(exc))
         return _render_edit_form(
-            request, normalized.full_title, form, status=400, file_page=is_file_page
+            request,
+            normalized.full_title,
+            form,
+            status=400,
+            page_exists=False,
         )
     except PermissionDenied:
         return HttpResponseForbidden(ui("You do not have permission to create pages."))
@@ -730,18 +861,30 @@ def upload_view(request) -> HttpResponse:
     if not request.user.is_authenticated or not can(request.user, "upload"):
         return HttpResponseForbidden(ui("You do not have permission to upload files."))
 
-    context = {"form": UploadFileForm(), "max_bytes": settings.MAX_FILE_UPLOAD_BYTES}
     if request.method == "GET":
-        return render(request, "webui/upload.html", context)
+        return render(
+            request,
+            "webui/upload.html",
+            {
+                "form": UploadFileForm(),
+                "max_bytes": settings.MAX_FILE_UPLOAD_BYTES,
+                "category_rows": _text_rows([]),
+            },
+        )
 
     form = UploadFileForm(request.POST, request.FILES)
     if not form.is_valid():
         return render(
             request,
             "webui/upload.html",
-            {"form": form, "max_bytes": settings.MAX_FILE_UPLOAD_BYTES},
+            {
+                "form": form,
+                "max_bytes": settings.MAX_FILE_UPLOAD_BYTES,
+                "category_rows": _posted_text_rows(request.POST, "category", "remove_category"),
+            },
             status=400,
         )
+    categories = [value.strip() for value in request.POST.getlist("category") if value.strip()]
     try:
         file_record = upload_file(
             uploaded_file=form.cleaned_data["file"],
@@ -752,14 +895,18 @@ def upload_view(request) -> HttpResponse:
             license=form.cleaned_data["license"],
             author_text=form.cleaned_data["author"],
             source=form.cleaned_data["source"],
-            categories=split_list(form.cleaned_data["categories"]),
+            categories=categories,
         ).value
     except (FileConflict, ContentValidationError, InvalidTitle, TitleConflict) as exc:
         form.add_error(None, exc.message if hasattr(exc, "message") else str(exc))
         return render(
             request,
             "webui/upload.html",
-            {"form": form, "max_bytes": settings.MAX_FILE_UPLOAD_BYTES},
+            {
+                "form": form,
+                "max_bytes": settings.MAX_FILE_UPLOAD_BYTES,
+                "category_rows": _posted_text_rows(request.POST, "category", "remove_category"),
+            },
             status=400,
         )
     except PermissionDenied:

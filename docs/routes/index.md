@@ -75,7 +75,8 @@ See [API app](../apps/api/index.md) for request/response details.
 | GET | `/wiki/Special:AllMessages` (redirects to the message catalogue) |
 | GET | `/history/{title}` |
 | GET/POST | `/wiki/{title}?action=edit\|history\|watch` (MediaWiki compatibility) |
-| GET/POST | `/edit/{title}` (content and properties; creates when missing) |
+| GET/POST | `/edit/{title}` (content only; creates when missing) |
+| GET/POST | `/properties/{title}` (aliases, categories, infobox rows) |
 | GET/POST | `/move/{title}` (rename/swap with optional redirect) |
 | POST | `/watch/{title}` |
 | GET | `/paragraphs/{title}` |

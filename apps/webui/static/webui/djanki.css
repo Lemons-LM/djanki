@@ -1456,6 +1456,31 @@
     gap: var(--s4);
   }
 
+  .property-rows {
+    display: grid;
+    gap: var(--s2);
+    margin-block: var(--s2);
+  }
+
+  .property-row {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+  }
+
+  .property-row .input {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .property-row__remove {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s1);
+    white-space: nowrap;
+    font-size: var(--text-sm);
+  }
+
   .field {
     display: grid;
     gap: var(--s1);

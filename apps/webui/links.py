@@ -23,6 +23,11 @@ def wiki_move_url(title: str) -> str:
     return wiki_action_url("move", title)
 
 
+def wiki_properties_url(title: str) -> str:
+    """Return the property-editor URL for a title."""
+    return wiki_action_url("properties", title)
+
+
 def wiki_watch_url(title: str) -> str:
     """Return the watch-toggle URL for a title."""
     return wiki_action_url("watch", title)
