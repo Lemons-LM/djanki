@@ -221,5 +221,5 @@ __marimo__/
 # Local media uploads (dev/test)
 media/
 
-# Local
-hig/
+# Local (symlink to the Apple HIG reference checkout)
+hig
