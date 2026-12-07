@@ -8,7 +8,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 
 from apps.file.exceptions import FileConflict
-from apps.file.models import FileRevision
+from apps.file.models import File, FileRevision
 from apps.file.services.files import upload_file
 
 pytestmark = pytest.mark.django_db
@@ -189,3 +189,164 @@ def test_rebuild_file_usage_reports_and_repairs_drift(user):
     rebuild_file_usage_bindings()
     assert FileUsageBinding.objects.filter(page=page, released_at__isnull=True).count() == 1
     assert rebuild_file_usage_bindings(check_only=True).created == 0
+
+
+def _make_file(title: str) -> File:
+    """Create a File row without stored bytes for title-sync tests."""
+    from apps.file.models import File
+
+    return File.objects.create(
+        title=title,
+        namespace=6,
+        storage_key=f"uploads/{title}",
+        original_name=title,
+        mime_type="text/plain",
+        size=1,
+        sha1="0" * 40,
+    )
+
+
+def _make_description_page(file_record, author):
+    """Create the namespace-6 description page for a File row."""
+    from apps.core.services.content import default_properties
+    from apps.core.services.pages import create_page
+
+    return create_page(
+        title=file_record.title,
+        namespace=6,
+        main_content="",
+        author=author,
+        properties=default_properties(file_record.title),
+    ).value
+
+
+def test_property_edit_renames_file_title(user):
+    """Changing a description page's primary title renames the File row."""
+    from apps.core.services.content import copy_properties
+    from apps.core.services.pages import edit_page
+    from apps.core.services.revisions import get_revision_state
+
+    record = _make_file("Doc.txt")
+    page = _make_description_page(record, user)
+    state = get_revision_state(page.current_revision)
+    properties = copy_properties(state["properties"].as_json())
+    properties["titles"]["primary"] = "Renamed.txt"
+
+    edit_page(
+        page_id=page.pk,
+        author=user,
+        base_revid=page.current_revision_id,
+        properties=properties,
+    )
+
+    record.refresh_from_db()
+    assert record.title == "Renamed.txt"
+
+
+def test_conflicting_file_title_rolls_back_rename(user):
+    """Renaming onto another active file's title fails and changes nothing."""
+    from apps.core.exceptions import TitleConflict
+    from apps.core.services.content import copy_properties
+    from apps.core.services.pages import edit_page
+    from apps.core.services.revisions import get_revision_state
+
+    first = _make_file("First.txt")
+    _make_file("Second.txt")
+    page = _make_description_page(first, user)
+    state = get_revision_state(page.current_revision)
+    properties = copy_properties(state["properties"].as_json())
+    properties["titles"]["primary"] = "Second.txt"
+
+    with pytest.raises(TitleConflict):
+        edit_page(
+            page_id=page.pk,
+            author=user,
+            base_revid=page.current_revision_id,
+            properties=properties,
+        )
+
+    first.refresh_from_db()
+    assert first.title == "First.txt"
+    assert File.objects.filter(title="Second.txt").count() == 1
+
+
+def test_move_file_moves_description_page_and_leaves_redirect(user):
+    """Moving a file moves its description page and leaves a redirect."""
+    from apps.core.services.titles import resolve_title
+    from apps.file.services.description import description_page
+    from apps.file.services.files import move_file
+
+    record = _make_file("Old.txt")
+    _make_description_page(record, user)
+
+    moved = move_file(file_id=record.pk, new_title="New.txt", author=user).value
+
+    assert moved.title == "New.txt"
+    assert description_page("New.txt") is not None
+    assert resolve_title("File:Old.txt").is_redirect
+
+
+def test_ordinary_user_can_move_file(user):
+    """A member of the standard user group can rename a file."""
+    from django.contrib.auth.models import Group
+
+    from apps.file.services.files import move_file
+    from tests.factories import make_user
+
+    member = make_user(username="file-mover")
+    member.groups.add(Group.objects.get(name="user"))
+    record = _make_file("Crowd.txt")
+    _make_description_page(record, user)
+
+    moved = move_file(file_id=record.pk, new_title="Crowd Renamed.txt", author=member).value
+
+    assert moved.title == "Crowd Renamed.txt"
+
+
+def test_move_file_without_description_page_renames_row(user):
+    """A legacy file with no description page still renames its File row."""
+    from apps.file.services.files import move_file
+
+    record = _make_file("Bare.txt")
+
+    moved = move_file(file_id=record.pk, new_title="Bare Renamed.txt", author=user).value
+
+    assert moved.title == "Bare Renamed.txt"
+
+
+def test_move_page_on_file_page_updates_file_title(user):
+    """A direct page move also renames the File row."""
+    from apps.core.services.moves import move_page
+
+    record = _make_file("Direct.txt")
+    page = _make_description_page(record, user)
+
+    move_page(
+        page_id=page.pk,
+        new_title="Direct Renamed.txt",
+        author=user,
+        base_revid=page.current_revision_id,
+    )
+
+    record.refresh_from_db()
+    assert record.title == "Direct Renamed.txt"
+
+
+def test_move_page_swap_rejected_for_file_pages(user):
+    """File title swaps are not supported in this release."""
+    from apps.core.exceptions import InvalidTitle
+    from apps.core.services.moves import move_page
+
+    first = _make_file("Swap A.txt")
+    second = _make_file("Swap B.txt")
+    _make_description_page(first, user)
+    second_page = _make_description_page(second, user)
+
+    with pytest.raises(InvalidTitle):
+        move_page(
+            page_id=second_page.pk,
+            new_title="Swap A.txt",
+            author=user,
+            base_revid=second_page.current_revision_id,
+            conflict_policy="swap",
+        )

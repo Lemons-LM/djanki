@@ -14,14 +14,21 @@ from django.db import IntegrityError, transaction
 from django.db.models import QuerySet
 from django.utils.text import get_valid_filename
 
-from apps.core.exceptions import ContentValidationError, InvalidTitle, PermissionDenied
+from apps.core.exceptions import (
+    ContentValidationError,
+    InvalidTitle,
+    PermissionDenied,
+    RevisionStateError,
+)
 from apps.core.hooks import emit_operation
 from apps.core.namespaces import FILE as FILE_NAMESPACE
 from apps.core.permissions import can, require
+from apps.core.services.moves import move_page
 from apps.core.services.results import WriteResult
 from apps.core.titles import normalize_title
 from apps.file.exceptions import FileConflict, FileNotFound
 from apps.file.models import File, FileRevision
+from apps.file.services.description import description_page
 
 
 def _file_metadata(uploaded_file: UploadedFile) -> tuple[str, str, int]:
@@ -153,8 +160,14 @@ def upload_file(
 
 
 def move_file(*, file_id: int, new_title: str, author) -> WriteResult[File]:
-    """Move a file record to a new File-namespace title."""
-    require(author, "move_file")
+    """Move a file record, moving its description page when one exists.
+
+    Renaming follows page-move semantics, so it requires ``core.move_page`` and
+    ``core.edit_page``. A description page is moved with a redirect left behind;
+    the title-change projection renames the ``File`` row inside that transaction.
+    """
+    require(author, "move")
+    require(author, "edit")
     normalized = normalize_title(new_title, FILE_NAMESPACE)
     if normalized.namespace != FILE_NAMESPACE:
         raise InvalidTitle("Files must remain in the File namespace")
@@ -175,15 +188,29 @@ def move_file(*, file_id: int, new_title: str, author) -> WriteResult[File]:
             ):
                 raise FileConflict(details={"title": normalized.full_title})
             old_title = file_record.title
-            file_record.title = normalized.display
-            file_record.save(update_fields=["title"])
+            page = description_page(old_title)
+            if page is not None:
+                if page.current_revision_id is None:
+                    raise RevisionStateError("The description page has no current revision")
+                move_page(
+                    page_id=page.pk,
+                    new_title=normalized.display,
+                    author=author,
+                    base_revid=page.current_revision_id,
+                    reason=f"Moved file to {normalized.display}",
+                    create_redirect=True,
+                )
+                file_record.refresh_from_db()
+            else:
+                file_record.title = normalized.display
+                file_record.save(update_fields=["title"])
             emit_operation(
                 "file.moved",
                 target_type="file",
                 target_id=file_record.pk,
                 actor=author,
-                target_title=normalized.full_title,
-                details={"old_title": old_title, "new_title": normalized.display},
+                target_title=file_record.title,
+                details={"old_title": old_title, "new_title": file_record.title},
             )
             return WriteResult(file_record)
     except IntegrityError as exc:

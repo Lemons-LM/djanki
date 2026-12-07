@@ -20,7 +20,7 @@ from apps.core.hooks import emit_operation
 from apps.core.models.page import Page
 from apps.core.models.revision import Revision
 from apps.core.models.title_binding import TitleBinding
-from apps.core.namespaces import CATEGORY
+from apps.core.namespaces import CATEGORY, FILE
 from apps.core.permissions import can_reuse_current_content, require
 from apps.core.projections import notify_category_titles_changed
 from apps.core.services.content import (
@@ -237,6 +237,8 @@ def move_page(
         conflict = _find_conflicting_binding(page, new_norm.key)
         if conflict is not None:
             if conflict_policy == "swap":
+                if page.namespace == FILE:
+                    raise InvalidTitle("File title swaps are not supported")
                 return WriteResult(
                     _swap_titles(
                         moved_page=page,
