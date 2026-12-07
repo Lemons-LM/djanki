@@ -336,8 +336,8 @@ File/Page title drift, exiting non-zero when anything is found.
 - Description pages inherit page protection and paragraph-lock machinery. This is
   acceptable; binary uploads remain governed by file permissions.
 - File/page title drift is now a correctness invariant; the title-change handler
-  and the DB unique constraints are the backstops, and `backfill_file_pages
-  --check` reports drift operationally.
+  and the DB unique constraints are the backstops, and
+  `backfill_file_pages --check` reports drift operationally.
 - The permission model changes on purpose: renaming a file now follows page-move
   semantics, so ordinary editors can rename files and aliases. `file.move_file`
   is deprecated but stays declared to avoid an unnecessary permission-row
@@ -351,4 +351,3 @@ File/Page title drift, exiting non-zero when anything is found.
   reuses the per-render parse cache.
 - Command flag spelling and output format for `backfill_file_pages`.
 - License preset list contents beyond the five named above.
-</content>
