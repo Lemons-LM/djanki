@@ -50,8 +50,12 @@ that is a real page joins with the existing category machinery for free.
 - `Special:UncategorizedFiles` lists active files whose description page has no
   active category (including files with no description page).
 - Moving a file keeps its description page and title in sync in both directions.
+- Ordinary editors can rename files and add file aliases, using the same
+  page-move/edit permissions as any page. Aliases resolve for URLs and for
+  `[[File:...]]` inclusion, and file-usage projections follow them.
 - An idempotent backfill command creates description pages for existing files.
 - Docs and an ADR; no new database migration for the binary metadata.
+- Storage keeps opaque UUID keys and gains explicit serving-safety tests.
 
 ## Non-goals
 
@@ -63,6 +67,7 @@ that is a real page joins with the existing category machinery for free.
 - Fixing links to old file titles after a move (pre-existing limitation).
 - Search ranking changes; description pages become searchable as ordinary pages.
 - MediaWiki `Special:UploadWizard`, license templates or a license taxonomy.
+- Content-addressed storage or cross-file blob deduplication; see Storage.
 
 ## Anti-goals
 
@@ -112,15 +117,55 @@ preserved). Missing `file` or empty strings are valid.
 Invariant: an active description page title and its `File.title` are equal
 (within namespace 6 normalization), maintained by upload, move and backfill.
 
+File aliases are the description page's `properties.titles.aliases`, so they use
+the existing alias machinery: `/wiki/File:Alias` 301s to the primary title, and a
+conflict check keeps aliases from stealing another page's title. File inclusion
+and usage projections resolve an alias or redirect to the primary description
+page, then to its `File` row, so `[[File:Alias]]` renders the same image as
+`[[File:Primary]]` and counts toward the same usage.
+
+Description-page lookup is: the active **primary** `TitleBinding` for the file
+title, whose page is not a redirect and not deleted. A redirect or an alias at
+that title is not a description page. When the title is occupied by one:
+
+- an upload that supplies page fields fails with `TitleConflict`; an upload with
+  no page fields succeeds and the file simply has no description page;
+- `backfill_file_pages` skips the title and reports it;
+- `move_file` renames only the `File` row and leaves the occupying page alone.
+
+### Storage and serving safety
+
+The storage key stays an opaque `uploads/<uuid4hex>` path: it contains no user
+input and no extension, so a web server that accidentally serves the storage
+root has no filename-derived handler to invoke. That, not hashing, is the RCE
+defence. MediaWiki's hash-sharded `images/a/ab/Name.ext` layout exists for
+deduplication and immutable versioning and is safe only because that directory is
+configured not to execute scripts.
+
+Content addressing (`uploads/<sha1>`) is rejected for this round: `FileRevision`
+has a unique `storage_key`, so sharing blobs needs reference counting and a GC
+before replaced versions can be deleted. `File.sha1` already supports duplicate
+reporting without touching storage layout.
+
+Additional hardening in this work:
+
+- `SECURE_CONTENT_TYPE_NOSNIFF = True` is set explicitly in `base.py`/`prod.py`.
+- Downloads keep `application/octet-stream` plus `Content-Disposition:
+  attachment`; inline responses stay limited to the raster allowlist.
+- A security regression test uploads HTML/SVG/PHP-named and HTML-content files
+  and asserts they are never returned with an active content type.
+- Docs state that `MEDIA_ROOT` must not be web-served by the production front
+  end; downloads go through the API only.
+
 ### Upload
 
 `upload_file()` gains optional `main`, `description`, `license`, `author_text`,
 `source` and `categories` arguments:
 
-- On a new file (no existing `File` row), after creating the `File` row in the
-  same transaction, create the description page via
-  `core.services.pages.create_page` with Markdown main content (empty by default)
-  and the `file`/`categories` properties.
+- On a new file, or on a version upload whose title has no description page yet,
+  after creating/reusing the `File` row in the same transaction, create the
+  description page via `core.services.pages.create_page` with Markdown main
+  content (empty by default) and the `file`/`categories` properties.
 - If a description page already exists at that title, leave it untouched (the
   upload is a binary version change, not a metadata overwrite).
 - Page creation needs `core.edit`. If the uploader lacks it and supplied any
@@ -150,12 +195,14 @@ Web `UploadFileForm` adds `license` (text input with a `<datalist>` of presets),
 
 ### Editing
 
-- `EditPageForm` gains optional `description`, `license`, `author`, `source` and
-  `categories` fields, rendered only when the edited page is in namespace 6.
+- `EditPageForm` gains optional `description`, `license`, `author`, `source`,
+  `categories` and `aliases` fields, rendered only when the edited page is in
+  namespace 6. The aliases field edits `properties.titles.aliases` and needs only
+  `core.edit_page`, which every signed-in group has.
 - `edit_view` merges those fields into the current properties (preserving
   `titles`, `redirect`, `infobox` and unknown keys) and calls `edit_page` with
-  main + properties in one revision. Existing category synchronization then runs
-  as usual.
+  main + properties in one revision. Existing title and category
+  synchronization then runs as usual.
 - Creating a description page for an existing file continues to work through
   `/edit/File:X` (`_missing_edit_view`); its form now exposes the same fields.
 - License values are free strings; the UI offers presets
@@ -174,49 +221,71 @@ Web `UploadFileForm` adds `license` (text input with a `<datalist>` of presets),
 - `Special:UncategorizedPages` already filters namespace 0, so file pages do not
   pollute it.
 
-### Moves
+### Moves and aliases
 
 - Add a page-title-change callback to `apps.core.projections`
   (`register_page_title_handler` + `notify_page_title_changed`), mirroring
-  `notify_category_titles_changed`.
-  `move_page` calls it after a successful move; the file app registers a handler
-  (`apps/file/projections.py::sync_file_title`) that renames the matching `File`
-  row. A conflicting `File` title raises `TitleConflict`, rolling back the move.
+  `notify_category_titles_changed`. It is called from `sync_title_bindings` after
+  a primary-title change, not only from `move_page`, so an ordinary property edit
+  (web or REST) that changes the primary title also stays in sync. The file app
+  registers a handler (`apps/file/projections.py::sync_file_title`) that renames
+  the matching `File` row; a conflicting `File` title raises `TitleConflict` and
+  rolls the revision back.
+- Renaming follows page-move semantics: `core.move_page` + `core.edit_page`
+  (every signed-in group already holds both). The file-specific `move_file`
+  permission stops being a gate; it stays declared on `File.Meta.permissions` for
+  compatibility, but `PERMISSION_MAP["move_file"]` and `MW_RIGHTS["movefile"]`
+  map to `core.move_page`, and the docs mark it deprecated.
 - `move_file()`:
-  1. requires `file.move_file`;
+  1. requires `core.move_page` + `core.edit_page`;
   2. rejects a title already used by an active `File`;
-  3. if the file has an active description page, calls `move_page` (which needs
-     `core.move_page` + `core.edit_page`) with the page's current revision and
-     `create_redirect=True`; the registered handler updates `File.title`;
-  4. if there is no description page, updates `File.title` directly as today;
+  3. if the file has an active, non-redirect description page, calls `move_page`
+     with the page's current revision and `create_redirect=True`; the registered
+     handler updates `File.title`;
+  4. if there is no description page, updates `File.title` directly;
   5. emits `file.moved` in both cases.
 - `move_page(conflict_policy="swap")` raises `InvalidTitle` for namespace 6.
 - A direct `move_page` on a description page also updates `File.title` through
-  the handler; if the file row is missing (description page for a never-uploaded
+  the handler; if the file row is missing (a description page for a never-uploaded
   title) the handler no-ops.
+- File aliases are ordinary page aliases: the edit form exposes them, URL
+  resolution 301s, and a shared file-name resolver (`resolve_file_names()` in
+  `apps.file`) resolves active title bindings—including aliases and
+  redirects—to the primary `File`. `image_url_map()`, the file-usage projection
+  and MediaWiki `prop=imageinfo` use it, so aliases render and count as usage.
 
 ### Delete and restore
 
 Deleting a description page uses the existing `delete_page` (releases category
 bindings, restores normally). The `File` row and download stay available; the
-page falls back to the facts-only view. Documented as the current policy.
+page falls back to the facts-only view. A soft-deleted description page counts as
+absent for upload/backfill, which create a fresh page (new history) rather than
+restoring it. Restoring after the file was renamed creates title drift; the
+system does not auto-reconcile it, and `backfill_file_pages --check` reports it.
 
 ### Backfill
 
-`manage.py backfill_file_pages [--user <username>] [--dry-run]` creates a
-description page (empty Markdown main, standard properties) for every active
-`File` without one, using the given actor (default: the earliest active
-superuser; error when none exists). Idempotent. Not wired into migrations.
+`manage.py backfill_file_pages [--user <username>] [--dry-run] [--check]`
+creates a description page (empty Markdown main, standard properties) for every
+active `File` without one, using the given actor (default: the earliest active
+superuser; error when none exists). It is idempotent, not wired into migrations,
+and `--check` performs no writes: it reports files without description pages and
+File/Page title drift, exiting non-zero when anything is found.
 
 ### MediaWiki compatibility
 
-- `prop=categories` works for `File:` titles once a description page exists
-  because the adapter reads the resolved page's properties; files without a
-  description page keep returning the existing missing/empty result.
+- `prop=categories` works for `File:` titles once a description page exists.
+  The `_query` File fast path merges page-derived props (`categories`, `info`,
+  `revisions`/content when requested) with file props, so
+  `prop=imageinfo|categories` includes both. A File title with no description
+  page returns a MediaWiki-style `missing` entry for page props instead of a 404;
+  `imageinfo`/`fileusage` keep their current file-only behaviour.
+- `prop=imageinfo` resolves alias and redirect File titles through the shared
+  file-name resolver before looking up the `File` row.
 - `action=parse` and `prop=revisions` work on description pages automatically.
 - `action=edit` remains restricted to wikitext pages, so Markdown description
   pages are not editable through the adapter (same as any Markdown page).
-- `prop=imageinfo`, `list=allimages`, file usage and downloads are unchanged.
+- `list=allimages`, downloads and the file-usage shape are unchanged.
 
 ## Testing
 
@@ -231,19 +300,30 @@ superuser; error when none exists). Idempotent. Not wired into migrations.
 - A category page lists a categorized file page; `Special:UncategorizedFiles`
   includes uncategorized files (with and without description pages) and excludes
   categorized ones.
+- An ordinary signed-in user (no special grants) can rename a file page and add
+  an alias; the alias URL 301s, `[[File:Alias]]` renders through
+  `image_url_map()`, and file-usage rows attribute to the primary title.
 - `move_file` renames the Page, leaves a redirect, and updates `File.title`;
-  `move_page` on a File page updates `File.title`; a conflicting file title makes
-  the move fail; swap is rejected.
-- `backfill_file_pages` creates missing pages, is idempotent, and `--dry-run`
-  writes nothing.
+  `move_page` on a File page updates `File.title`; a property edit that changes
+  the primary title also updates `File.title`; a conflicting file title makes the
+  write fail; swap is rejected.
+- `backfill_file_pages` creates missing pages, is idempotent, `--dry-run` writes
+  nothing, and `--check` reports File/Page title drift with a non-zero exit.
 - Deleting a description page leaves the file downloadable and the facts view
   reachable.
+- Storage safety: HTML/SVG/PHP-named files and HTML-content files are served
+  only as `application/octet-stream` attachments (or inline raster allowlist
+  when genuinely a raster type), never with an executable/active content type,
+  and `X-Content-Type-Options: nosniff` is present.
 
 ## Documentation
 
 - ADR 0021 (file description pages and the File/Page title invariant).
 - `docs/apps/file/index.md`, `docs/apps/webui/index.md`,
   `docs/apps/special/index.md`, `docs/apps/api/index.md`, `docs/routes/index.md`.
+- Document the storage layout and serving rules (`MEDIA_ROOT` not web-served,
+  opaque extensionless keys, attachment/allowlist responses) and the deprecated
+  `file.move_file` permission.
 - Remove the file-categories item from `docs/todo.md` and note it in
   `docs/arch/mw-feature-survey.md`.
 - Regenerate `apps/interface/contracts/messages.json` for new `{% ui %}` keys.
@@ -255,16 +335,20 @@ superuser; error when none exists). Idempotent. Not wired into migrations.
   behavior, but any accidental namespace-6 pages will change appearance.
 - Description pages inherit page protection and paragraph-lock machinery. This is
   acceptable; binary uploads remain governed by file permissions.
-- File/page title drift is now a correctness invariant; the move handler and the
-  DB unique constraints are the backstops.
-- `move_file` now needs page move/edit rights when a description page exists; API
-  clients with only `file.move_file` will receive a permission error.
+- File/page title drift is now a correctness invariant; the title-change handler
+  and the DB unique constraints are the backstops, and `backfill_file_pages
+  --check` reports drift operationally.
+- The permission model changes on purpose: renaming a file now follows page-move
+  semantics, so ordinary editors can rename files and aliases. `file.move_file`
+  is deprecated but stays declared to avoid an unnecessary permission-row
+  migration; no seeded group ever had it, so no user loses an ability.
 
 ## Decisions left to the builder
 
 - Exact copy and layout of the file infobox and the "no file uploaded" notice.
-- Whether `FileSerializer` reports file metadata summary by reading the current
-  description page in one extra query or via a small selector (prefer the selector).
+- How `resolve_file_names()` batches alias/redirect resolution (one binding query
+  for the normalized keys plus one for their primary bindings) and whether it
+  reuses the per-render parse cache.
 - Command flag spelling and output format for `backfill_file_pages`.
 - License preset list contents beyond the five named above.
 </content>
