@@ -32,7 +32,7 @@ Legend:
 | Diffs | Wikitext diff, rendered diff, mobile diff | **Partial**: unified text and semantic property diffs; rendered diff is a **Gap** |
 | Categories | Category pages, sort keys, hidden categories, tracking categories | **Partial**: category projection and member listings; sort keys, hidden/tracking categories are **Gaps** |
 | Templates | Transclusion, parameters, parser functions, Lua | **Partial**: bounded transclusion and core parser functions; Lua is **Out of scope** (documented future goal) |
-| Files | Upload, description pages, image maps, thumbnails, file history, usage | **Implemented** for storage, metadata, revisions, usage and thumbnails; file categories and non-numeric image sizing are **Gaps** |
+| Files | Upload, description pages, licenses, categories, image maps, thumbnails, file history, usage | **Implemented** for storage, metadata, revisions, usage, thumbnails, description pages and file categories; non-numeric image sizing is a **Gap** |
 | Search | Full-text search, namespace filters, did-you-mean, prefix search | **Partial**: revision-synced search, prefix search and namespace-aware results; suggestions are a **Gap** |
 | Interlanguage links | Language links and language selector | **Gap** (interface language switching exists) |
 | Interface messages | `MediaWiki:` namespace, `editinterface`, language subpages, `Common.css`/`Common.js` | **Implemented** (ADR 0019); Sidebar/gadgets and plural override syntax are **Gaps** |
@@ -274,7 +274,7 @@ Still deferred, and deliberately documented rather than half-built:
 - Watchlist email notifications and a notification subsystem.
 - Partial blocks, `noemail`, talk-page block exceptions, hide-user and block IDs.
 - User renaming, 2FA, CentralAuth, Echo, Gadgets, AbuseFilter, CheckUser.
-- Scribunto/Lua, full parser parity and file categories remain as recorded in
+- Scribunto/Lua and full parser parity remain as recorded in
   `docs/todo.md`.
 
 ## 12. Sources

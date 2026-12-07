@@ -45,9 +45,12 @@ def description_page(title: str) -> Page | None:
 def description_properties(file) -> dict:
     """Return a file's description-page properties, or an empty dict."""
     page = description_page(file.title)
-    if page is None or page.current_revision_id is None:
+    if page is None:
         return {}
-    return get_revision_state(page.current_revision)["properties"].as_json()
+    revision = page.current_revision
+    if revision is None:
+        return {}
+    return get_revision_state(revision)["properties"].as_json()
 
 
 def file_description_properties(file) -> dict[str, str]:

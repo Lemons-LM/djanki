@@ -99,10 +99,10 @@ def test_mediawiki_imageinfo_accepts_aliases(user, settings, tmp_path):
     )
     page = description_page(upload.data["title"])
     assert page is not None
-    properties = copy_properties(
-        get_revision_state(page.current_revision)["properties"].as_json()
-    )
+    assert page.current_revision is not None
+    properties = copy_properties(get_revision_state(page.current_revision)["properties"].as_json())
     properties["titles"]["aliases"] = ["Alias.png"]
+    assert page.current_revision_id is not None
     edit_page(
         page_id=page.pk,
         author=user,

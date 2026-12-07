@@ -183,7 +183,7 @@ The old inline fields (`is_blocked`, `block_page`, `block_date_start`,
 | --- | --- |
 | `core.SiteConfig` | `read`, `edit_interface`, `edit_content_model`, `import_data`, `export_data` |
 | `core.Page` | `edit_page`, `move_page`, `protect_page`, `suppress_page` |
-| `file.File` | `upload_file`, `move_file`, plus Django's built-in `delete_file` |
+| `file.File` | `upload_file`, plus Django's built-in `delete_file`; `move_file` is declared for compatibility but deprecated — renames use `core.move_page` + `core.edit_page` |
 | `user.WikiUser` | `block_user`, `unblock_user`, `change_user_rights`, `send_email`, `bot` |
 
 Django also creates the standard `add_*`, `change_*`, `delete_*`, `view_*`

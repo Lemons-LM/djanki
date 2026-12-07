@@ -218,7 +218,6 @@ measurement; they are not commitments to the current release:
   currently implements the modules listed in [the API docs](apps/api/index.md);
   expanding it is a future goal.
 - **Non-class/id table attributes** and non-numeric image sizing.
-- **File categories** (`未分类的文件`).
 - **Go read/gateway tier.** A future goal to evaluate when profiling shows origin
   read QPS or framework CPU justifies it (ADR 0014).
 - **Core implementation-language rewrite.** A long-term future goal, not scheduled.

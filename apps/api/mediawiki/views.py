@@ -156,9 +156,7 @@ class MediaWikiActionView(APIView):
                             "pages": {
                                 "-1": {
                                     "ns": file_namespace,
-                                    "title": _full_title(
-                                        normalized.display, file_namespace
-                                    ),
+                                    "title": _full_title(normalized.display, file_namespace),
                                     "missing": "",
                                 }
                             }

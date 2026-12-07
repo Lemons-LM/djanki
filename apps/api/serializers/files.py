@@ -90,7 +90,11 @@ class FileUploadSerializer(serializers.Serializer):
     )
     license = serializers.CharField(required=False, allow_blank=True, default="", max_length=100)
     author = serializers.CharField(required=False, allow_blank=True, default="", max_length=255)
-    source = serializers.CharField(required=False, allow_blank=True, default="", max_length=255)
+    # ``source`` is a legitimate input field name, but django-stubs also treats it
+    # as DRF's ``Field.source`` attribute.
+    source = serializers.CharField(  # type: ignore[assignment]
+        required=False, allow_blank=True, default="", max_length=255
+    )
     categories = serializers.ListField(
         child=serializers.CharField(max_length=255),
         required=False,

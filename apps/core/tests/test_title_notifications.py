@@ -21,10 +21,12 @@ def test_title_handler_receives_primary_rename(monkeypatch):
     )
     author = make_user(username="title-author", superuser=True)
     page = make_page(title="Old Name", author=author)
+    assert page.current_revision is not None
     state = get_revision_state(page.current_revision)
     properties = copy_properties(state["properties"].as_json())
     properties["titles"]["primary"] = "New Name"
 
+    assert page.current_revision_id is not None
     edit_page(
         page_id=page.pk,
         author=author,
@@ -45,10 +47,12 @@ def test_title_handler_not_called_for_alias_only_change(monkeypatch):
     )
     author = make_user(username="alias-author", superuser=True)
     page = make_page(title="Stable Name", author=author)
+    assert page.current_revision is not None
     state = get_revision_state(page.current_revision)
     properties = copy_properties(state["properties"].as_json())
     properties["titles"]["aliases"] = ["Alt Name"]
 
+    assert page.current_revision_id is not None
     edit_page(
         page_id=page.pk,
         author=author,

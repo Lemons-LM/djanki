@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from apps.core.exceptions import InvalidTitle
+from apps.core.models.page import Page
 from apps.core.models.title_binding import TitleBinding
 from apps.core.namespaces import FILE
 from apps.core.titles import normalize_title
@@ -27,24 +28,18 @@ def resolve_file_names(names: list[str]) -> dict[str, File]:
     if not keys:
         return {}
 
-    bindings = TitleBinding.objects.select_related(
-        "page", "page__redirect_target"
-    ).filter(
+    bindings = TitleBinding.objects.select_related("page", "page__redirect_target").filter(
         namespace=FILE,
         normalized_title__in=list(keys),
         released_at__isnull=True,
     )
     page_by_key = {binding.normalized_title: binding.page for binding in bindings}
 
-    final_pages: dict[str, object] = {}
+    final_pages: dict[str, Page] = {}
     for key, page in page_by_key.items():
         seen: set[int] = set()
         current = page
-        while (
-            current.redirect_target_id is not None
-            and current.pk not in seen
-            and len(seen) < 5
-        ):
+        while current.redirect_target_id is not None and current.pk not in seen and len(seen) < 5:
             seen.add(current.pk)
             target = current.redirect_target
             if target is None:
@@ -62,9 +57,7 @@ def resolve_file_names(names: list[str]) -> dict[str, File]:
         )
     }
     titles = {
-        primary_by_page[page.pk]
-        for page in final_pages.values()
-        if page.pk in primary_by_page
+        primary_by_page[page.pk] for page in final_pages.values() if page.pk in primary_by_page
     }
     files_by_title = {
         file.title: file

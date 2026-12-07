@@ -228,10 +228,12 @@ def test_property_edit_renames_file_title(user):
 
     record = _make_file("Doc.txt")
     page = _make_description_page(record, user)
+    assert page.current_revision is not None
     state = get_revision_state(page.current_revision)
     properties = copy_properties(state["properties"].as_json())
     properties["titles"]["primary"] = "Renamed.txt"
 
+    assert page.current_revision_id is not None
     edit_page(
         page_id=page.pk,
         author=user,
@@ -253,10 +255,12 @@ def test_conflicting_file_title_rolls_back_rename(user):
     first = _make_file("First.txt")
     _make_file("Second.txt")
     page = _make_description_page(first, user)
+    assert page.current_revision is not None
     state = get_revision_state(page.current_revision)
     properties = copy_properties(state["properties"].as_json())
     properties["titles"]["primary"] = "Second.txt"
 
+    assert page.current_revision_id is not None
     with pytest.raises(TitleConflict):
         edit_page(
             page_id=page.pk,
@@ -321,6 +325,7 @@ def test_move_page_on_file_page_updates_file_title(user):
     record = _make_file("Direct.txt")
     page = _make_description_page(record, user)
 
+    assert page.current_revision_id is not None
     move_page(
         page_id=page.pk,
         new_title="Direct Renamed.txt",
@@ -368,6 +373,7 @@ def test_upload_with_metadata_creates_description_page(user, tmp_path):
 
     page = description_page(record.title)
     assert page is not None
+    assert page.current_revision is not None
     properties = get_revision_state(page.current_revision)["properties"].as_json()
     assert properties["file"]["license"] == "CC-BY-4.0"
     assert properties["categories"] == ["Manuals"]
@@ -420,6 +426,7 @@ def test_version_upload_with_metadata_creates_missing_description_page(user, tmp
 
     page = description_page(updated.title)
     assert page is not None
+    assert page.current_revision is not None
     properties = get_revision_state(page.current_revision)["properties"].as_json()
     assert properties["file"]["description"] == "Now described"
     assert updated.revision_count == 2
@@ -449,6 +456,7 @@ def test_version_upload_leaves_existing_description_page_untouched(user, tmp_pat
 
     page.refresh_from_db()
     assert page.current_revision_id == first_revision_id
+    assert page.current_revision is not None
     properties = get_revision_state(page.current_revision)["properties"].as_json()
     assert properties["file"]["description"] == "First description"
 
@@ -472,10 +480,10 @@ def test_alias_resolves_for_inclusion_and_usage(user, tmp_path):
         ).value
     page = description_page(record.title)
     assert page is not None
-    properties = copy_properties(
-        get_revision_state(page.current_revision)["properties"].as_json()
-    )
+    assert page.current_revision is not None
+    properties = copy_properties(get_revision_state(page.current_revision)["properties"].as_json())
     properties["titles"]["aliases"] = ["Alias.png"]
+    assert page.current_revision_id is not None
     edit_page(
         page_id=page.pk,
         author=user,
@@ -483,9 +491,7 @@ def test_alias_resolves_for_inclusion_and_usage(user, tmp_path):
         properties=properties,
     )
 
-    host = create_page(
-        title="Alias Host", main_content="[[File:Alias.png]]", author=user
-    ).value
+    host = create_page(title="Alias Host", main_content="[[File:Alias.png]]", author=user).value
     client = Client()
     client.force_login(user)
 

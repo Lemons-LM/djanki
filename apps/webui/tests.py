@@ -911,6 +911,7 @@ def test_upload_form_stores_file_metadata(user, settings, tmp_path):
     record = File.objects.get(title="Browser Metadata.txt")
     page = description_page(record.title)
     assert page is not None
+    assert page.current_revision is not None
     properties = get_revision_state(page.current_revision)["properties"].as_json()
     assert properties["file"]["license"] == "CC0-1.0"
     assert properties["file"]["description"] == "From browser"
@@ -1012,6 +1013,7 @@ def test_deleted_description_page_falls_back_to_facts(user, settings, tmp_path):
     ).value
     page = description_page(record.title)
     assert page is not None
+    assert page.current_revision_id is not None
     delete_page(page_id=page.pk, author=user, base_revid=page.current_revision_id)
     client = Client()
     client.force_login(user)
@@ -1065,6 +1067,7 @@ def test_edit_file_page_updates_metadata_and_aliases(user, settings, tmp_path):
 
     assert response.status_code == 302
     page.refresh_from_db()
+    assert page.current_revision is not None
     properties = get_revision_state(page.current_revision)["properties"].as_json()
     assert properties["titles"]["aliases"] == ["Doc Alias"]
     assert properties["categories"] == ["Manuals", "Guides"]
@@ -1113,6 +1116,7 @@ def test_file_page_property_only_edit_creates_revision(user, settings, tmp_path)
     assert response.status_code == 302
     page.refresh_from_db()
     assert page.current_revision_id != first_revision_id
+    assert page.current_revision is not None
     properties = get_revision_state(page.current_revision)["properties"].as_json()
     assert properties["file"]["license"] == "CC-BY-4.0"
 
@@ -1138,7 +1142,7 @@ def test_create_file_description_page_for_existing_file(user, settings, tmp_path
 
     get_response = client.get("/edit/File:New.txt")
     assert get_response.status_code == 200
-    assert b"name=\"aliases\"" in get_response.content
+    assert b'name="aliases"' in get_response.content
 
     response = client.post(
         "/edit/File:New.txt",
@@ -1158,6 +1162,7 @@ def test_create_file_description_page_for_existing_file(user, settings, tmp_path
     assert response.status_code == 302
     page = description_page("New.txt")
     assert page is not None
+    assert page.current_revision is not None
     properties = get_revision_state(page.current_revision)["properties"].as_json()
     assert properties["titles"]["aliases"] == ["New Alias"]
     assert properties["categories"] == ["Manuals"]

@@ -36,9 +36,9 @@ before rendering. Linked uploaded files render through an image map, including `
 | `/special/group-rights/` | `special_users.group_rights_view` | Group × permission matrix |
 | `/special/block/` / `/special/unblock/` | `special_users.block_view` / `unblock_view` | Place or lift a block |
 | `/wiki/{title}` | `pages.page_view` | Read a page, canonicalize titles, `?oldid=` permalink, `?diff=` unified diff |
-| `/wiki/File:{name}` | `pages.page_view` (`_file_view`) | File description page with metadata and download link |
+| `/wiki/File:{name}` | `pages.page_view` (file branch) | File facts, license/description infobox, rendered body, categories and download link; a file with no page keeps the facts view |
 | `/history/{title}` | `navigation.history_view` | Paginated revision history with permalinks |
-| `/edit/{title}` | `pages.edit_view` | Edit the main slot; creates a new Markdown page when the title is missing |
+| `/edit/{title}` | `pages.edit_view` | Edit the main slot; File-namespace pages also expose license, description, author, source, categories and aliases; creates a new Markdown page when the title is missing |
 | `/paragraphs/{title}` | `paragraphs.paragraphs_view` | Paragraph list, lock state and pending merge proposals |
 | `/paragraphs/{title}/lock` | `paragraphs.paragraph_lock_view` | Claim or release a paragraph lock |
 | `/paragraphs/{title}/edit` | `paragraphs.paragraph_edit_view` | Submit a paragraph modification or deletion |
@@ -50,7 +50,7 @@ before rendering. Linked uploaded files render through an image map, including `
 | `/search/` | `navigation.search_view` | Search form and paginated current-revision results |
 | `/watchlist/` | `navigation.watchlist_view` | Recent changes to the signed-in user's watched pages |
 | `/watchlist/pages/` | `navigation.watchlist_pages_view` | Plain list of watched pages |
-| `/upload/` | `pages.upload_view` | Upload a file and open its description page |
+| `/upload/` | `pages.upload_view` | Upload a file with optional license, description, author, source and categories, then open its description page |
 | `/wiki/Category:{name}` | `navigation.category_view` | Category description and visible member pages |
 | `/watch/{title}` | `pages.watch_view` | POST: add/remove the page from the watchlist |
 

@@ -34,10 +34,11 @@ only edits wikitext pages and creates new pages as wikitext.
 | GET | `/api/v1/search/?q=...` | Search current page titles, text and properties |
 | POST | `/api/v1/bot-credentials/` | Issue a one-time bot secret (requires user-rights permission) |
 | DELETE | `/api/v1/bot-credentials/{uuid}/` | Revoke a bot secret |
-| POST | `/api/v1/files/` | Upload or version a file (multipart) |
+| POST | `/api/v1/files/` | Upload or version a file (multipart); optional `description`, `license`, `author`, `source`, `categories` create the description page |
 | GET | `/api/v1/files/{id}/` | Download a file as an attachment |
+| GET | `/api/v1/files/{id}/inline/` | Serve an allowlisted raster image inline |
 | GET | `/api/v1/files/{id}/revisions/` | File upload history |
-| POST | `/api/v1/files/{id}/move` | Move a file title |
+| POST | `/api/v1/files/{id}/move` | Move a file and its description page (page-move/edit permissions) |
 | GET | `/api/v1/recent-changes/` | Paginated newest-first summaries of visible page revisions |
 | GET | `/api/v1/pages/{id}/` | Page metadata |
 | DELETE | `/api/v1/pages/{id}/` | Soft-delete |
@@ -281,8 +282,10 @@ the properties slot and emits registered category-namespace titles; `links` uses
 parser's link extraction, strips fragments, deduplicates and resolves namespace
 prefixes; `images` lists unique file links as File-namespace titles; `imageinfo` on a
 File title returns local metadata (`url`, `size`, `sha1`, `mime`, `timestamp`,
-`user`) or the MediaWiki `missing` marker; `fileusage` lists visible pages that use the
-file. With
+`user`) or the MediaWiki `missing` marker, following description-page aliases and
+redirects; `fileusage` lists visible pages that use the file (aliases count toward
+the primary title); `categories` on a File title reads its description page and the
+`missing` marker is returned when the file has no description page. With
 `prop=revisions`, `rvlimit`
 (1–500, default 10) and `rvprop=ids|timestamp|user|comment|size|flags|content`
 select the returned fields; revisions are newest first, suppressed revisions are

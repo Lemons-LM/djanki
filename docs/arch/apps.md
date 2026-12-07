@@ -13,7 +13,7 @@ The project has the apps following:
 - [api](../../apps/api) \([doc](../apps/api/index.md)\): For API related functions. (REST API, MediaWiki API compatibility layer)
 - [core](../../apps/core) \([doc](../apps/core/index.md)\): Page storage, revisions, slots, titles, redirects, structured protection, permissions and routing services.
 - [extension](../../apps/extension) \([doc](../apps/extension/index.md)\): Typed hook contracts, plugin manifests, entry-point discovery and introspection.
-- [file](../../apps/file) \([doc](../apps/file/index.md)\): File metadata, uploads/downloads, permissions, move events and the file-usage projection.
+- [file](../../apps/file) \([doc](../apps/file/index.md)\): File metadata, uploads/downloads, permissions, move events, description pages (license/description/categories/aliases), the title-sync projection and the file-usage projection.
 - [interface](../../apps/interface) \([doc](../apps/interface/index.md)\): MediaWiki-namespace interface messages, site CSS/JS and the AllMessages catalogue.
 - [parser](../../apps/parser) \([doc](../apps/parser/index.md)\): Wikitext and Markdown fact/render engines registered at the core parser boundary; the Rust service implements the parse, render and markdown-parser contracts.
 - [property](../../apps/property) \([doc](../apps/property/index.md)\): Category binding projection derived from the core properties slot, plus rebuild services.

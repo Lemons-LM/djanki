@@ -33,8 +33,9 @@ paginates at 50, requires `core.read`, and honours a listing's `required_action`
 
 The catalogue covers new pages, broken/double redirects, lonely pages, redirects,
 all pages, protected pages/titles, short/long pages, most revisions/categories,
-uncategorized pages, categories, files (all/new/unused/duplicates/media/MIME),
-most linked files, unused/most transcluded templates, unused categories, active
+uncategorized pages, categories, files (all/new/unused/uncategorized/duplicates/
+media/MIME), most linked files, unused/most transcluded templates, unused
+categories, active
 user/IP/range blocks (ADR 0012), active users, user contributions, users, groups and
 the operation log. Link reports cover wanted pages/templates/categories/files,
 what-links-here, most-linked pages, related changes, external-link search and lonely

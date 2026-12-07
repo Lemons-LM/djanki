@@ -119,11 +119,7 @@ class Command(BaseCommand):
                 return user_model.objects.get(username=username, is_active=True)
             except user_model.DoesNotExist as exc:
                 raise CommandError(f"No active user named {username!r}") from exc
-        author = (
-            user_model.objects.filter(is_active=True, is_superuser=True)
-            .order_by("pk")
-            .first()
-        )
+        author = user_model.objects.filter(is_active=True, is_superuser=True).order_by("pk").first()
         if author is None:
             raise CommandError("No active superuser exists; pass --user")
         return author

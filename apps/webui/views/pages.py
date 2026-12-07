@@ -248,15 +248,11 @@ def edit_view(request, title: str) -> HttpResponse:
 
     form = EditPageForm(request.POST)
     if not form.is_valid():
-        return _render_edit_form(
-            request, canonical_title, form, status=400, file_page=is_file_page
-        )
+        return _render_edit_form(request, canonical_title, form, status=400, file_page=is_file_page)
 
     try:
         if is_file_page:
-            properties = _file_properties_from_form(
-                state[SlotRole.PROPERTIES].as_json(), form
-            )
+            properties = _file_properties_from_form(state[SlotRole.PROPERTIES].as_json(), form)
             edit_page(
                 page_id=page.pk,
                 author=request.user,
@@ -278,14 +274,10 @@ def edit_view(request, title: str) -> HttpResponse:
             None,
             "This page changed while you were editing. Copy your text, reload, and compare.",
         )
-        return _render_edit_form(
-            request, canonical_title, form, status=409, file_page=is_file_page
-        )
+        return _render_edit_form(request, canonical_title, form, status=409, file_page=is_file_page)
     except (ContentValidationError, InvalidTitle, TitleConflict) as exc:
         form.add_error(None, getattr(exc, "message", str(exc)))
-        return _render_edit_form(
-            request, canonical_title, form, status=400, file_page=is_file_page
-        )
+        return _render_edit_form(request, canonical_title, form, status=400, file_page=is_file_page)
     except PermissionDenied:
         return HttpResponseForbidden(ui("You do not have permission to edit this page."))
 
@@ -540,9 +532,7 @@ def _missing_edit_view(request, title: str) -> HttpResponse:
     is_file_page = normalized.namespace == FILE
     if request.method == "GET":
         form = EditPageForm(initial={"main": "", "base_revid": 0})
-        return _render_edit_form(
-            request, normalized.full_title, form, file_page=is_file_page
-        )
+        return _render_edit_form(request, normalized.full_title, form, file_page=is_file_page)
 
     form = EditPageForm(request.POST)
     if not form.is_valid():
@@ -551,9 +541,7 @@ def _missing_edit_view(request, title: str) -> HttpResponse:
         )
     try:
         if is_file_page:
-            properties = _file_properties_from_form(
-                default_properties(normalized.display), form
-            )
+            properties = _file_properties_from_form(default_properties(normalized.display), form)
             create_page(
                 title=normalized.display,
                 namespace=normalized.namespace,
