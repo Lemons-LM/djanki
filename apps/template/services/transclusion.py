@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import ast
 import operator
+import re
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import Literal
 
 from apps.core.constants import SlotRole
@@ -53,7 +55,7 @@ def expand_templates(
     if max_depth < 1:
         return wikitext
     return _expand(
-        wikitext,
+        _strip_comments(wikitext),
         user=user,
         stack=frozenset(),
         depth=0,
@@ -61,6 +63,42 @@ def expand_templates(
         context_title=context_title,
         budget=_ExpansionBudget(),
     )
+
+
+def _strip_comments(text: str) -> str:
+    """Remove HTML comments, including an unterminated trailing comment."""
+    output: list[str] = []
+    cursor = 0
+    while True:
+        start = text.find("<!--", cursor)
+        if start < 0:
+            output.append(text[cursor:])
+            break
+        output.append(text[cursor:start])
+        end = text.find("-->", start + 4)
+        if end < 0:
+            break
+        cursor = end + 3
+    return "".join(output)
+
+
+_ONLYINCLUDE_RE = re.compile(r"<onlyinclude\b[^>]*>(.*?)</onlyinclude\s*>", re.IGNORECASE | re.DOTALL)
+_NOINCLUDE_RE = re.compile(r"<noinclude\b[^>]*>.*?</noinclude\s*>", re.IGNORECASE | re.DOTALL)
+_INCLUDEONLY_TAG_RE = re.compile(r"</?includeonly\b[^>]*>", re.IGNORECASE)
+
+
+def _apply_include_directives(text: str) -> str:
+    """Apply MediaWiki's noinclude/includeonly/onlyinclude rules to template text.
+
+    If any ``<onlyinclude>`` block exists only those blocks are transcluded.
+    Otherwise ``<noinclude>`` blocks are dropped and ``<includeonly>`` tags are
+    unwrapped. Unterminated tags stay as ordinary text.
+    """
+    only = _ONLYINCLUDE_RE.findall(text)
+    if only:
+        return "".join(only)
+    text = _NOINCLUDE_RE.sub("", text)
+    return _INCLUDEONLY_TAG_RE.sub("", text)
 
 
 def _expand(
@@ -141,6 +179,8 @@ def _expand_invocation(
     name, *arguments = _split_top_level(body, "|")
     name = name.strip()
     lowered = name.casefold()
+    if lowered.startswith("defaultsort") or lowered.startswith("displaytitle"):
+        return ""
     if lowered.startswith("#"):
         function_name, separator, first_argument = name.partition(":")
         function_arguments = ([first_argument] if separator else []) + arguments
@@ -168,6 +208,7 @@ def _expand_invocation(
         return ""
 
     template_content = get_revision_state(revision)[SlotRole.MAIN].text
+    template_content = _apply_include_directives(_strip_comments(template_content))
     parameters = _parse_parameters(arguments)
     substituted = _substitute_parameters(template_content, parameters)
     return _expand(
@@ -247,8 +288,20 @@ def _split_top_level(value: str, separator: str) -> list[str]:
     return parts
 
 
-def _substitute_parameters(wikitext: str, parameters: dict[str, str]) -> str:
-    """Replace simple positional and named parameter constructs."""
+def _substitute_parameters(
+    wikitext: str,
+    parameters: dict[str, str],
+    *,
+    depth: int = 0,
+) -> str:
+    """Replace positional and named parameter constructs, resolving nested defaults.
+
+    ``{{{1|{{{2|fallback}}}}}}`` falls back to the second parameter and then to the
+    literal fallback. Defaults are resolved recursively up to the template nesting
+    limit.
+    """
+    if depth > MAX_TEMPLATE_NESTING:
+        return ""
     output: list[str] = []
     cursor = 0
     index = 0
@@ -263,7 +316,14 @@ def _substitute_parameters(wikitext: str, parameters: dict[str, str]) -> str:
         output.append(wikitext[cursor:index])
         body = wikitext[index + 3 : end - 3]
         name, *default = _split_top_level(body, "|")
-        output.append(parameters.get(name.strip(), default[0] if default else ""))
+        name = name.strip()
+        if name in parameters:
+            replacement = parameters[name]
+        elif default:
+            replacement = _substitute_parameters(default[0], parameters, depth=depth + 1)
+        else:
+            replacement = ""
+        output.append(replacement)
         cursor = end
         index = end
     output.append(wikitext[cursor:])
@@ -356,6 +416,19 @@ def _expand_function(
         return eval_text(default_raw) if default_raw else ""
     if name == "#expr":
         return _evaluate_expression(eval_arg(0))
+    if name == "#ifexpr":
+        value = _evaluate_number(eval_arg(0))
+        return eval_arg(1) if value else eval_arg(2)
+    if name == "#iferror":
+        value = eval_arg(0)
+        failed = 'class="error"' in value or "class='error'" in value
+        if failed:
+            return eval_arg(1) if len(arguments) > 1 else ""
+        return eval_arg(2) if len(arguments) > 2 else value
+    if name == "#titleparts":
+        return _titleparts(eval_arg(0), arguments[1:])
+    if name == "#time":
+        return _format_time(eval_arg(0), eval_arg(1) if len(arguments) > 1 else "", eval_arg(2))
     if name == "#ifexist":
         if len(arguments) < 2:
             return ""
@@ -370,12 +443,12 @@ def _expand_function(
     return ""
 
 
-def _evaluate_expression(text: str) -> str:
-    """Evaluate a small arithmetic expression safely, or return an empty string."""
+def _evaluate_number(text: str) -> float | None:
+    """Evaluate a small arithmetic expression safely, returning ``None`` on error."""
     try:
         tree = ast.parse(text.strip(), mode="eval")
     except SyntaxError:
-        return ""
+        return None
 
     def walk(node) -> float:
         if isinstance(node, ast.Expression):
@@ -390,12 +463,128 @@ def _evaluate_expression(text: str) -> str:
         raise ValueError("unsupported expression")
 
     try:
-        value = walk(tree)
+        return walk(tree)
     except (ValueError, ZeroDivisionError, TypeError, OverflowError):
+        return None
+
+
+def _evaluate_expression(text: str) -> str:
+    """Evaluate a small arithmetic expression safely, or return an empty string."""
+    value = _evaluate_number(text)
+    if value is None:
         return ""
     if value.is_integer():
         return str(int(value))
     return f"{value:.10g}"
+
+
+def _titleparts(title: str, arguments: list[str]) -> str:
+    """Return a slice of a ``/``-separated title, following ``#titleparts``."""
+    parts = title.split("/")
+    total = len(parts)
+
+    def parse_int(raw: str, default: int) -> int:
+        try:
+            return int(raw.strip())
+        except (AttributeError, ValueError):
+            return default
+
+    count = parse_int(arguments[0], total) if arguments else total
+    first = parse_int(arguments[1], 1) if len(arguments) > 1 else 1
+    start = total + first if first < 0 else first - 1
+    start = max(0, min(start, total))
+    end = total + count if count < 0 else start + count
+    end = max(start, min(end, total))
+    return "/".join(parts[start:end])
+
+
+_TIME_FORMAT_CODES = "YymndjHGisFMDlUcr"
+_TIME_TOKEN_RE = re.compile("|".join(sorted(_TIME_FORMAT_CODES, key=len, reverse=True)))
+
+
+def _parse_time_argument(raw: str) -> datetime:
+    """Parse ``#time``'s date argument, defaulting to the current UTC time."""
+    text = raw.strip()
+    if not text or text.casefold() in {"now", "today"}:
+        return datetime.now(UTC)
+    try:
+        moment = datetime.fromisoformat(text)
+    except ValueError:
+        moment = None
+    if moment is None:
+        for pattern in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d", "%Y%m%d%H%M%S"):
+            try:
+                moment = datetime.strptime(text, pattern)
+                break
+            except ValueError:
+                continue
+    if moment is None:
+        return datetime.now(UTC)
+    return moment.replace(tzinfo=UTC) if moment.tzinfo is None else moment.astimezone(UTC)
+
+
+_OFFSET_RE = re.compile(r"^\s*([+-]?\d+(?:\.\d+)?)\s*([a-z]*)\s*$", re.IGNORECASE)
+_OFFSET_UNITS = {
+    "": 3600.0,
+    "s": 1.0,
+    "sec": 1.0,
+    "secs": 1.0,
+    "second": 1.0,
+    "seconds": 1.0,
+    "m": 60.0,
+    "min": 60.0,
+    "mins": 60.0,
+    "minute": 60.0,
+    "minutes": 60.0,
+    "h": 3600.0,
+    "hour": 3600.0,
+    "hours": 3600.0,
+    "d": 86400.0,
+    "day": 86400.0,
+    "days": 86400.0,
+}
+
+
+def _apply_time_offset(moment: datetime, offset: str) -> datetime:
+    """Apply a ``#time`` timezone/relative offset such as ``+2`` or ``-30 minutes``."""
+    match = _OFFSET_RE.match(offset or "")
+    if match is None:
+        return moment
+    unit = match.group(2).casefold()
+    seconds = _OFFSET_UNITS.get(unit)
+    if seconds is None:
+        return moment
+    return moment + timedelta(seconds=float(match.group(1)) * seconds)
+
+
+def _format_timestamp(fmt: str, moment: datetime) -> str:
+    """Format a UTC datetime using the common MediaWiki ``#time`` codes."""
+    codes = {
+        "Y": f"{moment.year:04d}",
+        "y": f"{moment.year % 100:02d}",
+        "m": f"{moment.month:02d}",
+        "n": str(moment.month),
+        "d": f"{moment.day:02d}",
+        "j": str(moment.day),
+        "H": f"{moment.hour:02d}",
+        "G": str(moment.hour),
+        "i": f"{moment.minute:02d}",
+        "s": f"{moment.second:02d}",
+        "F": moment.strftime("%B"),
+        "M": moment.strftime("%b"),
+        "D": moment.strftime("%a"),
+        "l": moment.strftime("%A"),
+        "U": str(int(moment.timestamp())),
+        "c": moment.isoformat(),
+        "r": moment.strftime("%a, %d %b %Y %H:%M:%S +0000"),
+    }
+    return _TIME_TOKEN_RE.sub(lambda match: codes[match.group(0)], fmt)
+
+
+def _format_time(fmt: str, when: str, offset: str) -> str:
+    """Evaluate ``#time`` with a bounded set of format codes."""
+    moment = _apply_time_offset(_parse_time_argument(when), offset)
+    return _format_timestamp(fmt or "Y-m-d H:i:s", moment)
 
 
 def _sitename() -> str:
@@ -457,4 +646,9 @@ _MAGIC_WORDS = {
     "sitename": lambda title: _sitename(),
     "numberofpages": lambda title: _page_count(),
     "numberoffiles": lambda title: _file_count(),
+    "currentyear": lambda title: f"{datetime.now(UTC).year:04d}",
+    "currentmonth": lambda title: f"{datetime.now(UTC).month:02d}",
+    "currentmonthname": lambda title: datetime.now(UTC).strftime("%B"),
+    "currentday": lambda title: f"{datetime.now(UTC).day:02d}",
+    "currenttime": lambda title: datetime.now(UTC).strftime("%H:%M"),
 }

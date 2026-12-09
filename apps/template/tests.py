@@ -198,6 +198,75 @@ def test_parser_functions_and_magic_words(user):
     assert expand_templates("{{SITENAME}}", user=user) == "Djanki"
 
 
+def test_include_directives_shape_transcluded_content(user):
+    """noinclude is dropped and includeonly is unwrapped during transclusion."""
+    create_page(
+        title="Documented",
+        namespace=10,
+        main_content=(
+            "Visible"
+            "<noinclude>Documentation {{Missing}}</noinclude>"
+            "<includeonly>Only here</includeonly>"
+        ),
+        author=user,
+    )
+
+    assert expand_templates("{{Documented}}", user=user) == "VisibleOnly here"
+
+
+def test_onlyinclude_restricts_transclusion_to_marked_blocks(user):
+    """When onlyinclude blocks exist, only their contents are transcluded."""
+    create_page(
+        title="Only Parts",
+        namespace=10,
+        main_content="Before<onlyinclude>Keep</onlyinclude>After<onlyinclude>More</onlyinclude>",
+        author=user,
+    )
+
+    assert expand_templates("{{Only Parts}}", user=user) == "KeepMore"
+
+
+def test_comments_are_stripped_before_expansion(user):
+    """Comments never contribute text or expand template syntax."""
+    create_page(
+        title="Commented",
+        namespace=10,
+        main_content="X<!-- {{Missing}} -->Y",
+        author=user,
+    )
+
+    assert expand_templates("A<!-- {{Missing}} -->B", user=user) == "AB"
+    assert expand_templates("{{Commented}}", user=user) == "XY"
+
+
+def test_nested_parameter_defaults_resolve(user):
+    """A parameter default may reference another parameter."""
+    create_page(
+        title="Nested Default",
+        namespace=10,
+        main_content="[{{{1|{{{2|fallback}}}}}}]",
+        author=user,
+    )
+
+    assert expand_templates("{{Nested Default}}", user=user) == "[fallback]"
+    assert expand_templates("{{Nested Default|2=second}}", user=user) == "[second]"
+    assert expand_templates("{{Nested Default|first}}", user=user) == "[first]"
+
+
+def test_extended_parser_functions(user):
+    """ifexpr, titleparts, time and defaultsort follow their documented shapes."""
+    assert expand_templates("{{#ifexpr:1+1|yes|no}}", user=user) == "yes"
+    assert expand_templates("{{#ifexpr:0|yes|no}}", user=user) == "no"
+    assert expand_templates("{{#titleparts:A/B/C|2}}", user=user) == "A/B"
+    assert expand_templates("{{#titleparts:A/B/C|2|2}}", user=user) == "B/C"
+    assert expand_templates("{{#time:Y|2020-05-06}}", user=user) == "2020"
+    assert expand_templates("{{#time:m/d/Y|2020-05-06}}", user=user) == "05/06/2020"
+    assert expand_templates("{{#time:Y-m-d|2020-05-06|+1 day}}", user=user) == "2020-05-07"
+    assert expand_templates("{{#time:Y|not a date}}", user=user) != ""
+    assert expand_templates("{{DEFAULTSORT:Key}}Text", user=user) == "Text"
+    assert expand_templates("{{DISPLAYTITLE:Name}}Text", user=user) == "Text"
+
+
 def test_ifexist_uses_page_visibility(user):
     """#ifexist branches on a readable page."""
     create_page(title="Existing target", main_content="Text", author=user)
