@@ -28,10 +28,10 @@ broader navigation and non-numeric image sizing remain.
 | Route | View | Purpose |
 | --- | --- | --- |
 | `/` | `navigation.home_view` | Redirects to the main page named by `MediaWiki:Mainpage` (default `Main Page`) |
-| `/login/` | `accounts.login_view` | Sign-in form; starts a session and honours a safe `next` |
-| `/logout/` | `accounts.logout_view` | POST-only sign-out |
+| `/login/` | `accounts.login_view` | Sign-in form with "Keep me signed in"; starts a tracked session and honours a safe `next` |
+| `/logout/` | `accounts.logout_view` | POST-only sign-out; revokes the current session row |
 | `/register/` | `accounts.register_view` | Self-service account creation, gated by `SiteConfig.open_registration` and `no-create` blocks |
-| `/preferences/` | `users.preferences_view` | Profile, recent-changes, watchlist, email and password sections |
+| `/preferences/` | `users.preferences_view` | Profile, recent-changes, watchlist, email, password, sessions and tokens sections |
 | `/password-reset/` | `users.password_reset_request_view` | Request a reset link (always reports success) |
 | `/password-reset/{uidb64}/{token}/` | `users.password_reset_confirm_view` | Set a new password from a reset link |
 | `/confirm-email/{token}` | `users.confirm_email_view` | Confirm a pending email address |
@@ -78,6 +78,14 @@ suppressed pages follow the same read-permission rules as the REST API.
   user/talk/contributions links and watchlist emphasis.
 - Preferences are stored in `apps.user.models.UserPreferences`; the timezone is
   activated by `apps.user.middleware.UserTimezoneMiddleware` from the session.
+- `/preferences/?section=sessions` renders active devices and recent auth events from
+  `apps.user.services.sessions`, with POST actions `revoke` and `revoke_others`.
+  `/preferences/?section=tokens` creates, rotates and revokes API tokens and bot
+  passwords; creation responses show the secret exactly once. Both sections receive
+  dictionaries without `session_key`, token `key` or `password_hash`.
+- Sign-in offers the default browser-session tier and the remembered 30-day/90-day
+  tier. `SessionSecurityMiddleware` enforces both, adopts pre-deploy sessions, and the
+  login form rotates the session key as part of Django's normal `login()` flow.
 
 ## Presentation
 

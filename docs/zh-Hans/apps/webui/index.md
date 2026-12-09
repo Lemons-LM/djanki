@@ -36,7 +36,7 @@
 | `/recent-changes/` | `navigation.recent_changes_view` | 最新可见修订，支持 MediaWiki 风格筛选、字节变化与巡查状态 |
 | `/recent-changes/feed/` | `feeds.RecentChangesFeed` | 最新可见修订的 RSS |
 | `/patrol/{revision_id}` | `navigation.patrol_revision_view` | POST：标记修订为已巡查 |
-| `/preferences/` | `users.preferences_view` | 资料、最近更改、监视列表、邮件与密码分区 |
+| `/preferences/` | `users.preferences_view` | 资料、最近更改、监视列表、邮件、密码、会话与令牌分区 |
 | `/password-reset/` 等 | `users.password_reset_*` | 申请与完成密码重置 |
 | `/confirm-email/{token}` | `users.confirm_email_view` | 确认待定邮件地址 |
 | `/contributions/{username}` | `users.contributions_view` | 资料与分页贡献；也接受 IP |

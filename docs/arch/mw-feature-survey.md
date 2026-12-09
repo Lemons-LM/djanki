@@ -139,7 +139,7 @@ implementation section of the design.
 | Feature | MediaWiki | Djanki before | After |
 | --- | --- | --- | --- |
 | Account creation | `Special:CreateAccount`, optional email | Implemented `/register/` | Implemented; respects `no-create` blocks |
-| Sign in / sign out | Session, remember me, bot passwords | Implemented; bot passwords via API | Implemented |
+| Sign in / sign out | Session, remember me, bot passwords | Implemented; bot passwords via API | Implemented: two login tiers (browser session or 30-day remembered), device list and revocation in preferences, bot-password self-service. Remembered lifetime is 90 days (MediaWiki commonly 180); configurable |
 | Password change | Current password + new password | **Gap** | Implemented |
 | Password reset | Email token, rate-limited | **Gap** | Implemented |
 | Email confirmation | Token sent to the address | **Gap** | Implemented |

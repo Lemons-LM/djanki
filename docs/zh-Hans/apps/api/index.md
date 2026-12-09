@@ -12,7 +12,9 @@ REST API 使用 Django REST Framework，OpenAPI 由 `drf-spectacular` 生成。�
 ## 认证
 
 - 面向浏览器客户端的会话认证。
-- 面向工具的令牌认证（`rest_framework.authtoken`）。
+- 面向工具的第一方 API 令牌（`apps.user.authentication.ApiTokenAuthentication`）：
+  `Authorization: Token <key>`，带过期时间、最后使用记录与吊销；令牌在
+  `/api/v1/tokens/` 创建、轮换和吊销，明文只返回一次。
 - 机器人凭证使用 `Authorization: Bot <credential-uuid>:<secret>`；密钥由 `/api/v1/bot-credentials/` 一次性签发，并且只以密码哈希形式存储。
 - OAuth2 bearer 令牌通过配置的 HTTPS 内省端点校验，并映射到已有的 Djanki 用户名。
 - 匿名读取遵循 `SiteConfig.anonymous_read`；匿名写入会被拒绝。

@@ -14,7 +14,8 @@ See [ADR 0006](../../arch/decisions/0006-drf-api-and-versioning.md).
 ## Authentication
 
 - Session authentication for browser clients.
-- Token authentication (`rest_framework.authtoken`) for tools.
+- First-party API tokens (`apps.user.authentication.ApiTokenAuthentication`) for tools:
+  `Authorization: Token <key>`, with expiry, last-used tracking and revocation.
 - Bot credentials use `Authorization: Bot <credential-uuid>:<secret>`; the secret is
   issued once by `/api/v1/bot-credentials/` and stored only as a password hash.
 - OAuth2 bearer tokens are validated through a configured HTTPS introspection
@@ -30,9 +31,12 @@ See [ADR 0006](../../arch/decisions/0006-drf-api-and-versioning.md).
 Page creation accepts `content_model` (`markdown` by default, `wikitext`/`text` for
 compatibility). Editing keeps the slot's existing model; MediaWiki `action=edit`
 only edits wikitext pages and creates new pages as wikitext.
+| GET/POST | `/api/v1/tokens/` | List the caller's API tokens or issue one (plaintext key returned once) |
+| DELETE | `/api/v1/tokens/{id}/` | Revoke one of the caller's tokens |
+| POST | `/api/v1/tokens/{id}/rotate/` | Revoke and reissue, returning the new key once |
 | GET | `/api/v1/operations/` | Paginated operations filtered by event, target and time |
 | GET | `/api/v1/search/?q=...` | Search current page titles, text and properties |
-| POST | `/api/v1/bot-credentials/` | Issue a one-time bot secret (requires user-rights permission) |
+| POST | `/api/v1/bot-credentials/` | Issue a one-time bot secret (self-service with `user.bot`, otherwise user-rights permission) |
 | DELETE | `/api/v1/bot-credentials/{uuid}/` | Revoke a bot secret |
 | POST | `/api/v1/files/` | Upload or version a file (multipart); optional `description`, `license`, `author`, `source`, `categories` create the description page |
 | GET | `/api/v1/files/{id}/` | Download a file as an attachment |

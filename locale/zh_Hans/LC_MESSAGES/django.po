@@ -2948,3 +2948,183 @@ msgstr "登录后即可创建页面"
 #: apps/interface/contracts/messages.json
 msgid "Sign in to create this page"
 msgstr "登录后即可创建此页面"
+
+#: apps/interface/contracts/messages.json
+msgid "%(days)d days"
+msgstr "%(days)d 天"
+
+#: apps/interface/contracts/messages.json
+msgid "API tokens"
+msgstr "API 令牌"
+
+#: apps/interface/contracts/messages.json
+msgid "Active sessions"
+msgstr "活跃会话"
+
+#: apps/interface/contracts/messages.json
+msgid "Also revoke API tokens and bot passwords"
+msgstr "同时吊销 API 令牌和机器人密码"
+
+#: apps/interface/contracts/messages.json
+msgid "Bot passwords"
+msgstr "机器人密码"
+
+#: apps/interface/contracts/messages.json
+msgid "Bot passwords are separate credentials for automation. They keep working when you change your account password."
+msgstr "机器人密码是供自动化使用的独立凭据。修改账户密码后它们仍然有效。"
+
+#: apps/interface/contracts/messages.json
+msgid "Copy this bot password now"
+msgstr "立即复制此机器人密码"
+
+#: apps/interface/contracts/messages.json
+msgid "Copy this token now"
+msgstr "立即复制此令牌"
+
+#: apps/interface/contracts/messages.json
+msgid "Create bot password"
+msgstr "创建机器人密码"
+
+#: apps/interface/contracts/messages.json
+msgid "Create token"
+msgstr "创建令牌"
+
+#: apps/interface/contracts/messages.json
+msgid "Device"
+msgstr "设备"
+
+#: apps/interface/contracts/messages.json
+msgid "Each signed-in browser is listed here. Sign out any device you do not recognise."
+msgstr "这里列出每个已登录的浏览器。请退出你不认识的设备。"
+
+#: apps/interface/contracts/messages.json
+msgid "Expires"
+msgstr "过期时间"
+
+#: apps/interface/contracts/messages.json
+msgid "Expires in"
+msgstr "有效期"
+
+#: apps/interface/contracts/messages.json
+msgid "IP address"
+msgstr "IP 地址"
+
+#: apps/interface/contracts/messages.json
+msgid "It is shown only once and cannot be recovered."
+msgstr "它只显示一次，无法找回。"
+
+#: apps/interface/contracts/messages.json
+msgid "Keep me signed in on this device"
+msgstr "在此设备上保持登录"
+
+#: apps/interface/contracts/messages.json
+msgid "Label"
+msgstr "标签"
+
+#: apps/interface/contracts/messages.json
+msgid "Last active"
+msgstr "最后活跃"
+
+#: apps/interface/contracts/messages.json
+msgid "Last used"
+msgstr "最后使用"
+
+#: apps/interface/contracts/messages.json
+msgid "New API token"
+msgstr "新 API 令牌"
+
+#: apps/interface/contracts/messages.json
+msgid "New bot password"
+msgstr "新机器人密码"
+
+#: apps/interface/contracts/messages.json
+msgid "No active sessions."
+msgstr "没有活跃会话。"
+
+#: apps/interface/contracts/messages.json
+msgid "No sign-in activity recorded yet."
+msgstr "尚未记录登录活动。"
+
+#: apps/interface/contracts/messages.json
+msgid "Other devices were signed out."
+msgstr "其他设备已退出登录。"
+
+#: apps/interface/contracts/messages.json
+msgid "Recent sign-in activity"
+msgstr "最近登录活动"
+
+#: apps/interface/contracts/messages.json
+msgid "Revoke"
+msgstr "吊销"
+
+#: apps/interface/contracts/messages.json
+msgid "Rotate"
+msgstr "轮换"
+
+#: apps/interface/contracts/messages.json
+msgid "Sessions"
+msgstr "会话"
+
+#: apps/interface/contracts/messages.json
+msgid "Sign out all other sessions"
+msgstr "退出其他所有会话"
+
+#: apps/interface/contracts/messages.json
+msgid "Signed in"
+msgstr "登录时间"
+
+#: apps/interface/contracts/messages.json
+msgid "Stay signed in for 30 days on this device. Leave it unchecked to sign out when you close the browser."
+msgstr "在此设备上保持登录 30 天。不勾选则在关闭浏览器时退出。"
+
+#: apps/interface/contracts/messages.json
+msgid "That API token was revoked."
+msgstr "该 API 令牌已吊销。"
+
+#: apps/interface/contracts/messages.json
+msgid "That API token was rotated."
+msgstr "该 API 令牌已轮换。"
+
+#: apps/interface/contracts/messages.json
+msgid "That bot password was revoked."
+msgstr "该机器人密码已吊销。"
+
+#: apps/interface/contracts/messages.json
+msgid "That device was signed out."
+msgstr "该设备已退出登录。"
+
+#: apps/interface/contracts/messages.json
+msgid "This device"
+msgstr "此设备"
+
+#: apps/interface/contracts/messages.json
+msgid "Tokens"
+msgstr "令牌"
+
+#: apps/interface/contracts/messages.json
+msgid "Tokens let scripts and tools act as you. Treat them like passwords and revoke any you no longer use."
+msgstr "令牌让脚本和工具以你的身份操作。请像对待密码一样保管，并吊销不再使用的令牌。"
+
+#: apps/interface/contracts/messages.json
+msgid "Too many failed sign-in attempts. Try again later."
+msgstr "登录失败次数过多。请稍后再试。"
+
+#: apps/interface/contracts/messages.json
+msgid "You have no API tokens."
+msgstr "你还没有 API 令牌。"
+
+#: apps/interface/contracts/messages.json
+msgid "You have no bot passwords."
+msgstr "你还没有机器人密码。"
+
+#: apps/interface/contracts/messages.json
+msgid "Your API token was created."
+msgstr "你的 API 令牌已创建。"
+
+#: apps/interface/contracts/messages.json
+msgid "Your bot password was created."
+msgstr "你的机器人密码已创建。"
+
+#: apps/interface/contracts/messages.json
+msgid "revoked"
+msgstr "已吊销"

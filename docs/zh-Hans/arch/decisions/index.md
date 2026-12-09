@@ -28,3 +28,4 @@
 - [0019：MediaWiki 命名空间中的界面消息](0019-mediawiki-namespace-interface-messages.md)
 - [0020：类型化钩子契约与插件宿主](0020-typed-hooks-and-plugin-host.md)
 - [0023：围绕 wiki 习惯重设计界面](0023-interface-redesign.md)
+- [0024：会话与凭据生命周期](0024-session-and-credential-lifecycle.md)

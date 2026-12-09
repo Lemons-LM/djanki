@@ -30,3 +30,4 @@ Each ADR follows the same structure: status, context, decision, consequences, re
 - [0021: File description pages](0021-file-description-pages.md)
 - [0022: Separate browser editors for content and properties](0022-browser-content-and-property-editing.md)
 - [0023: Interface redesign around wiki conventions](0023-interface-redesign.md)
+- [0024: Session and credential lifecycle](0024-session-and-credential-lifecycle.md)

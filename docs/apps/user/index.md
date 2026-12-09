@@ -293,3 +293,72 @@ Email is optional. Registration, sign-in, editing and rights management work wit
 a mail backend; confirmation, password reset and user-to-user email need one. The
 registration form is the self-service path, and administrators can still create
 accounts through the Django admin.
+
+## Sessions and devices
+
+`UserSession` (`apps/user/models/session.py`) is the device projection; Django's
+session store remains authoritative. `apps.user.services.sessions` owns the write path:
+
+| Function | Behaviour |
+| --- | --- |
+| `begin_session` | Sets the tier (`remember`), expiry, `_us_*` session keys and the projection row; records `auth.login`; optionally notifies a new device |
+| `enforce_session_lifecycle` | Runs from `SessionSecurityMiddleware`: adopts legacy sessions, enforces idle/absolute limits, records expiry, and touches `last_seen_at` at most once per `DJANKI_SESSION_TOUCH_SECONDS` |
+| `end_session` | Marks the current row revoked and records `auth.logout`; the view then calls `logout()` |
+| `revoke_session` / `revoke_all_sessions` | Delete the matching Django session rows and mark the projection; `except_key` keeps the caller's device |
+| `rekey_session` / `on_password_changed` | Follow `cycle_key()` after a password change, keep the caller signed in and revoke other devices |
+| `list_active_sessions` | Active rows ordered by last activity |
+| `enforce_device_limit` | Evicts the least-recently-used other sessions when `DJANKI_MAX_SESSIONS_PER_USER` is non-zero |
+| `prune_sessions` | Deletes rows expired or revoked before a cutoff; `manage.py prune_user_sessions` uses 30 days |
+
+Lifetimes: unchecked sign-in is a browser-session cookie with a 12-hour idle and
+24-hour absolute limit; remembered sign-in is 30 days idle and 90 days absolute. All
+values are configurable (see `config/settings/base.py`). A session created before
+tracking was deployed has no `_us_*` keys and is adopted with the default tier on its
+next request, so deploying does not sign anyone out.
+
+`/preferences/?section=sessions` lists the owner's devices (device label, IP, signed-in
+and last-active times, "This device" chip), offers per-device revoke and "sign out all
+other sessions" (optionally revoking API tokens and bot passwords), and shows the last
+20 private auth events.
+
+## API tokens and bot passwords
+
+`apps/user/models/api_token.py` stores one row per token: a 64-hex key, label, expiry,
+last-used time, creator IP and revocation state. `apps.user.services.tokens` exposes
+`create_api_token`, `revoke_api_token`, `rotate_api_token` and `revoke_all_api_tokens`.
+A token for oneself needs no extra right; another account needs
+`user.change_user_rights`. `apps.user.authentication.ApiTokenAuthentication` accepts
+`Authorization: Token <key>` and rejects expired, revoked and deleted-owner tokens.
+Tokens are shown once at creation and are never listed again.
+
+`BotCredential` keeps its hashed secret, expiry and revocation fields. Users holding
+`user.bot` can create and revoke their own bot passwords from preferences; another
+account still requires `user.change_user_rights`. Bot passwords intentionally survive
+account password changes.
+
+## Auth events, throttling and notifications
+
+`user.AuthEvent` is a private append-only table (no public API): login/failure/throttle,
+logout, session expiry/revocation, password change/reset, token and bot-credential
+events. `identifier_hash` is the SHA-256 of the casefolded identifier and is the
+throttle key; raw identifiers are stored only as the display label. Writes tolerate a
+failing audit store via a savepoint and never block sign-in.
+
+`login_view` refuses further attempts for an identifier after
+`DJANKI_LOGIN_FAILURE_LIMIT` failures in `DJANKI_LOGIN_FAILURE_WINDOW_MINUTES` and
+returns a generic error. `password_reset_request_view` records every accepted request,
+including unknown usernames/addresses, so the page stays indistinguishable; above
+`DJANKI_PASSWORD_RESET_HOURLY_LIMIT` it stops sending but renders the same page.
+Per-IP throttling remains gateway work.
+
+When `DJANKI_LOGIN_NOTIFY_NEW_DEVICE` is on, a login from an unseen `(device, IP)` pair
+emails a confirmed address at most once per hour. Notification failures are logged and
+never block sign-in.
+
+## Soft deletion
+
+`apps.user.services.accounts.soft_delete_user` requires `user.change_user_rights`,
+rejects self-deletion and is idempotent. In one transaction it sets `is_deleted=True`,
+revokes every session, all API tokens and all bot credentials, and records
+`auth.account_deleted`. `WikiUserAdmin.soft_delete_selected` calls the same service; the
+project does not mount the Django admin URLconf by default.
