@@ -6,10 +6,8 @@ import pytest
 from django.db import IntegrityError
 from django.test import Client
 from django.utils import timezone
-from rest_framework.authtoken.models import Token
-
 from apps.user.exceptions import InvalidBlock
-from apps.user.models import Block
+from apps.user.models import ApiToken, Block
 from apps.user.services.blocks import block_ip, block_user, unblock_ip
 
 pytestmark = pytest.mark.django_db
@@ -154,7 +152,12 @@ def test_middleware_rejects_invalid_token_from_blocked_ip(user):
 
 def test_valid_token_from_blocked_ip_is_authenticated(user):
     """A valid token preserves authenticated-user treatment for hard IP blocks."""
-    token = Token.objects.create(user=user)
+    token = ApiToken.objects.create(
+        key="t1" * 32,
+        user=user,
+        label="cli",
+        expires_at=timezone.now() + timedelta(days=1),
+    )
     block_ip(blocked_by=user, ip="127.0.0.1")
     client = Client()
 
@@ -172,7 +175,12 @@ def test_valid_token_from_blocked_ip_is_authenticated(user):
 def test_token_authenticated_request_records_last_used_ip(django_user_model):
     """Successful DRF token authentication records the request's client address."""
     user = django_user_model.objects.create_user(username="token-user", password="x")
-    token = Token.objects.create(user=user)
+    token = ApiToken.objects.create(
+        key="t2" * 32,
+        user=user,
+        label="cli",
+        expires_at=timezone.now() + timedelta(days=1),
+    )
     client = Client()
 
     response = client.get(

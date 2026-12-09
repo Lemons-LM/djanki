@@ -71,7 +71,6 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     # third-party
     "rest_framework",
-    "rest_framework.authtoken",
     "drf_spectacular",
     # my apps
     "apps.api",
@@ -142,7 +141,7 @@ DATABASES = {
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework.authentication.SessionAuthentication",
-        "apps.user.authentication.TrackingTokenAuthentication",
+        "apps.user.authentication.ApiTokenAuthentication",
         "apps.user.authentication.BotPasswordAuthentication",
         "apps.user.authentication.OAuth2IntrospectionAuthentication",
     ],

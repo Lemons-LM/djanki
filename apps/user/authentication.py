@@ -3,22 +3,21 @@
 import json
 import uuid
 from base64 import b64encode
+from datetime import timedelta
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote_plus, urlencode
 from urllib.request import HTTPRedirectHandler, Request as UrlRequest, build_opener
 
 from django.conf import settings
-from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.hashers import check_password, make_password
 from django.utils import timezone
 
 from rest_framework.authentication import BaseAuthentication, TokenAuthentication
-from rest_framework.authtoken.models import Token
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.request import Request
 from rest_framework.authentication import get_authorization_header
 
-from apps.user.models import BotCredential, WikiUser
+from apps.user.models import ApiToken, BotCredential, WikiUser
 
 _DUMMY_PASSWORD_HASH = make_password("not-a-real-bot-password")
 
@@ -31,17 +30,38 @@ class _NoRedirectHandler(HTTPRedirectHandler):
         return None
 
 
-class TrackingTokenAuthentication(TokenAuthentication):
-    """Token authentication that records the authenticated request's remote IP."""
+class ApiTokenAuthentication(TokenAuthentication):
+    """Token authentication with expiry, revocation and last-use tracking."""
 
-    def authenticate(self, request: Request) -> tuple[AbstractBaseUser, Token] | None:
-        """Authenticate a token and update the user's last-used IP when valid."""
+    keyword = "Token"
+    model = ApiToken
+
+    def authenticate_credentials(self, key: str) -> tuple[WikiUser, ApiToken]:
+        """Return ``(user, token)`` or reject missing, expired and revoked tokens."""
+        try:
+            token = self.model.objects.select_related("user").get(key=key)
+        except self.model.DoesNotExist:
+            raise AuthenticationFailed("Invalid token.") from None
+        now = timezone.now()
+        user = token.user
+        if (
+            token.revoked_at is not None
+            or token.expires_at <= now
+            or not user.is_active
+            or user.is_deleted
+        ):
+            raise AuthenticationFailed("Token expired or revoked.")
+        if token.last_used_at is None or now - token.last_used_at >= timedelta(seconds=60):
+            self.model.objects.filter(pk=token.pk).update(last_used_at=now)
+            token.last_used_at = now
+        return user, token
+
+    def authenticate(self, request: Request):
+        """Authenticate a token and record the user's last-used IP."""
         authenticated = super().authenticate(request)
         if authenticated is None:
             return None
         user, token = authenticated
-        if isinstance(user, WikiUser) and user.is_deleted:
-            raise AuthenticationFailed("Invalid token.")
         if isinstance(user, WikiUser):
             user.record_last_used_ip(request.META.get("REMOTE_ADDR"))
         return user, token

@@ -10,12 +10,11 @@ from django.contrib.auth.hashers import check_password
 from django.contrib.auth.models import AnonymousUser
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.utils import timezone
-from rest_framework.authtoken.models import Token
 from rest_framework.exceptions import AuthenticationFailed
 
 from apps.core.exceptions import IpBlocked
 from apps.user.authentication import OAuth2IntrospectionAuthentication
-from apps.user.models import BotCredential
+from apps.user.models import ApiToken, BotCredential
 from apps.user.models.block import Block
 from apps.user.network import client_ip
 from apps.user.services.sessions import enforce_session_lifecycle
@@ -160,8 +159,10 @@ class BlockedIpMiddleware:
         scheme, _, token_key = authorization.partition(" ")
         lowered = scheme.casefold()
         if lowered == "token" and token_key:
-            return Token.objects.filter(
+            return ApiToken.objects.filter(
                 key=token_key,
+                revoked_at__isnull=True,
+                expires_at__gt=timezone.now(),
                 user__is_active=True,
                 user__is_deleted=False,
             ).exists()
