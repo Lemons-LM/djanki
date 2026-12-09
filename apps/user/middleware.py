@@ -18,8 +18,29 @@ from apps.user.authentication import OAuth2IntrospectionAuthentication
 from apps.user.models import BotCredential
 from apps.user.models.block import Block
 from apps.user.network import client_ip
+from apps.user.services.sessions import enforce_session_lifecycle
 
-__all__ = ["BlockedIpMiddleware", "DeletedUserMiddleware", "UserTimezoneMiddleware", "client_ip"]
+__all__ = [
+    "BlockedIpMiddleware",
+    "DeletedUserMiddleware",
+    "SessionSecurityMiddleware",
+    "UserTimezoneMiddleware",
+    "client_ip",
+]
+
+
+class SessionSecurityMiddleware:
+    """Enforce idle/absolute session lifetimes before the view runs."""
+
+    def __init__(self, get_response):
+        """Store the next middleware/view in the chain."""
+        self.get_response = get_response
+
+    def __call__(self, request: HttpRequest) -> HttpResponse:
+        """Expire, adopt or touch the session, then continue the request."""
+        if getattr(getattr(request, "user", None), "is_authenticated", False):
+            enforce_session_lifecycle(request)
+        return self.get_response(request)
 
 
 def _has_valid_bot_credential(token_value: str) -> bool:

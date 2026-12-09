@@ -98,6 +98,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "apps.user.middleware.DeletedUserMiddleware",
+    "apps.user.middleware.SessionSecurityMiddleware",
     "apps.user.middleware.UserTimezoneMiddleware",
     # Rejects anonymous requests from blocked IPs/ranges; must stay after auth.
     "apps.user.middleware.BlockedIpMiddleware",

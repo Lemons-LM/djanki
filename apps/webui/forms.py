@@ -252,6 +252,11 @@ class LoginForm(forms.Form):
         strip=False,
         widget=forms.PasswordInput(attrs={"class": "input", "autocomplete": "current-password"}),
     )
+    remember = forms.BooleanField(
+        label=_("Keep me signed in on this device"),
+        required=False,
+        widget=forms.CheckboxInput(attrs={"class": "checkbox"}),
+    )
     next = forms.CharField(required=False, widget=forms.HiddenInput)
 
 

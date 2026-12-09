@@ -38,6 +38,11 @@
         {{ form.password }}
         {{ form.password.errors }}
       </div>
+      <div class="field field--checkbox">
+        {{ form.remember }}
+        {{ form.remember.label_tag }}
+        <p class="field__hint">{% ui "Stay signed in for 30 days on this device. Leave it unchecked to sign out when you close the browser." %}</p>
+      </div>
       <div class="form-actions">
         <button class="button button--primary" type="submit">{% ui "Sign in" %}</button>
         <a class="button button--link" href="{% url 'wiki-register' %}">{% ui "Create an account" %}</a>
