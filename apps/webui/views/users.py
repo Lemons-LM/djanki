@@ -8,7 +8,6 @@ from urllib.parse import urljoin
 
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.tokens import default_token_generator
 from django.core.paginator import Paginator
 from django.http import (
@@ -50,6 +49,8 @@ from apps.user.services.preferences import (
     update_preferences,
 )
 from apps.user.services.rights import user_rights_state
+from apps.user.services.sessions import on_password_changed, revoke_all_sessions
+from apps.user.services.tokens import revoke_all_api_tokens
 from apps.webui.forms import (
     ChangePasswordForm,
     EmailAddressForm,
@@ -260,7 +261,7 @@ def _handle_preferences_post(request, section, user, preferences) -> Any:
             return form
         user.set_password(form.cleaned_data["new_password"])
         user.save(update_fields=["password"])
-        update_session_auth_hash(request, user)
+        on_password_changed(request, user)
         messages.success(request, _("Your password was changed."))
         return redirect(f"{reverse('wiki-preferences')}?section=password")
     return form
@@ -348,6 +349,8 @@ def password_reset_confirm_view(request: HttpRequest, uidb64: str, token: str) -
         assert user is not None
         user.set_password(form.cleaned_data["new_password"])
         user.save(update_fields=["password"])
+        revoke_all_sessions(user, actor=user, reason="password_reset")
+        revoke_all_api_tokens(user, reason="password_reset")
         messages.success(request, _("Your password was changed. You can sign in now."))
         return redirect(reverse("wiki-login"))
     return render(
