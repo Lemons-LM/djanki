@@ -13,19 +13,98 @@ from apps.core.titles import normalize_title
 from apps.property.models.category import CategoryBinding
 
 
-def _desired_categories(properties: dict) -> dict[str, str]:
-    """Return a normalized ``key -> display_title`` map from properties."""
+@dataclass(frozen=True)
+class _CategorySpec:
+    """One normalized category membership with its effective sort key."""
+
+    key: str
+    display: str
+    sort_key: str
+
+
+def _category_entries(properties: dict) -> list[tuple[str, str]]:
+    """Return ``(raw_title, explicit_sort_key)`` pairs from ``properties.categories``.
+
+    Entries may be plain strings or objects with ``title`` and an optional
+    ``sort_key``. The object form is what the browser property editor writes when a
+    member needs an explicit sort key.
+    """
     raw_categories = properties.get("categories", [])
     if not isinstance(raw_categories, list):
         raise InvalidTitle("properties.categories must be a list")
-    desired: dict[str, str] = {}
+    entries: list[tuple[str, str]] = []
     for raw in raw_categories:
-        if not isinstance(raw, str) or not raw.strip():
-            raise InvalidTitle("Category titles must be non-empty strings")
+        if isinstance(raw, str):
+            if not raw.strip():
+                raise InvalidTitle("Category titles must be non-empty strings")
+            entries.append((raw, ""))
+            continue
+        if not isinstance(raw, dict):
+            raise InvalidTitle("Category entries must be strings or objects")
+        title = raw.get("title")
+        if not isinstance(title, str) or not title.strip():
+            raise InvalidTitle("Category entries require a non-empty title")
+        sort_key = raw.get("sort_key", "")
+        if not isinstance(sort_key, str):
+            raise InvalidTitle("Category sort keys must be strings")
+        entries.append((title, sort_key))
+    return entries
+
+
+def _default_sort_key(properties: dict) -> str:
+    """Return the page's default sort key, or an empty string."""
+    value = properties.get("default_sort_key", "")
+    return value if isinstance(value, str) else ""
+
+
+def _primary_title(properties: dict) -> str:
+    """Return the page's primary title for use as the last-resort sort key."""
+    titles = properties.get("titles")
+    if isinstance(titles, dict):
+        primary = titles.get("primary")
+        if isinstance(primary, str):
+            return primary.strip()
+    return ""
+
+
+def _entry_title(entry: object) -> str | None:
+    """Return the title of a string or object category entry."""
+    if isinstance(entry, str):
+        return entry
+    if isinstance(entry, dict):
+        title = entry.get("title")
+        if isinstance(title, str):
+            return title
+    return None
+
+
+def _entry_with_title(entry: object, title: str) -> object:
+    """Return a category entry with its title replaced, preserving its shape."""
+    if isinstance(entry, dict):
+        updated = dict(entry)
+        updated["title"] = title
+        return updated
+    return title
+
+
+def _desired_categories(properties: dict) -> dict[str, _CategorySpec]:
+    """Return a normalized ``key -> spec`` map from properties.
+
+    The effective sort key is the explicit key, else ``default_sort_key``, else the
+    member page's primary title, matching MediaWiki's implicit sort key.
+    """
+    default_sort_key = _default_sort_key(properties)
+    primary_title = _primary_title(properties)
+    desired: dict[str, _CategorySpec] = {}
+    for raw, sort_key in _category_entries(properties):
         normalized = normalize_title(raw, CATEGORY)
         if normalized.namespace != CATEGORY:
             raise InvalidTitle("Categories must use the Category namespace")
-        desired[normalized.key] = normalized.display
+        desired[normalized.key] = _CategorySpec(
+            key=normalized.key,
+            display=normalized.display,
+            sort_key=sort_key or default_sort_key or primary_title,
+        )
     return desired
 
 
@@ -49,12 +128,16 @@ def sync_category_bindings(*, page, revision, properties: dict) -> None:
     now = timezone.now()
     for binding in active:
         wanted = desired.get(binding.normalized_title) if binding.namespace == CATEGORY else None
-        if wanted is None or wanted != binding.display_title:
+        if (
+            wanted is None
+            or wanted.display != binding.display_title
+            or wanted.sort_key != binding.sort_key
+        ):
             binding.released_at = now
             binding.released_revision = revision
             binding.save(update_fields=["released_at", "released_revision"])
 
-    for key, display_title in desired.items():
+    for key, spec in desired.items():
         existing = active_by_key.get(key)
         if existing is not None and existing.released_at is None:
             continue
@@ -63,8 +146,9 @@ def sync_category_bindings(*, page, revision, properties: dict) -> None:
                 CategoryBinding.objects.create(
                     page=page,
                     namespace=CATEGORY,
-                    display_title=display_title,
+                    display_title=spec.display,
                     normalized_title=key,
+                    sort_key=spec.sort_key,
                     created_revision=revision,
                 )
         except IntegrityError as exc:
@@ -112,15 +196,24 @@ def rename_category_members(*, title_map: dict[str, str], author) -> None:
         state = get_revision_state(revision)
         properties = state["properties"].as_json()
         categories = properties.get("categories", [])
-        updated_categories: list[str] = []
+        if not isinstance(categories, list):
+            categories = []
         unmapped_keys: set[str] = set()
-        for raw_title in categories:
+        for entry in categories:
+            raw_title = _entry_title(entry)
+            if raw_title is None:
+                continue
             category_key = normalize_title(raw_title, CATEGORY).key
             if category_key not in normalized_targets:
                 unmapped_keys.add(category_key)
         inserted_target_keys: set[str] = set()
+        updated_categories: list[object] = []
         changed = False
-        for raw_title in categories:
+        for entry in categories:
+            raw_title = _entry_title(entry)
+            if raw_title is None:
+                updated_categories.append(entry)
+                continue
             normalized = normalize_title(raw_title, CATEGORY)
             target = normalized_targets.get(normalized.key)
             title = target.full_title if target is not None else raw_title
@@ -131,7 +224,7 @@ def rename_category_members(*, title_map: dict[str, str], author) -> None:
                     changed = True
                     continue
                 inserted_target_keys.add(target_key)
-            updated_categories.append(title)
+            updated_categories.append(_entry_with_title(entry, title))
         if changed:
             properties["categories"] = updated_categories
             edit_page(
@@ -181,7 +274,8 @@ def rebuild_category_bindings(*, check_only: bool = False) -> CategoryRebuildRep
             for binding in active
             if binding.namespace != CATEGORY
             or binding.normalized_title not in desired
-            or desired[binding.normalized_title] != binding.display_title
+            or desired[binding.normalized_title].display != binding.display_title
+            or desired[binding.normalized_title].sort_key != binding.sort_key
         }
         to_create = {key for key in desired if key not in active_keys or key in to_release}
 

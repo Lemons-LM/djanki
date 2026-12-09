@@ -123,8 +123,30 @@ def validate_properties(value) -> dict:
             raise ContentValidationError("properties.redirect.target_page_id is required")
 
     categories = value.get("categories", [])
-    if not isinstance(categories, list) or any(not isinstance(item, str) for item in categories):
-        raise ContentValidationError("properties.categories must be a list of strings")
+    if not isinstance(categories, list):
+        raise ContentValidationError("properties.categories must be a list")
+    for item in categories:
+        if isinstance(item, str):
+            if not item.strip():
+                raise ContentValidationError("Category titles must be non-empty strings")
+            continue
+        if not isinstance(item, dict):
+            raise ContentValidationError("Category entries must be strings or objects")
+        unknown = set(item) - {"title", "sort_key"}
+        if unknown:
+            raise ContentValidationError("Category entries only accept title and sort_key")
+        title = item.get("title")
+        if not isinstance(title, str) or not title.strip():
+            raise ContentValidationError("Category entries require a non-empty title")
+        sort_key = item.get("sort_key", "")
+        if not isinstance(sort_key, str) or len(sort_key) > 255:
+            raise ContentValidationError("Category sort keys must be strings up to 255 characters")
+
+    default_sort_key = value.get("default_sort_key", "")
+    if not isinstance(default_sort_key, str) or len(default_sort_key) > 255:
+        raise ContentValidationError(
+            "properties.default_sort_key must be a string up to 255 characters"
+        )
 
     infobox = value.get("infobox", {})
     if not isinstance(infobox, dict):
@@ -147,6 +169,7 @@ def default_properties(primary_title: str) -> dict:
         "titles": {"primary": primary_title, "aliases": []},
         "redirect": None,
         "categories": [],
+        "default_sort_key": "",
         "infobox": {},
     }
 

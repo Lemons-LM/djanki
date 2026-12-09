@@ -24,6 +24,9 @@ class CategoryBinding(models.Model):
     namespace = models.PositiveSmallIntegerField(default=CATEGORY, db_index=True)
     display_title = models.CharField(max_length=255)
     normalized_title = models.CharField(max_length=255, db_index=True)
+    #: Effective sort key: explicit key, else properties.default_sort_key, else the
+    #: member page's primary title. Kept denormalized so category listings order in SQL.
+    sort_key = models.CharField(max_length=255, blank=True, default="", db_index=True)
     created_revision = models.ForeignKey(
         "core.Revision",
         on_delete=models.PROTECT,

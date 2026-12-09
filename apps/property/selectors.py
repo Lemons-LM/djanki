@@ -2,11 +2,34 @@
 
 from __future__ import annotations
 
-from django.db.models import Q, QuerySet
+from django.db.models import OuterRef, Q, QuerySet, Subquery, Value
+from django.db.models.functions import Coalesce, Lower, NullIf
 
+from apps.core.models.title_binding import TitleBinding
 from apps.core.namespaces import CATEGORY
 from apps.core.selectors import active_primary_bindings_prefetch
 from apps.property.models.category import CategoryBinding
+
+
+def _effective_sort_key() -> Coalesce:
+    """Return an expression ordering members by sort key, then member title.
+
+    Rows written before sort keys existed have ``sort_key == ""``; the member's
+    active primary title is the fallback so upgraded databases order correctly
+    without a rebuild.
+    """
+    primary_title = Subquery(
+        TitleBinding.objects.filter(
+            page=OuterRef("page"),
+            is_primary=True,
+            released_at__isnull=True,
+        ).values("display_title")[:1]
+    )
+    return Coalesce(
+        NullIf("sort_key", Value("")),
+        primary_title,
+        "display_title",
+    )
 
 
 def category_members(
@@ -35,9 +58,11 @@ def category_members(
         queryset = queryset.filter(
             Q(page__current_revision__isnull=True) | Q(page__current_revision__suppressed=False)
         )
-    return queryset.prefetch_related(
-        active_primary_bindings_prefetch("page__title_bindings")
-    ).order_by("display_title", "page_id")
+    return (
+        queryset.annotate(effective_sort_key=_effective_sort_key())
+        .prefetch_related(active_primary_bindings_prefetch("page__title_bindings"))
+        .order_by(Lower("effective_sort_key"), "page_id")
+    )
 
 
 def category_binding_history(
