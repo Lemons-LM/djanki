@@ -18,7 +18,7 @@ from django.http import (
     HttpResponseNotAllowed,
     HttpResponseRedirect,
 )
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.encoding import force_bytes, force_str
@@ -36,7 +36,7 @@ from apps.user.exceptions import (
     InvalidEmailToken,
     InvalidPreferences,
 )
-from apps.user.models import UserPreferences, WikiUser
+from apps.user.models import AuthEvent, UserPreferences, UserSession, WikiUser
 from apps.user.services.email import (
     confirm_email,
     email_available,
@@ -49,7 +49,12 @@ from apps.user.services.preferences import (
     update_preferences,
 )
 from apps.user.services.rights import user_rights_state
-from apps.user.services.sessions import on_password_changed, revoke_all_sessions
+from apps.user.services.sessions import (
+    list_active_sessions,
+    on_password_changed,
+    revoke_all_sessions,
+    revoke_session,
+)
 from apps.user.services.tokens import revoke_all_api_tokens
 from apps.webui.forms import (
     ChangePasswordForm,
@@ -63,7 +68,14 @@ from apps.webui.forms import (
     SetPasswordForm,
 )
 
-PREFERENCES_SECTIONS = ("profile", "recent-changes", "watchlist", "email", "password")
+PREFERENCES_SECTIONS = (
+    "profile",
+    "recent-changes",
+    "watchlist",
+    "email",
+    "password",
+    "sessions",
+)
 
 
 def _login_redirect(request: HttpRequest) -> HttpResponse:
@@ -138,6 +150,41 @@ def _profile_forms(preferences: UserPreferences) -> dict[str, object]:
     }
 
 
+def _sessions_context(request: HttpRequest, user: WikiUser) -> dict[str, object]:
+    """Build the device rows (without session keys) and recent auth events."""
+    current_key = request.session.session_key
+    rows = [
+        {
+            "id": row.pk,
+            "device": row.device,
+            "ip_address": row.ip_address,
+            "created_at": row.created_at,
+            "last_seen_at": row.last_seen_at,
+            "is_current": row.session_key == current_key,
+        }
+        for row in list_active_sessions(user)
+    ]
+    events = AuthEvent.objects.filter(user=user).order_by("-created_at")[:20]
+    return {"active_sessions": rows, "recent_auth_events": list(events)}
+
+
+def _revoke_all_bot_credentials(user: WikiUser) -> None:
+    """Revoke every bot credential when the user chooses a full credential purge."""
+    from apps.user.models import BotCredential
+    from apps.user.services.audit import EVENT_BOT_CREDENTIAL_REVOKED, record_auth_event
+
+    updated = BotCredential.objects.filter(user=user, revoked_at__isnull=True).update(
+        revoked_at=timezone.now()
+    )
+    if updated:
+        record_auth_event(
+            event=EVENT_BOT_CREDENTIAL_REVOKED,
+            user=user,
+            identifier=user.get_username(),
+            details={"count": updated, "reason": "user_requested"},
+        )
+
+
 def preferences_view(request: HttpRequest) -> HttpResponse:
     """Render and save the signed-in user's preferences."""
     if not request.user.is_authenticated:
@@ -161,6 +208,8 @@ def preferences_view(request: HttpRequest) -> HttpResponse:
             "confirmation_pending": bool(user.email and user.email_confirmed_at is None),
         }
     )
+    if section == "sessions":
+        context.update(_sessions_context(request, user))
 
     if request.method == "POST":
         form = _handle_preferences_post(request, section, user, preferences)
@@ -184,6 +233,28 @@ def _handle_preferences_post(request, section, user, preferences) -> Any:
     errors for re-rendering.
     """
     form: Any
+    if section == "sessions":
+        action = request.POST.get("action")
+        if action == "revoke":
+            raw_id = request.POST.get("session_id") or ""
+            if not raw_id.isdigit():
+                raise Http404
+            row = get_object_or_404(UserSession, pk=int(raw_id), user=user)
+            revoke_session(row, actor=user, reason="user_requested", request=request)
+            messages.success(request, _("That device was signed out."))
+        elif action == "revoke_others":
+            revoke_all_sessions(
+                user,
+                except_key=request.session.session_key,
+                actor=user,
+                reason="user_requested",
+            )
+            if request.POST.get("also_tokens"):
+                revoke_all_api_tokens(user, reason="user_requested")
+                _revoke_all_bot_credentials(user)
+            messages.success(request, _("Other devices were signed out."))
+        return redirect(f"{reverse('wiki-preferences')}?section=sessions")
+
     if section == "profile":
         form = PreferencesProfileForm(request.POST)
         if form.is_valid():
