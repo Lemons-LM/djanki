@@ -30,8 +30,8 @@ Legend:
 | Edit conflicts | Three-way merge UI, section-level conflict | **Partial**: `base_revid` conflicts and paragraph merge proposals exist; wikitext three-way merge UI is a **Gap** |
 | History | Per-page history, byte sizes, tags, patrol markers, revision deletion | **Partial**: history, diffs and suppression exist; patrol markers and per-row byte sizes are **Gaps** |
 | Diffs | Wikitext diff, rendered diff, mobile diff | **Partial**: unified text and semantic property diffs; rendered diff is a **Gap** |
-| Categories | Category pages, sort keys, hidden categories, tracking categories | **Partial**: category projection, browser membership editing, subcategory listings, rename handling and member/history APIs; sort keys, hidden/tracking categories are **Gaps** |
-| Templates | Transclusion, parameters, parser functions, Lua | **Partial**: bounded transclusion and core parser functions; Lua is **Out of scope** (documented future goal) |
+| Categories | Category pages, sort keys, hidden categories, tracking categories | **Partial**: category projection, browser membership editing, subcategory listings, rename handling, member/history APIs, effective sort keys and `__HIDDENCAT__`; tracking categories are a **Gap** |
+| Templates | Transclusion, parameters, parser functions, Lua | **Partial**: bounded transclusion, include directives, nested parameter defaults, core parser functions and sandboxed Lua modules (`#invoke`); the remaining Scribunto libraries and full parser parity are **Gaps** |
 | Files | Upload, description pages, licenses, categories, image maps, thumbnails, file history, usage | **Implemented** for storage, metadata, revisions, usage, thumbnails, description pages and file categories; non-numeric image sizing is a **Gap** |
 | Search | Full-text search, namespace filters, did-you-mean, prefix search | **Partial**: revision-synced search, prefix search and namespace-aware results; suggestions are a **Gap** |
 | Interlanguage links | Language links and language selector | **Gap** (interface language switching exists) |

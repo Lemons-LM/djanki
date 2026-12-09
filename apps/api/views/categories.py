@@ -22,6 +22,7 @@ class CategoryMemberSerializer(serializers.Serializer):
     page_title = serializers.CharField(source="page.primary_title")
     title = serializers.CharField(source="display_title")
     normalized_title = serializers.CharField()
+    sort_key = serializers.CharField()
     bound_at = serializers.DateTimeField(source="created_at")
     created_revision = serializers.IntegerField(source="created_revision_id")
 
@@ -32,6 +33,7 @@ class CategoryBindingHistorySerializer(serializers.Serializer):
     page_id = serializers.IntegerField(source="page.pk")
     page_title = serializers.CharField(source="page.primary_title")
     title = serializers.CharField(source="display_title")
+    sort_key = serializers.CharField()
     is_active = serializers.BooleanField()
     created_at = serializers.DateTimeField()
     released_at = serializers.DateTimeField(allow_null=True)

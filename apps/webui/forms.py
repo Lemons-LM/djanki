@@ -103,6 +103,12 @@ class PropertiesForm(forms.Form):
         max_length=255,
         widget=forms.TextInput(attrs={"class": "input"}),
     )
+    default_sort_key = forms.CharField(
+        label=_("Default sort key"),
+        required=False,
+        max_length=255,
+        widget=forms.TextInput(attrs={"class": "input"}),
+    )
     minor = forms.BooleanField(
         label=_("This is a minor edit"),
         required=False,
@@ -139,6 +145,29 @@ class PropertiesForm(forms.Form):
             if str(index) not in removed and value.strip()
         ]
 
+    def _category_entries(self) -> list[object]:
+        """Return category rows as strings or ``{title, sort_key}`` objects.
+
+        A blank sort key keeps the compact string form, so editing a page without
+        sort keys does not rewrite its properties JSON shape.
+        """
+        titles = self._posted_list("category")
+        sort_keys = self._posted_list("category_sort_key")
+        removed = set(self._posted_list("remove_category"))
+        entries: list[object] = []
+        for index, raw_title in enumerate(titles):
+            if str(index) in removed:
+                continue
+            title = raw_title.strip()
+            if not title:
+                continue
+            sort_key = sort_keys[index].strip() if index < len(sort_keys) else ""
+            if sort_key:
+                entries.append({"title": title, "sort_key": sort_key})
+            else:
+                entries.append(title)
+        return entries
+
     def _infobox_rows(self) -> dict[str, str]:
         """Return key/value rows as an object, rejecting blank or duplicate keys."""
         keys = self._posted_list("infobox_key")
@@ -166,7 +195,7 @@ class PropertiesForm(forms.Form):
         cleaned = super().clean() or {}
         try:
             cleaned["aliases"] = self._text_rows("alias", "remove_alias")
-            cleaned["categories"] = self._text_rows("category", "remove_category")
+            cleaned["categories"] = self._category_entries()
             cleaned["infobox"] = self._infobox_rows()
         except forms.ValidationError as exc:
             self.add_error(None, exc)

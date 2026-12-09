@@ -12,6 +12,7 @@ from django.http import (
 )
 from django.shortcuts import render
 from django.urls import reverse
+from django.utils.html import escape
 from django.utils.translation import get_language, gettext
 from django.views.decorators.http import require_POST
 
@@ -27,7 +28,7 @@ from apps.core.exceptions import (
     RevisionNotFound,
     TitleConflict,
 )
-from apps.core.namespaces import CATEGORY, FILE, MEDIAWIKI, namespace_name
+from apps.core.namespaces import CATEGORY, FILE, MEDIAWIKI, MODULE, namespace_name
 from apps.core.permissions import can, can_review_suppressed
 from apps.core.services.content import copy_properties
 from apps.core.services.diff import diff_revisions
@@ -40,7 +41,11 @@ from apps.core.titles import normalize_title
 from apps.file.exceptions import FileConflict
 from apps.file.services.description import build_file_properties
 from apps.file.services.files import image_url_map, upload_file
-from apps.property.selectors import category_members
+from apps.property.selectors import (
+    HIDDEN_CATEGORY_MAGIC_WORD,
+    category_members,
+    hidden_category_keys,
+)
 from apps.user.services.watchlist import is_watching, unwatch_page, watch_page
 from apps.template.services.transclusion import expand_templates
 
@@ -145,27 +150,34 @@ def page_view(request, title: str) -> HttpResponse:
         return _file_page_response(request, page, revision, state, canonical_title)
 
     main_slot = state[SlotRole.MAIN]
-    main_text = expand_templates(
-        main_slot.text,
-        user=request.user,
-        context_title=canonical_title,
-    )
-    images = image_url_map(main_text)
-    if main_slot.content_model == ContentModel.MARKDOWN:
-        content = render_markdown_text(main_text, image_map=images)
+    if page.namespace == MODULE:
+        # Module pages hold Lua source: never transclude or render it as wikitext.
+        content = f"<pre><code>{escape(main_slot.text)}</code></pre>"
     else:
-        content = render_wikitext(main_text, image_map=images)
-    content = str(
-        apply_filters(
-            "render.html",
-            content,
-            page=page,
-            content_model=main_slot.content_model,
+        main_text = expand_templates(
+            main_slot.text,
+            user=request.user,
+            context_title=canonical_title,
         )
-    )
+        images = image_url_map(main_text)
+        if main_slot.content_model == ContentModel.MARKDOWN:
+            content = render_markdown_text(main_text, image_map=images)
+        else:
+            content = render_wikitext(main_text, image_map=images)
+        content = str(
+            apply_filters(
+                "render.html",
+                content,
+                page=page,
+                content_model=main_slot.content_model,
+            )
+        )
     watching = is_watching(user=request.user, page=page)
     properties = state[SlotRole.PROPERTIES].as_json()
-    page_category_rows = _category_rows_from_properties(properties)
+    page_category_rows = _visible_category_rows(properties)
+    is_hidden_category = (
+        page.namespace == CATEGORY and HIDDEN_CATEGORY_MAGIC_WORD in main_slot.text.casefold()
+    )
     subcategory_rows: list[dict[str, str]] = []
     category_rows: list[dict[str, str]] = []
     if page.namespace == CATEGORY and page.primary_title:
@@ -196,6 +208,7 @@ def page_view(request, title: str) -> HttpResponse:
             "subcategory_rows": subcategory_rows,
             "page_category_rows": page_category_rows,
             "is_category_page": page.namespace == CATEGORY,
+            "is_hidden_category": is_hidden_category,
             "watching": watching,
             "watch_action": "unwatch" if watching else "watch",
             "watch_label": "Unwatch" if watching else "Watch",
@@ -385,8 +398,13 @@ def properties_view(request, title: str) -> HttpResponse:
     is_file_page = page.namespace == FILE
 
     if request.method == "GET":
+        default_sort_key = properties.get("default_sort_key", "")
         form = PropertiesForm(
-            initial={"base_revid": revision.pk, **_file_property_initial(properties)}
+            initial={
+                "base_revid": revision.pk,
+                "default_sort_key": default_sort_key if isinstance(default_sort_key, str) else "",
+                **_file_property_initial(properties),
+            }
         )
         return _render_properties_form(
             request,
@@ -473,6 +491,7 @@ def _properties_from_cleaned(properties: dict, cleaned: dict, *, is_file_page: b
         updated["titles"] = titles
     titles["aliases"] = cleaned["aliases"]
     updated["categories"] = cleaned["categories"]
+    updated["default_sort_key"] = cleaned.get("default_sort_key", "")
     updated["infobox"] = cleaned["infobox"]
     if is_file_page:
         updated = build_file_properties(
@@ -527,6 +546,52 @@ def _posted_infobox_rows(post) -> list[dict]:
     return rows
 
 
+def _category_entry_text(entry: object) -> tuple[str, str]:
+    """Return ``(title, explicit_sort_key)`` for a property category entry."""
+    if isinstance(entry, str):
+        return entry, ""
+    if isinstance(entry, dict):
+        title = entry.get("title")
+        sort_key = entry.get("sort_key", "")
+        if isinstance(title, str):
+            return title, sort_key if isinstance(sort_key, str) else ""
+    return "", ""
+
+
+def _category_text_rows(entries: list[object]) -> list[dict]:
+    """Return editable category rows with titles and sort keys."""
+    rows = []
+    for entry in entries:
+        raw, sort_key = _category_entry_text(entry)
+        if raw.strip():
+            rows.append(
+                {
+                    "value": _category_display(raw),
+                    "sort_key": sort_key,
+                    "removed": False,
+                }
+            )
+    rows.extend({"value": "", "sort_key": "", "removed": False} for _ in range(2))
+    return rows
+
+
+def _posted_category_rows(post) -> list[dict]:
+    """Return submitted category rows, preserving removed checkboxes."""
+    titles = post.getlist("category")
+    sort_keys = post.getlist("category_sort_key")
+    removed = set(post.getlist("remove_category"))
+    rows = [
+        {
+            "value": value,
+            "sort_key": sort_keys[index] if index < len(sort_keys) else "",
+            "removed": str(index) in removed,
+        }
+        for index, value in enumerate(titles)
+    ]
+    rows.extend({"value": "", "sort_key": "", "removed": False} for _ in range(2))
+    return rows
+
+
 def _property_rows(properties: dict, *, posted=None) -> dict[str, list[dict]]:
     """Return the alias, category and infobox rows for the property editor."""
     titles = properties.get("titles")
@@ -540,14 +605,12 @@ def _property_rows(properties: dict, *, posted=None) -> dict[str, list[dict]]:
     if posted is not None:
         return {
             "alias_rows": _posted_text_rows(posted, "alias", "remove_alias"),
-            "category_rows": _posted_text_rows(posted, "category", "remove_category"),
+            "category_rows": _posted_category_rows(posted),
             "infobox_rows": _posted_infobox_rows(posted),
         }
     return {
         "alias_rows": _text_rows([item for item in aliases if isinstance(item, str)]),
-        "category_rows": _text_rows(
-            [_category_display(item) for item in categories if _is_text(item)]
-        ),
+        "category_rows": _category_text_rows(categories),
         "infobox_rows": _infobox_rows(infobox),
     }
 
@@ -625,6 +688,7 @@ def _category_rows_from_properties(properties: dict) -> list[dict[str, str]]:
             category.key,
             {
                 "title": category.display,
+                "normalized": category.key,
                 "url": reverse(
                     "wiki-page",
                     kwargs={"title": _full_title(CATEGORY, category.display)},
@@ -632,6 +696,13 @@ def _category_rows_from_properties(properties: dict) -> list[dict[str, str]]:
             },
         )
     return list(rows.values())
+
+
+def _visible_category_rows(properties: dict) -> list[dict[str, str]]:
+    """Return category links for a page, omitting hidden categories."""
+    rows = _category_rows_from_properties(properties)
+    hidden = hidden_category_keys(row["normalized"] for row in rows)
+    return [row for row in rows if row["normalized"] not in hidden]
 
 
 def _category_member_rows(
@@ -697,7 +768,7 @@ def _file_page_response(
     properties = state[SlotRole.PROPERTIES].as_json()
     raw_file_info = properties.get("file")
     file_info = raw_file_info if isinstance(raw_file_info, dict) else {}
-    category_rows = _category_rows_from_properties(properties)
+    category_rows = _visible_category_rows(properties)
 
     watching = is_watching(user=request.user, page=page)
     return render(

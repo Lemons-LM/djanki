@@ -3,16 +3,27 @@
 from __future__ import annotations
 
 import ast
+import logging
 import operator
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
 from typing import Literal
 
 from apps.core.constants import SlotRole
 from apps.core.exceptions import InvalidTitle, PageNotFound, RedirectLoop
-from apps.core.namespaces import TEMPLATE
+from apps.core.namespaces import MAIN, MODULE, TEMPLATE, namespace_name
 from apps.core.permissions import can
 from apps.core.services.revisions import get_revision_state
 from apps.core.services.titles import resolve_title
+from apps.core.titles import normalize_title
+from apps.template.services.lua import (
+    LuaFrame,
+    LuaModuleError,
+    LuaModuleRuntime,
+)
+
+logger = logging.getLogger(__name__)
 
 MAX_TEMPLATE_NESTING = 10
 MAX_TEMPLATE_EXPANSIONS = 200
@@ -26,6 +37,7 @@ class _ExpansionBudget:
     max_expansions: int = MAX_TEMPLATE_EXPANSIONS
     max_chars: int = MAX_EXPANDED_CHARS
     expansions: int = 0
+    lua: LuaModuleRuntime | None = field(default=None)
 
     def consume_expansion(self) -> bool:
         """Consume one expansion slot, returning ``False`` once exhausted."""
@@ -53,7 +65,7 @@ def expand_templates(
     if max_depth < 1:
         return wikitext
     return _expand(
-        wikitext,
+        _strip_comments(wikitext),
         user=user,
         stack=frozenset(),
         depth=0,
@@ -61,6 +73,76 @@ def expand_templates(
         context_title=context_title,
         budget=_ExpansionBudget(),
     )
+
+
+def _strip_comments(text: str) -> str:
+    """Remove HTML comments, including an unterminated trailing comment."""
+    output: list[str] = []
+    cursor = 0
+    while True:
+        start = text.find("<!--", cursor)
+        if start < 0:
+            output.append(text[cursor:])
+            break
+        output.append(text[cursor:start])
+        end = text.find("-->", start + 4)
+        if end < 0:
+            break
+        cursor = end + 3
+    return "".join(output)
+
+
+_ONLYINCLUDE_RE = re.compile(
+    r"<onlyinclude\b[^>]*>(.*?)</onlyinclude\s*>", re.IGNORECASE | re.DOTALL
+)
+_NOINCLUDE_RE = re.compile(r"<noinclude\b[^>]*>.*?</noinclude\s*>", re.IGNORECASE | re.DOTALL)
+_INCLUDEONLY_TAG_RE = re.compile(r"</?includeonly\b[^>]*>", re.IGNORECASE)
+
+
+def _apply_include_directives(text: str) -> str:
+    """Apply MediaWiki's noinclude/includeonly/onlyinclude rules to template text.
+
+    If any ``<onlyinclude>`` block exists only those blocks are transcluded.
+    Otherwise ``<noinclude>`` blocks are dropped and ``<includeonly>`` tags are
+    unwrapped. Unterminated tags stay as ordinary text.
+    """
+    only = _ONLYINCLUDE_RE.findall(text)
+    if only:
+        return "".join(only)
+    text = _NOINCLUDE_RE.sub("", text)
+    return _INCLUDEONLY_TAG_RE.sub("", text)
+
+
+def module_targets(wikitext: str) -> list[str]:
+    """Return the distinct module names used by ``{{#invoke:...}}`` in ``wikitext``.
+
+    Used by the template-binding projection so a page depends on the module pages
+    it invokes, including for cascading protection.
+    """
+    targets: list[str] = []
+    seen: set[str] = set()
+    index = 0
+    while index < len(wikitext) - 1:
+        if wikitext.startswith("{{{", index):
+            index += 3
+            continue
+        if not wikitext.startswith("{{", index):
+            index += 1
+            continue
+        end = _find_construct_end(wikitext, index, "template")
+        if end is None:
+            index += 2
+            continue
+        body = wikitext[index + 2 : end - 2]
+        name = _split_top_level(body, "|")[0].strip()
+        if name.casefold().startswith("#invoke"):
+            _, separator, module = name.partition(":")
+            module = module.strip()
+            if separator and module and module not in seen:
+                seen.add(module)
+                targets.append(module)
+        index += 2
+    return targets
 
 
 def _expand(
@@ -72,6 +154,7 @@ def _expand(
     max_depth: int,
     context_title: str | None,
     budget: _ExpansionBudget,
+    frame: LuaFrame | None = None,
 ) -> str:
     """Expand one level, recursively resolving nested template invocations."""
     if depth >= max_depth:
@@ -112,6 +195,7 @@ def _expand(
             max_depth=max_depth,
             context_title=context_title,
             budget=budget,
+            frame=frame,
         )
         remaining = budget.max_chars - output_len
         if len(expanded_piece) > remaining:
@@ -136,11 +220,26 @@ def _expand_invocation(
     max_depth: int,
     context_title: str | None,
     budget: _ExpansionBudget,
+    frame: LuaFrame | None = None,
 ) -> str:
     """Resolve and expand one balanced invocation."""
     name, *arguments = _split_top_level(body, "|")
     name = name.strip()
     lowered = name.casefold()
+    if lowered.startswith("defaultsort") or lowered.startswith("displaytitle"):
+        return ""
+    if lowered.startswith("#invoke"):
+        return _invoke_module(
+            name,
+            arguments,
+            user=user,
+            stack=stack,
+            depth=depth,
+            max_depth=max_depth,
+            context_title=context_title,
+            budget=budget,
+            frame=frame,
+        )
     if lowered.startswith("#"):
         function_name, separator, first_argument = name.partition(":")
         function_arguments = ([first_argument] if separator else []) + arguments
@@ -153,11 +252,93 @@ def _expand_invocation(
             max_depth=max_depth,
             context_title=context_title,
             budget=budget,
+            frame=frame,
         )
     if lowered in _MAGIC_WORDS:
         return _MAGIC_WORDS[lowered](context_title)
+    return _transclude_template(
+        title=name,
+        parameters=_parse_parameters(arguments),
+        user=user,
+        stack=stack,
+        depth=depth,
+        max_depth=max_depth,
+        context_title=context_title,
+        budget=budget,
+        parent_frame=frame,
+    )
+
+
+def _full_title(page, fallback: str) -> str:
+    """Return a namespace-prefixed title for the given page."""
+    prefix = namespace_name(page.namespace)
+    return f"{prefix}:{fallback}" if prefix else fallback
+
+
+def _make_frame(
+    *,
+    args: dict[str, str],
+    title: str,
+    parent: LuaFrame | None,
+    user,
+    stack: frozenset[int],
+    depth: int,
+    max_depth: int,
+    context_title: str | None,
+    budget: _ExpansionBudget,
+) -> LuaFrame:
+    """Build a Lua frame with transclusion and parser-function callbacks."""
+
+    def expand(value_title: str, value_args: dict[str, str], value_parent: LuaFrame | None) -> str:
+        return _transclude_template(
+            title=value_title,
+            parameters=value_args,
+            user=user,
+            stack=stack,
+            depth=depth + 1,
+            max_depth=max_depth,
+            context_title=context_title,
+            budget=budget,
+            parent_frame=value_parent,
+        )
+
+    def call_function(name: str, value_args: list[str], value_parent: LuaFrame | None) -> str:
+        return _expand_function(
+            name.casefold(),
+            value_args,
+            user=user,
+            stack=stack,
+            depth=depth + 1,
+            max_depth=max_depth,
+            context_title=context_title,
+            budget=budget,
+            frame=value_parent,
+        )
+
+    return LuaFrame(
+        args=args,
+        title=title,
+        parent=parent,
+        expand=expand,
+        call_function=call_function,
+    )
+
+
+def _transclude_template(
+    *,
+    title: str,
+    parameters: dict[str, str],
+    user,
+    stack: frozenset[int],
+    depth: int,
+    max_depth: int,
+    context_title: str | None,
+    budget: _ExpansionBudget,
+    parent_frame: LuaFrame | None,
+) -> str:
+    """Resolve, substitute and expand one template by title."""
     try:
-        resolution = resolve_title(name.strip(), TEMPLATE)
+        resolution = resolve_title(title.strip(), TEMPLATE)
     except (InvalidTitle, PageNotFound, RedirectLoop):
         return ""
     page = resolution.page
@@ -168,10 +349,168 @@ def _expand_invocation(
         return ""
 
     template_content = get_revision_state(revision)[SlotRole.MAIN].text
-    parameters = _parse_parameters(arguments)
+    template_content = _apply_include_directives(_strip_comments(template_content))
     substituted = _substitute_parameters(template_content, parameters)
+    template_frame = _make_frame(
+        args=parameters,
+        title=_full_title(page, resolution.canonical_binding.display_title),
+        parent=parent_frame,
+        user=user,
+        stack=stack | {page.pk},
+        depth=depth,
+        max_depth=max_depth,
+        context_title=context_title,
+        budget=budget,
+    )
     return _expand(
         substituted,
+        user=user,
+        stack=stack | {page.pk},
+        depth=depth + 1,
+        max_depth=max_depth,
+        context_title=context_title,
+        budget=budget,
+        frame=template_frame,
+    )
+
+
+def _lua_title_api(user, text: str, namespace: int | None) -> dict | None:
+    """Back ``mw.title.new`` with normalized, permission-checked page lookups."""
+    try:
+        normalized = normalize_title(text, namespace if namespace is not None else MAIN)
+    except InvalidTitle:
+        return None
+    display = normalized.full_title
+    info: dict = {
+        "text": display,
+        "prefixedText": display,
+        "fullText": display,
+        "namespace": normalized.namespace,
+        "nsText": namespace_name(normalized.namespace),
+        "exists": False,
+        "id": 0,
+        "isRedirect": False,
+        "getContent": lambda: None,
+    }
+    try:
+        resolved = resolve_title(display)
+    except (InvalidTitle, PageNotFound, RedirectLoop):
+        return info
+    page = resolved.page
+    if not can(user, "read", page):
+        return info
+
+    def content(*_args: object) -> str | None:
+        revision = page.current_revision
+        if revision is None:
+            return None
+        return get_revision_state(revision)[SlotRole.MAIN].text
+
+    info.update(
+        {
+            "text": _full_title(page, resolved.canonical_binding.display_title),
+            "prefixedText": _full_title(page, resolved.canonical_binding.display_title),
+            "fullText": _full_title(page, resolved.canonical_binding.display_title),
+            "exists": True,
+            "id": page.pk,
+            "isRedirect": page.redirect_target_id is not None,
+            "getContent": content,
+        }
+    )
+    return info
+
+
+def _invoke_module(
+    name: str,
+    arguments: list[str],
+    *,
+    user,
+    stack: frozenset[int],
+    depth: int,
+    max_depth: int,
+    context_title: str | None,
+    budget: _ExpansionBudget,
+    frame: LuaFrame | None,
+) -> str:
+    """Execute ``#invoke`` through the sandboxed Lua runtime."""
+    _, separator, module_title = name.partition(":")
+    module_title = module_title.strip()
+    if not separator or not module_title or not arguments:
+        return ""
+    function_name = arguments[0].strip()
+    if not function_name:
+        return ""
+    try:
+        resolution = resolve_title(module_title, MODULE)
+    except (InvalidTitle, PageNotFound, RedirectLoop):
+        return ""
+    page = resolution.page
+    if page.pk in stack or not can(user, "read", page):
+        return ""
+    revision = page.current_revision
+    if revision is None:
+        return ""
+    if not budget.consume_expansion():
+        return ""
+
+    parameters = _parse_parameters(arguments[1:])
+    expanded_args = {
+        key: _expand(
+            value,
+            user=user,
+            stack=stack | {page.pk},
+            depth=depth + 1,
+            max_depth=max_depth,
+            context_title=context_title,
+            budget=budget,
+            frame=frame,
+        )
+        for key, value in parameters.items()
+    }
+    if budget.lua is None:
+        try:
+            budget.lua = LuaModuleRuntime(
+                title_api=lambda text, namespace: _lua_title_api(user, text, namespace),
+                site_name=_sitename(),
+            )
+        except LuaModuleError as exc:
+            logger.warning("Lua runtime unavailable: %s", exc)
+            return ""
+    runtime = budget.lua
+    parent = frame
+    while parent is not None:
+        parent.args = runtime.args_table(parent.args)
+        parent = parent.parent
+    module_frame = _make_frame(
+        args=expanded_args,
+        title=_full_title(page, resolution.canonical_binding.display_title),
+        parent=frame,
+        user=user,
+        stack=stack | {page.pk},
+        depth=depth,
+        max_depth=max_depth,
+        context_title=context_title,
+        budget=budget,
+    )
+    module_frame.args = runtime.args_table(expanded_args)
+    source = get_revision_state(revision)[SlotRole.MAIN].text
+    try:
+        result = runtime.call(
+            module_name=module_frame.title,
+            source=source,
+            function_name=function_name,
+            frame=module_frame,
+        )
+    except LuaModuleError as exc:
+        logger.warning("Lua module failed: %s", exc)
+        return ""
+    except Exception:  # noqa: BLE001 - never let a module break a page render
+        logger.exception("Unexpected Lua module failure")
+        return ""
+    if budget.expansions >= budget.max_expansions:
+        return result[: budget.max_chars]
+    return _expand(
+        result,
         user=user,
         stack=stack | {page.pk},
         depth=depth + 1,
@@ -247,8 +586,20 @@ def _split_top_level(value: str, separator: str) -> list[str]:
     return parts
 
 
-def _substitute_parameters(wikitext: str, parameters: dict[str, str]) -> str:
-    """Replace simple positional and named parameter constructs."""
+def _substitute_parameters(
+    wikitext: str,
+    parameters: dict[str, str],
+    *,
+    depth: int = 0,
+) -> str:
+    """Replace positional and named parameter constructs, resolving nested defaults.
+
+    ``{{{1|{{{2|fallback}}}}}}`` falls back to the second parameter and then to the
+    literal fallback. Defaults are resolved recursively up to the template nesting
+    limit.
+    """
+    if depth > MAX_TEMPLATE_NESTING:
+        return ""
     output: list[str] = []
     cursor = 0
     index = 0
@@ -263,7 +614,14 @@ def _substitute_parameters(wikitext: str, parameters: dict[str, str]) -> str:
         output.append(wikitext[cursor:index])
         body = wikitext[index + 3 : end - 3]
         name, *default = _split_top_level(body, "|")
-        output.append(parameters.get(name.strip(), default[0] if default else ""))
+        name = name.strip()
+        if name in parameters:
+            replacement = parameters[name]
+        elif default:
+            replacement = _substitute_parameters(default[0], parameters, depth=depth + 1)
+        else:
+            replacement = ""
+        output.append(replacement)
         cursor = end
         index = end
     output.append(wikitext[cursor:])
@@ -306,6 +664,7 @@ def _expand_function(
     max_depth: int,
     context_title: str | None,
     budget: _ExpansionBudget,
+    frame: LuaFrame | None = None,
 ) -> str:
     """Evaluate one parser function invocation lazily with bounded recursion depth."""
 
@@ -318,6 +677,7 @@ def _expand_function(
             max_depth=max_depth,
             context_title=context_title,
             budget=budget,
+            frame=frame,
         )
 
     def eval_arg(index: int) -> str:
@@ -356,6 +716,19 @@ def _expand_function(
         return eval_text(default_raw) if default_raw else ""
     if name == "#expr":
         return _evaluate_expression(eval_arg(0))
+    if name == "#ifexpr":
+        value = _evaluate_number(eval_arg(0))
+        return eval_arg(1) if value else eval_arg(2)
+    if name == "#iferror":
+        iferror_value = eval_arg(0)
+        failed = 'class="error"' in iferror_value or "class='error'" in iferror_value
+        if failed:
+            return eval_arg(1) if len(arguments) > 1 else ""
+        return eval_arg(2) if len(arguments) > 2 else iferror_value
+    if name == "#titleparts":
+        return _titleparts(eval_arg(0), arguments[1:])
+    if name == "#time":
+        return _format_time(eval_arg(0), eval_arg(1) if len(arguments) > 1 else "", eval_arg(2))
     if name == "#ifexist":
         if len(arguments) < 2:
             return ""
@@ -370,12 +743,12 @@ def _expand_function(
     return ""
 
 
-def _evaluate_expression(text: str) -> str:
-    """Evaluate a small arithmetic expression safely, or return an empty string."""
+def _evaluate_number(text: str) -> float | None:
+    """Evaluate a small arithmetic expression safely, returning ``None`` on error."""
     try:
         tree = ast.parse(text.strip(), mode="eval")
     except SyntaxError:
-        return ""
+        return None
 
     def walk(node) -> float:
         if isinstance(node, ast.Expression):
@@ -390,12 +763,128 @@ def _evaluate_expression(text: str) -> str:
         raise ValueError("unsupported expression")
 
     try:
-        value = walk(tree)
+        return walk(tree)
     except (ValueError, ZeroDivisionError, TypeError, OverflowError):
+        return None
+
+
+def _evaluate_expression(text: str) -> str:
+    """Evaluate a small arithmetic expression safely, or return an empty string."""
+    value = _evaluate_number(text)
+    if value is None:
         return ""
     if value.is_integer():
         return str(int(value))
     return f"{value:.10g}"
+
+
+def _titleparts(title: str, arguments: list[str]) -> str:
+    """Return a slice of a ``/``-separated title, following ``#titleparts``."""
+    parts = title.split("/")
+    total = len(parts)
+
+    def parse_int(raw: str, default: int) -> int:
+        try:
+            return int(raw.strip())
+        except (AttributeError, ValueError):
+            return default
+
+    count = parse_int(arguments[0], total) if arguments else total
+    first = parse_int(arguments[1], 1) if len(arguments) > 1 else 1
+    start = total + first if first < 0 else first - 1
+    start = max(0, min(start, total))
+    end = total + count if count < 0 else start + count
+    end = max(start, min(end, total))
+    return "/".join(parts[start:end])
+
+
+_TIME_FORMAT_CODES = "YymndjHGisFMDlUcr"
+_TIME_TOKEN_RE = re.compile("|".join(sorted(_TIME_FORMAT_CODES, key=len, reverse=True)))
+
+
+def _parse_time_argument(raw: str) -> datetime:
+    """Parse ``#time``'s date argument, defaulting to the current UTC time."""
+    text = raw.strip()
+    if not text or text.casefold() in {"now", "today"}:
+        return datetime.now(UTC)
+    try:
+        moment = datetime.fromisoformat(text)
+    except ValueError:
+        moment = None
+    if moment is None:
+        for pattern in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d", "%Y%m%d%H%M%S"):
+            try:
+                moment = datetime.strptime(text, pattern)
+                break
+            except ValueError:
+                continue
+    if moment is None:
+        return datetime.now(UTC)
+    return moment.replace(tzinfo=UTC) if moment.tzinfo is None else moment.astimezone(UTC)
+
+
+_OFFSET_RE = re.compile(r"^\s*([+-]?\d+(?:\.\d+)?)\s*([a-z]*)\s*$", re.IGNORECASE)
+_OFFSET_UNITS = {
+    "": 3600.0,
+    "s": 1.0,
+    "sec": 1.0,
+    "secs": 1.0,
+    "second": 1.0,
+    "seconds": 1.0,
+    "m": 60.0,
+    "min": 60.0,
+    "mins": 60.0,
+    "minute": 60.0,
+    "minutes": 60.0,
+    "h": 3600.0,
+    "hour": 3600.0,
+    "hours": 3600.0,
+    "d": 86400.0,
+    "day": 86400.0,
+    "days": 86400.0,
+}
+
+
+def _apply_time_offset(moment: datetime, offset: str) -> datetime:
+    """Apply a ``#time`` timezone/relative offset such as ``+2`` or ``-30 minutes``."""
+    match = _OFFSET_RE.match(offset or "")
+    if match is None:
+        return moment
+    unit = match.group(2).casefold()
+    seconds = _OFFSET_UNITS.get(unit)
+    if seconds is None:
+        return moment
+    return moment + timedelta(seconds=float(match.group(1)) * seconds)
+
+
+def _format_timestamp(fmt: str, moment: datetime) -> str:
+    """Format a UTC datetime using the common MediaWiki ``#time`` codes."""
+    codes = {
+        "Y": f"{moment.year:04d}",
+        "y": f"{moment.year % 100:02d}",
+        "m": f"{moment.month:02d}",
+        "n": str(moment.month),
+        "d": f"{moment.day:02d}",
+        "j": str(moment.day),
+        "H": f"{moment.hour:02d}",
+        "G": str(moment.hour),
+        "i": f"{moment.minute:02d}",
+        "s": f"{moment.second:02d}",
+        "F": moment.strftime("%B"),
+        "M": moment.strftime("%b"),
+        "D": moment.strftime("%a"),
+        "l": moment.strftime("%A"),
+        "U": str(int(moment.timestamp())),
+        "c": moment.isoformat(),
+        "r": moment.strftime("%a, %d %b %Y %H:%M:%S +0000"),
+    }
+    return _TIME_TOKEN_RE.sub(lambda match: codes[match.group(0)], fmt)
+
+
+def _format_time(fmt: str, when: str, offset: str) -> str:
+    """Evaluate ``#time`` with a bounded set of format codes."""
+    moment = _apply_time_offset(_parse_time_argument(when), offset)
+    return _format_timestamp(fmt or "Y-m-d H:i:s", moment)
 
 
 def _sitename() -> str:
@@ -457,4 +946,9 @@ _MAGIC_WORDS = {
     "sitename": lambda title: _sitename(),
     "numberofpages": lambda title: _page_count(),
     "numberoffiles": lambda title: _file_count(),
+    "currentyear": lambda title: f"{datetime.now(UTC).year:04d}",
+    "currentmonth": lambda title: f"{datetime.now(UTC).month:02d}",
+    "currentmonthname": lambda title: datetime.now(UTC).strftime("%B"),
+    "currentday": lambda title: f"{datetime.now(UTC).day:02d}",
+    "currenttime": lambda title: datetime.now(UTC).strftime("%H:%M"),
 }

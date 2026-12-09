@@ -76,6 +76,15 @@
   </details>
 
   <div class="doc-body">
+    {% if is_hidden_category %}
+      <div class="notice" role="note">
+        <span class="notice__icon" aria-hidden="true">{% icon "eye" %}</span>
+        <span class="notice__text">
+          <span class="notice__title">{% ui "Hidden category" %}</span>
+          {% ui "This category is hidden: it is not listed at the bottom of member pages." %}
+        </span>
+      </div>
+    {% endif %}
     <div class="prose" data-page-body>{{ content|safe }}</div>
 
     {% if subcategory_rows %}

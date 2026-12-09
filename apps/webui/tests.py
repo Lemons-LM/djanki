@@ -1317,6 +1317,98 @@ def test_properties_form_uses_add_remove_rows(user):
     assert "Add category" in body
 
 
+def test_property_editor_round_trips_category_sort_keys(user):
+    """The editor renders and saves per-category and page-level sort keys."""
+    page = create_page(
+        title="Sorted Properties",
+        main_content="Body",
+        author=user,
+        properties={
+            "schema": 1,
+            "titles": {"primary": "Sorted Properties", "aliases": []},
+            "categories": [{"title": "People", "sort_key": "P"}],
+            "default_sort_key": "Page",
+        },
+    ).value
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/properties/Sorted_Properties").content.decode()
+    assert 'name="category_sort_key" value="P"' in body
+    assert 'name="default_sort_key" value="Page"' in body
+
+    base_revid = page.current_revision_id
+    assert base_revid is not None
+    response = client.post(
+        "/properties/Sorted_Properties",
+        {
+            "base_revid": base_revid,
+            "category": ["People"],
+            "category_sort_key": ["Q"],
+            "default_sort_key": "Other",
+        },
+    )
+
+    assert response.status_code == 302
+    page.refresh_from_db()
+    revision = page.current_revision
+    assert revision is not None
+    properties = get_revision_state(revision)[SlotRole.PROPERTIES].as_json()
+    assert properties["categories"] == [{"title": "People", "sort_key": "Q"}]
+    assert properties["default_sort_key"] == "Other"
+    binding = page.category_bindings.get(released_at__isnull=True)
+    assert binding.sort_key == "Q"
+
+
+def test_module_pages_render_source_without_transclusion(user):
+    """Module Lua source is shown verbatim and never expanded as wikitext."""
+    create_page(
+        title="Shown",
+        namespace=828,
+        main_content="local p = {}\nfunction p.text() return '{{Missing}}' end\nreturn p\n",
+        author=user,
+    )
+    client = Client()
+    client.force_login(user)
+
+    response = client.get("/wiki/Module:Shown")
+
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert "{{Missing}}" in body
+
+
+def test_hidden_categories_are_omitted_from_the_page_footer(user):
+    """__HIDDENCAT__ hides a category from member pages but keeps the page notice."""
+    create_page(
+        title="Secret",
+        namespace=14,
+        main_content="Do not advertise this membership. __HIDDENCAT__",
+        author=user,
+    )
+    create_page(
+        title="Member Page",
+        main_content="Body",
+        author=user,
+        properties={
+            "schema": 1,
+            "titles": {"primary": "Member Page", "aliases": []},
+            "categories": ["Category:Secret"],
+        },
+    )
+    client = Client()
+    client.force_login(user)
+
+    member = client.get("/wiki/Member_Page").content.decode()
+    assert 'href="/wiki/Category:Secret"' not in member
+
+    category = client.get("/wiki/Category:Secret").content.decode()
+    assert "Hidden category" in category
+
+    editor = client.get("/properties/Member_Page").content.decode()
+    assert 'name="category" value="Secret"' in editor
+
+
 def test_editing_properties_creates_a_normal_revision(user):
     """A properties-only change is still an ordinary edit with a new revision."""
     page = create_page(title="Property Edit", main_content="Body", author=user).value

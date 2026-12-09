@@ -141,8 +141,8 @@ For example:
 
 ```python
 DJANKI_NAMESPACES = {
-    100: {"name": "Module", "case": "first-letter"},
-    101: {"name": "Module talk", "case": "case-sensitive"},
+    100: {"name": "Portal", "case": "first-letter"},
+    101: {"name": "Portal talk", "case": "case-sensitive"},
 }
 ```
 

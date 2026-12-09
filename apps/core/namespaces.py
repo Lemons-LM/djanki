@@ -23,6 +23,8 @@ HELP = 12
 HELP_TALK = 13
 CATEGORY = 14
 CATEGORY_TALK = 15
+MODULE = 828
+MODULE_TALK = 829
 
 NAMESPACE_NAMES = {
     MAIN: "",
@@ -41,10 +43,12 @@ NAMESPACE_NAMES = {
     HELP_TALK: "Help talk",
     CATEGORY: "Category",
     CATEGORY_TALK: "Category talk",
+    MODULE: "Module",
+    MODULE_TALK: "Module talk",
 }
 
 # Namespaces whose first letter is case-insensitive by default.
-FIRST_LETTER_CASE_NAMESPACES = {MAIN, PROJECT, TEMPLATE, HELP, CATEGORY}
+FIRST_LETTER_CASE_NAMESPACES = {MAIN, PROJECT, TEMPLATE, HELP, CATEGORY, MODULE}
 
 
 def namespace_registry() -> dict[int, dict[str, str]]:

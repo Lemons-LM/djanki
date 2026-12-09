@@ -15,11 +15,16 @@ pages: headings, internal links, lists and emphasis are HTML, and all
 other source text is escaped. The content editor calls `edit_page()` with the displayed
 revision ID, or `create_page()` with `base_revid=0` for a missing title, and preserves
 drafts on edit conflicts. Properties have their own editor at `/properties/{title}`:
-aliases, categories and infobox entries are one-per-row add/remove controls, and File
-pages also edit their license/description/author/source there. Both editors save
+aliases, categories (with an optional per-row sort key and a page-level default sort
+key) and infobox entries are one-per-row add/remove controls, and File
+pages also edit their license/description/author/source there. Category pages whose
+main slot contains `__HIDDENCAT__` are omitted from member page footers and show a
+hidden-category notice. Both editors save
 through `edit_page()`, so a property-only change is still an ordinary revision
 (ADR 0022). Moving a page from the browser calls `move_page()` and can leave a
-redirect. Template transclusion is applied before rendering. Linked uploaded files
+redirect. Template transclusion and sandboxed `{{#invoke}}` modules are applied before
+rendering; Module-namespace pages are edited as ordinary wikitext pages and displayed as
+escaped Lua source without transclusion. Linked uploaded files
 render through an image map, including `thumb` figures, `NNpx` widths and captions;
 broader navigation and non-numeric image sizing remain.
 

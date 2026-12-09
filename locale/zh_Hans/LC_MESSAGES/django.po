@@ -3128,3 +3128,31 @@ msgstr "你的机器人密码已创建。"
 #: apps/interface/contracts/messages.json
 msgid "revoked"
 msgstr "已吊销"
+
+#: apps/interface/contracts/messages.json
+msgid "Sort key (optional)"
+msgstr "排序键（可选）"
+
+#: apps/interface/contracts/messages.json
+msgid "Sort key"
+msgstr "排序键"
+
+#: apps/interface/contracts/messages.json
+msgid "Default sort key"
+msgstr "默认排序键"
+
+#: apps/interface/contracts/messages.json
+msgid "Used for categories without their own sort key. Defaults to the page title."
+msgstr "用于没有单独排序键的分类。默认为页面标题。"
+
+#: apps/interface/contracts/messages.json
+msgid "Hidden category"
+msgstr "隐藏分类"
+
+#: apps/interface/contracts/messages.json
+msgid "This category is hidden: it is not listed at the bottom of member pages."
+msgstr "此分类已隐藏：不会显示在成员页面底部。"
+
+#: apps/interface/contracts/messages.json
+msgid "One category per row. A blank row joins a new category; remove a row to leave one. The optional sort key controls where the page appears in the category listing."
+msgstr "每行一个分类。填写空行可加入新分类；移除行则退出该分类。可选排序键控制页面在分类列表中的位置。"

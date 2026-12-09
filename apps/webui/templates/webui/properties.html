@@ -34,11 +34,12 @@
         <h2 class="card__title">{% ui "Categories" %}</h2>
       </div>
       <div class="card__body">
-        <p class="field__hint">{% ui "One category per row. A blank row joins a new category; remove a row to leave one." %}</p>
+        <p class="field__hint">{% ui "One category per row. A blank row joins a new category; remove a row to leave one. The optional sort key controls where the page appears in the category listing." %}</p>
         <div class="property-rows" data-property-rows="category">
           {% for row in category_rows %}
             <div class="property-row{% if row.removed %} is-removed{% endif %}">
               <input class="input" type="text" name="category" value="{{ row.value }}" aria-label="{% ui 'Category' %}">
+              <input class="input input--narrow" type="text" name="category_sort_key" value="{{ row.sort_key }}" placeholder="{% ui 'Sort key (optional)' %}" aria-label="{% ui 'Sort key' %}">
               <span class="property-row__remove">
                 <input type="checkbox" name="remove_category" value="{{ forloop.counter0 }}"{% if row.removed %} checked{% endif %}>
                 <button class="button button--small button--quiet" type="button" data-remove-row
@@ -47,6 +48,12 @@
           {% endfor %}
         </div>
         <p><button type="button" class="button button--small" data-add-property-row="category">{% icon "plus" %}{% ui "Add category" %}</button></p>
+        <div class="field">
+          {{ form.default_sort_key.label_tag }}
+          {{ form.default_sort_key }}
+          {{ form.default_sort_key.errors }}
+          <p class="field__hint">{% ui "Used for categories without their own sort key. Defaults to the page title." %}</p>
+        </div>
       </div>
     </section>
 
@@ -162,6 +169,7 @@
     <template data-property-template="category">
       <div class="property-row">
         <input class="input" type="text" name="category" value="" aria-label="{% ui 'Category' %}">
+        <input class="input input--narrow" type="text" name="category_sort_key" value="" placeholder="{% ui 'Sort key (optional)' %}" aria-label="{% ui 'Sort key' %}">
         <span class="property-row__remove">
           <input type="checkbox" name="remove_category" value="">
           <button class="button button--small button--quiet" type="button" data-remove-row

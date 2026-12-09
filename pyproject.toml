@@ -23,6 +23,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+lua = [
+    "lupa>=2.8",
+]
 dev = [
     "pytest",
     "pytest-django",
@@ -32,6 +35,7 @@ dev = [
     "django-stubs[compatible-mypy]",
     "djangorestframework-stubs",
     "pre-commit",
+    "lupa>=2.8",
 ]
 
 [tool.pytest.ini_options]

@@ -213,14 +213,24 @@ the small follow-ups that remain unscheduled. Development guides are in
 - Contract conformance is an explicit CI step (`parser`, `search`, `outbox` suites),
   and `docs/common/index.md` now documents the real `common/` helpers and the
   intentional `infrastructure/` placeholder.
+- Template modules and category sort keys (2026-12-09): include directives
+  (`<noinclude>`/`<includeonly>`/`<onlyinclude>`), nested parameter defaults,
+  `#ifexpr`/`#iferror`/`#titleparts`/`#time`, the built-in `Module:` namespace, a
+  sandboxed Lua `#invoke` runtime (optional `lupa` extra), module dependency bindings
+  for cascading protection, category sort keys/default sort keys, and hidden
+  categories (`__HIDDENCAT__`). See
+  [ADR 0025](arch/decisions/0025-template-modules-and-category-sort-keys.md).
 
 ## Future goals (deferred)
 
 The current release scope is complete. These are future goals, deferred or gated on
 measurement; they are not commitments to the current release:
 
-- **Scribunto/Lua template semantics** and full MediaWiki parser parity. The
-  supported grammar and parser functions are complete for the checked-in contracts.
+- **Remaining Scribunto libraries** (`mw.html`, `mw.language`, full
+  `mw.site.stats`) and a per-render CPU budget, plus full MediaWiki parser parity.
+  The documented subset and checked-in grammar are complete.
+- **Tracking categories** for script errors and template loops (explicit hidden
+  categories are implemented).
 - **Full MediaWiki action-API parity** beyond the documented subset. The adapter
   currently implements the modules listed in [the API docs](apps/api/index.md);
   expanding it is a future goal.
