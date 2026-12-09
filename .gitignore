@@ -221,5 +221,8 @@ __marimo__/
 # Local media uploads (dev/test)
 media/
 
+# Claude Code worktrees and local settings
+.claude/
+
 # Local (symlink to the Apple HIG reference checkout)
 hig
