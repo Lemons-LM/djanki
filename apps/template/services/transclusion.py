@@ -3,18 +3,27 @@
 from __future__ import annotations
 
 import ast
+import logging
 import operator
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
 from apps.core.constants import SlotRole
 from apps.core.exceptions import InvalidTitle, PageNotFound, RedirectLoop
-from apps.core.namespaces import TEMPLATE
+from apps.core.namespaces import MAIN, MODULE, TEMPLATE, namespace_name
 from apps.core.permissions import can
 from apps.core.services.revisions import get_revision_state
 from apps.core.services.titles import resolve_title
+from apps.core.titles import normalize_title
+from apps.template.services.lua import (
+    LuaFrame,
+    LuaModuleError,
+    LuaModuleRuntime,
+)
+
+logger = logging.getLogger(__name__)
 
 MAX_TEMPLATE_NESTING = 10
 MAX_TEMPLATE_EXPANSIONS = 200
@@ -28,6 +37,7 @@ class _ExpansionBudget:
     max_expansions: int = MAX_TEMPLATE_EXPANSIONS
     max_chars: int = MAX_EXPANDED_CHARS
     expansions: int = 0
+    lua: LuaModuleRuntime | None = field(default=None)
 
     def consume_expansion(self) -> bool:
         """Consume one expansion slot, returning ``False`` once exhausted."""
@@ -110,6 +120,7 @@ def _expand(
     max_depth: int,
     context_title: str | None,
     budget: _ExpansionBudget,
+    frame: LuaFrame | None = None,
 ) -> str:
     """Expand one level, recursively resolving nested template invocations."""
     if depth >= max_depth:
@@ -150,6 +161,7 @@ def _expand(
             max_depth=max_depth,
             context_title=context_title,
             budget=budget,
+            frame=frame,
         )
         remaining = budget.max_chars - output_len
         if len(expanded_piece) > remaining:
@@ -174,6 +186,7 @@ def _expand_invocation(
     max_depth: int,
     context_title: str | None,
     budget: _ExpansionBudget,
+    frame: LuaFrame | None = None,
 ) -> str:
     """Resolve and expand one balanced invocation."""
     name, *arguments = _split_top_level(body, "|")
@@ -181,6 +194,18 @@ def _expand_invocation(
     lowered = name.casefold()
     if lowered.startswith("defaultsort") or lowered.startswith("displaytitle"):
         return ""
+    if lowered.startswith("#invoke"):
+        return _invoke_module(
+            name,
+            arguments,
+            user=user,
+            stack=stack,
+            depth=depth,
+            max_depth=max_depth,
+            context_title=context_title,
+            budget=budget,
+            frame=frame,
+        )
     if lowered.startswith("#"):
         function_name, separator, first_argument = name.partition(":")
         function_arguments = ([first_argument] if separator else []) + arguments
@@ -193,11 +218,93 @@ def _expand_invocation(
             max_depth=max_depth,
             context_title=context_title,
             budget=budget,
+            frame=frame,
         )
     if lowered in _MAGIC_WORDS:
         return _MAGIC_WORDS[lowered](context_title)
+    return _transclude_template(
+        title=name,
+        parameters=_parse_parameters(arguments),
+        user=user,
+        stack=stack,
+        depth=depth,
+        max_depth=max_depth,
+        context_title=context_title,
+        budget=budget,
+        parent_frame=frame,
+    )
+
+
+def _full_title(page, fallback: str) -> str:
+    """Return a namespace-prefixed title for the given page."""
+    prefix = namespace_name(page.namespace)
+    return f"{prefix}:{fallback}" if prefix else fallback
+
+
+def _make_frame(
+    *,
+    args: dict[str, str],
+    title: str,
+    parent: LuaFrame | None,
+    user,
+    stack: frozenset[int],
+    depth: int,
+    max_depth: int,
+    context_title: str | None,
+    budget: _ExpansionBudget,
+) -> LuaFrame:
+    """Build a Lua frame with transclusion and parser-function callbacks."""
+
+    def expand(value_title: str, value_args: dict[str, str], value_parent: LuaFrame | None) -> str:
+        return _transclude_template(
+            title=value_title,
+            parameters=value_args,
+            user=user,
+            stack=stack,
+            depth=depth + 1,
+            max_depth=max_depth,
+            context_title=context_title,
+            budget=budget,
+            parent_frame=value_parent,
+        )
+
+    def call_function(name: str, value_args: list[str], value_parent: LuaFrame | None) -> str:
+        return _expand_function(
+            name.casefold(),
+            value_args,
+            user=user,
+            stack=stack,
+            depth=depth + 1,
+            max_depth=max_depth,
+            context_title=context_title,
+            budget=budget,
+            frame=value_parent,
+        )
+
+    return LuaFrame(
+        args=args,
+        title=title,
+        parent=parent,
+        expand=expand,
+        call_function=call_function,
+    )
+
+
+def _transclude_template(
+    *,
+    title: str,
+    parameters: dict[str, str],
+    user,
+    stack: frozenset[int],
+    depth: int,
+    max_depth: int,
+    context_title: str | None,
+    budget: _ExpansionBudget,
+    parent_frame: LuaFrame | None,
+) -> str:
+    """Resolve, substitute and expand one template by title."""
     try:
-        resolution = resolve_title(name.strip(), TEMPLATE)
+        resolution = resolve_title(title.strip(), TEMPLATE)
     except (InvalidTitle, PageNotFound, RedirectLoop):
         return ""
     page = resolution.page
@@ -209,8 +316,18 @@ def _expand_invocation(
 
     template_content = get_revision_state(revision)[SlotRole.MAIN].text
     template_content = _apply_include_directives(_strip_comments(template_content))
-    parameters = _parse_parameters(arguments)
     substituted = _substitute_parameters(template_content, parameters)
+    template_frame = _make_frame(
+        args=parameters,
+        title=_full_title(page, resolution.canonical_binding.display_title),
+        parent=parent_frame,
+        user=user,
+        stack=stack | {page.pk},
+        depth=depth,
+        max_depth=max_depth,
+        context_title=context_title,
+        budget=budget,
+    )
     return _expand(
         substituted,
         user=user,
@@ -219,7 +336,144 @@ def _expand_invocation(
         max_depth=max_depth,
         context_title=context_title,
         budget=budget,
+        frame=template_frame,
     )
+
+
+def _lua_title_api(user, text: str, namespace: int | None) -> dict | None:
+    """Back ``mw.title.new`` with normalized, permission-checked page lookups."""
+    try:
+        normalized = normalize_title(text, namespace if namespace is not None else MAIN)
+    except InvalidTitle:
+        return None
+    display = normalized.full_title
+    info: dict = {
+        "text": display,
+        "prefixedText": display,
+        "fullText": display,
+        "namespace": normalized.namespace,
+        "nsText": namespace_name(normalized.namespace),
+        "exists": False,
+        "id": 0,
+        "isRedirect": False,
+        "getContent": lambda: None,
+    }
+    try:
+        resolved = resolve_title(display)
+    except (InvalidTitle, PageNotFound, RedirectLoop):
+        return info
+    page = resolved.page
+    if not can(user, "read", page):
+        return info
+
+    def content(*_args: object) -> str | None:
+        revision = page.current_revision
+        if revision is None:
+            return None
+        return get_revision_state(revision)[SlotRole.MAIN].text
+
+    info.update(
+        {
+            "text": _full_title(page, resolved.canonical_binding.display_title),
+            "prefixedText": _full_title(page, resolved.canonical_binding.display_title),
+            "fullText": _full_title(page, resolved.canonical_binding.display_title),
+            "exists": True,
+            "id": page.pk,
+            "isRedirect": page.redirect_target_id is not None,
+            "getContent": content,
+        }
+    )
+    return info
+
+
+def _invoke_module(
+    name: str,
+    arguments: list[str],
+    *,
+    user,
+    stack: frozenset[int],
+    depth: int,
+    max_depth: int,
+    context_title: str | None,
+    budget: _ExpansionBudget,
+    frame: LuaFrame | None,
+) -> str:
+    """Execute ``#invoke`` through the sandboxed Lua runtime."""
+    _, separator, module_title = name.partition(":")
+    module_title = module_title.strip()
+    if not separator or not module_title or not arguments:
+        return ""
+    function_name = arguments[0].strip()
+    if not function_name:
+        return ""
+    try:
+        resolution = resolve_title(module_title, MODULE)
+    except (InvalidTitle, PageNotFound, RedirectLoop):
+        return ""
+    page = resolution.page
+    if page.pk in stack or not can(user, "read", page):
+        return ""
+    revision = page.current_revision
+    if revision is None:
+        return ""
+    if not budget.consume_expansion():
+        return ""
+
+    parameters = _parse_parameters(arguments[1:])
+    expanded_args = {
+        key: _expand(
+            value,
+            user=user,
+            stack=stack | {page.pk},
+            depth=depth + 1,
+            max_depth=max_depth,
+            context_title=context_title,
+            budget=budget,
+            frame=frame,
+        )
+        for key, value in parameters.items()
+    }
+    if budget.lua is None:
+        try:
+            budget.lua = LuaModuleRuntime(
+                title_api=lambda text, namespace: _lua_title_api(user, text, namespace),
+                site_name=_sitename(),
+            )
+        except LuaModuleError as exc:
+            logger.warning("Lua runtime unavailable: %s", exc)
+            return ""
+    runtime = budget.lua
+    parent = frame
+    while parent is not None:
+        parent.args = runtime.args_table(parent.args)
+        parent = parent.parent
+    module_frame = _make_frame(
+        args=expanded_args,
+        title=_full_title(page, resolution.canonical_binding.display_title),
+        parent=frame,
+        user=user,
+        stack=stack | {page.pk},
+        depth=depth,
+        max_depth=max_depth,
+        context_title=context_title,
+        budget=budget,
+    )
+    module_frame.args = runtime.args_table(expanded_args)
+    source = get_revision_state(revision)[SlotRole.MAIN].text
+    try:
+        result = runtime.call(
+            module_name=module_frame.title,
+            source=source,
+            function_name=function_name,
+            frame=module_frame,
+        )
+    except LuaModuleError as exc:
+        logger.warning("Lua module failed: %s", exc)
+        return ""
+    except Exception:  # noqa: BLE001 - never let a module break a page render
+        logger.exception("Unexpected Lua module failure")
+        return ""
+    return result[: budget.max_chars]
 
 
 def _find_construct_end(
@@ -366,6 +620,7 @@ def _expand_function(
     max_depth: int,
     context_title: str | None,
     budget: _ExpansionBudget,
+    frame: LuaFrame | None = None,
 ) -> str:
     """Evaluate one parser function invocation lazily with bounded recursion depth."""
 
@@ -378,6 +633,7 @@ def _expand_function(
             max_depth=max_depth,
             context_title=context_title,
             budget=budget,
+            frame=frame,
         )
 
     def eval_arg(index: int) -> str:

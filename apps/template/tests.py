@@ -267,6 +267,178 @@ def test_extended_parser_functions(user):
     assert expand_templates("{{DISPLAYTITLE:Name}}Text", user=user) == "Text"
 
 
+MODULE_GREETER = """
+local p = {}
+function p.hello(frame)
+  return "Hello " .. frame.args[1] .. "!"
+end
+function p.named(frame)
+  return frame.args["name"] .. "/" .. frame.args["missing"]
+end
+return p
+"""
+
+
+def test_invoke_runs_lua_modules_with_arguments(user):
+    """#invoke loads a Module page and passes positional and named arguments."""
+    create_page(
+        title="Greeter",
+        namespace=828,
+        main_content=MODULE_GREETER,
+        author=user,
+    )
+
+    assert expand_templates("{{#invoke:Greeter|hello|world}}", user=user) == "Hello world!"
+    assert expand_templates("{{#invoke:Greeter|named|name=Ada}}", user=user) == "Ada/"
+
+
+def test_invoke_module_can_expand_templates(user):
+    """frame:expandTemplate transcludes a template with supplied arguments."""
+    create_page(title="Box", namespace=10, main_content="[{{{1|}}}]]", author=user)
+    create_page(
+        title="Boxer",
+        namespace=828,
+        main_content=(
+            "local p = {}\n"
+            "function p.render(frame)\n"
+            '  return frame:expandTemplate{title="Box", args={"inside"}}\n'
+            "end\n"
+            "return p\n"
+        ),
+        author=user,
+    )
+
+    assert expand_templates("{{#invoke:Boxer|render}}", user=user) == "[inside]]"
+
+
+def test_invoke_frame_exposes_the_parent_template(user):
+    """frame:getParent() returns the template frame with its arguments."""
+    create_page(
+        title="Caller",
+        namespace=10,
+        main_content="{{#invoke:Parent|echo}}",
+        author=user,
+    )
+    create_page(
+        title="Parent",
+        namespace=828,
+        main_content=(
+            "local p = {}\n"
+            "function p.echo(frame)\n"
+            '  return frame:getParent().args["who"]\n'
+            "end\n"
+            "return p\n"
+        ),
+        author=user,
+    )
+
+    assert expand_templates("{{Caller|who=Ada}}", user=user) == "Ada"
+
+
+def test_invoke_module_errors_degrade_to_empty_text(user):
+    """Syntax errors, missing functions and runtime errors never break rendering."""
+    create_page(title="Broken", namespace=828, main_content="this is not lua", author=user)
+    create_page(
+        title="Partial",
+        namespace=828,
+        main_content="local p = {}\nfunction p.fine() return 'ok' end\nreturn p\n",
+        author=user,
+    )
+    create_page(
+        title="Exploding",
+        namespace=828,
+        main_content="local p = {}\nfunction p.boom() error('nope') end\nreturn p\n",
+        author=user,
+    )
+
+    assert expand_templates("{{#invoke:Broken|run}}", user=user) == ""
+    assert expand_templates("{{#invoke:Partial|missing}}", user=user) == ""
+    assert expand_templates("{{#invoke:Exploding|boom}}", user=user) == ""
+    assert expand_templates("{{#invoke:Partial|fine}}", user=user) == "ok"
+
+
+def test_invoke_module_cycles_terminate(user):
+    """A module that transcludes a template invoking it again is bounded."""
+    create_page(
+        title="Loop",
+        namespace=10,
+        main_content="{{#invoke:Loop|run}}",
+        author=user,
+    )
+    create_page(
+        title="Loop",
+        namespace=828,
+        main_content=(
+            "local p = {}\n"
+            "function p.run(frame)\n"
+            '  return frame:expandTemplate{title="Loop"}\n'
+            "end\n"
+            "return p\n"
+        ),
+        author=user,
+    )
+
+    assert expand_templates("{{#invoke:Loop|run}}", user=user) == ""
+
+
+def test_invoke_exposes_a_documented_mw_subset(user):
+    """mw.text, mw.ustring, mw.title and mw.site cover the common module needs."""
+    create_page(title="Target Page", main_content="Target body", author=user)
+    create_page(
+        title="Surface",
+        namespace=828,
+        main_content=(
+            "local p = {}\n"
+            "function p.helpers(frame)\n"
+            '  local word = mw.text.trim("  hi  ")\n'
+            '  local length = mw.ustring.len("汉字")\n'
+            '  return word .. ":" .. length .. ":" .. mw.site.siteName\n'
+            "end\n"
+            "function p.lookup(frame)\n"
+            '  local title = mw.title.new("Target Page")\n'
+            '  return title.text .. "/" .. tostring(title.exists) .. "/" .. title:getContent()\n'
+            "end\n"
+            "return p\n"
+        ),
+        author=user,
+    )
+
+    assert expand_templates("{{#invoke:Surface|helpers}}", user=user) == "hi:2:Djanki"
+    assert (
+        expand_templates("{{#invoke:Surface|lookup}}", user=user)
+        == "Target Page/true/Target body"
+    )
+
+
+def test_invoke_lua_sandbox_removes_io_and_os(user):
+    """Modules cannot reach the filesystem, process or module loader."""
+    create_page(
+        title="Sandboxed",
+        namespace=828,
+        main_content=(
+            "local p = {}\n"
+            "function p.check(frame)\n"
+            '  if io == nil and os == nil and package == nil and require == nil then\n'
+            '    return "sandboxed"\n'
+            "  end\n"
+            '  return "unsafe"\n'
+            "end\n"
+            "return p\n"
+        ),
+        author=user,
+    )
+
+    assert expand_templates("{{#invoke:Sandboxed|check}}", user=user) == "sandboxed"
+
+
+def test_invoke_without_lupa_degrades_to_empty(user, monkeypatch):
+    """When the optional Lua dependency is absent, #invoke renders as empty text."""
+    create_page(title="Greeter", namespace=828, main_content=MODULE_GREETER, author=user)
+    monkeypatch.setattr("apps.template.services.lua.LuaRuntime", None)
+
+    assert expand_templates("{{#invoke:Greeter|hello|world}}", user=user) == ""
+
+
 def test_ifexist_uses_page_visibility(user):
     """#ifexist branches on a readable page."""
     create_page(title="Existing target", main_content="Text", author=user)

@@ -124,8 +124,8 @@ def test_namespaces_endpoint(api_client):
 
 @override_settings(
     DJANKI_NAMESPACES={
-        100: {"name": "Module", "case": "first-letter"},
-        101: {"name": "Module talk", "case": "case-sensitive"},
+        100: {"name": "Portal", "case": "first-letter"},
+        101: {"name": "Portal talk", "case": "case-sensitive"},
     }
 )
 def test_namespaces_endpoint_includes_configured_namespaces(api_client):
@@ -136,7 +136,7 @@ def test_namespaces_endpoint_includes_configured_namespaces(api_client):
 
     assert entries[100] == {
         "id": 100,
-        "name": "Module",
+        "name": "Portal",
         "case": "first-letter",
         "talk_namespace_id": 101,
     }
