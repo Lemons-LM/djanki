@@ -19,6 +19,25 @@ from django.utils.translation import gettext_lazy as _
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 
+def _env_int(name: str, default: int) -> int:
+    """Read an integer environment variable, falling back to ``default``."""
+    raw = os.environ.get(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        return default
+
+
+def _env_bool(name: str, default: bool) -> bool:
+    """Read a permissive boolean environment variable, falling back to ``default``."""
+    raw = os.environ.get(name)
+    if raw is None or not raw.strip():
+        return default
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
+
+
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
@@ -142,6 +161,41 @@ DJANKI_PARSER_SERVICE_URL = os.environ.get("DJANKI_PARSER_SERVICE_URL", "")
 """Base URL of the Rust parse-v1 service; empty keeps the in-process parser."""
 DJANKI_SEARCH_SERVICE_URL = os.environ.get("DJANKI_SEARCH_SERVICE_URL", "")
 """Base URL of the Rust search-v1 service; empty keeps database search."""
+
+# Session, device and credential lifecycle. Lifetimes are enforced server-side by
+# the session middleware; the cookie settings below are only the transport defaults.
+DJANKI_SESSION_IDLE_HOURS = _env_int("DJANKI_SESSION_IDLE_HOURS", 12)
+"""Default-tier idle timeout in hours (remember unchecked)."""
+DJANKI_SESSION_ABSOLUTE_HOURS = _env_int("DJANKI_SESSION_ABSOLUTE_HOURS", 24)
+"""Default-tier absolute lifetime in hours; never extended by activity."""
+DJANKI_REMEMBER_IDLE_DAYS = _env_int("DJANKI_REMEMBER_IDLE_DAYS", 30)
+"""Remembered-tier idle timeout in days."""
+DJANKI_REMEMBER_ABSOLUTE_DAYS = _env_int("DJANKI_REMEMBER_ABSOLUTE_DAYS", 90)
+"""Remembered-tier absolute lifetime in days; matches the persistent cookie age."""
+DJANKI_SESSION_TOUCH_SECONDS = _env_int("DJANKI_SESSION_TOUCH_SECONDS", 300)
+"""Minimum interval between ``last_seen_at`` writes for a session."""
+DJANKI_MAX_SESSIONS_PER_USER = _env_int("DJANKI_MAX_SESSIONS_PER_USER", 0)
+"""Maximum concurrent sessions per user; 0 means unlimited."""
+DJANKI_API_TOKEN_DAYS = _env_int("DJANKI_API_TOKEN_DAYS", 180)
+"""Default lifetime of a newly issued API token."""
+DJANKI_API_TOKEN_MAX_DAYS = _env_int("DJANKI_API_TOKEN_MAX_DAYS", 365)
+"""Hard cap on a requested API token lifetime."""
+DJANKI_LOGIN_FAILURE_LIMIT = _env_int("DJANKI_LOGIN_FAILURE_LIMIT", 10)
+"""Failed sign-ins allowed per identifier inside the failure window."""
+DJANKI_LOGIN_FAILURE_WINDOW_MINUTES = _env_int("DJANKI_LOGIN_FAILURE_WINDOW_MINUTES", 15)
+"""Window used to count failed sign-ins."""
+DJANKI_PASSWORD_RESET_HOURLY_LIMIT = _env_int("DJANKI_PASSWORD_RESET_HOURLY_LIMIT", 5)
+"""Password reset requests allowed per identifier per hour."""
+DJANKI_LOGIN_NOTIFY_NEW_DEVICE = _env_bool("DJANKI_LOGIN_NOTIFY_NEW_DEVICE", True)
+"""Send an e-mail when an account signs in from a new device."""
+DJANKI_REVOKE_SESSIONS_ON_BLOCK = _env_bool("DJANKI_REVOKE_SESSIONS_ON_BLOCK", False)
+"""Revoke every session when an account is blocked."""
+
+# Keep Django's default ``sessionid`` cookie name so a deploy does not invalidate
+# existing browser cookies; the legacy-adoption path relies on them surviving.
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+SESSION_COOKIE_AGE = 90 * 86400  # fallback for paths that never call set_expiry
 
 
 def _csv_env(name: str) -> list[str]:
