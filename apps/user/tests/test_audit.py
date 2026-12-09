@@ -4,9 +4,11 @@ from datetime import timedelta
 
 import pytest
 from django.conf import settings
+from django.db import DatabaseError
 from django.utils import timezone
 
 from apps.special.models import OperationLog
+from apps.user.models import AuthEvent
 from apps.user.services.audit import (
     EVENT_LOGIN,
     EVENT_LOGIN_FAILED,
@@ -48,7 +50,7 @@ def test_record_auth_event_stores_empty_hash_for_missing_identifier(user):
     assert event.details == {}
 
 
-def test_login_throttle_counts_only_the_window(plain_user):
+def test_login_throttle_counts_only_the_window():
     """Only failures for the same identifier inside the window trigger throttling."""
     for _ in range(settings.DJANKI_LOGIN_FAILURE_LIMIT):
         record_auth_event(event=EVENT_LOGIN_FAILED, identifier="bob", ip_address="192.0.2.1")
@@ -90,3 +92,36 @@ def test_auth_events_never_enter_the_public_operation_log():
     """Auth audit rows stay private; nothing is mirrored into ``OperationLog``."""
     record_auth_event(event=EVENT_LOGIN_FAILED, identifier="bob", ip_address="192.0.2.1")
     assert not OperationLog.objects.filter(event__startswith="auth.").exists()
+
+
+def test_identifier_buckets_are_casefolded(settings):
+    """``Bob`` and ``bob`` count against the same throttle bucket."""
+    settings.DJANKI_LOGIN_FAILURE_LIMIT = 1
+    record_auth_event(event=EVENT_LOGIN_FAILED, identifier="Bob")
+    assert is_login_throttled("bob")
+
+
+def test_record_auth_event_truncates_oversized_metadata():
+    """Oversized metadata is truncated to the model limits instead of failing."""
+    event = record_auth_event(
+        event=EVENT_LOGIN_FAILED,
+        identifier="x" * 200,
+        user_agent="u" * 600,
+        device="d" * 200,
+    )
+    assert len(event.username) == 150
+    assert len(event.user_agent) == 512
+    assert len(event.device) == 120
+
+
+def test_record_auth_event_never_raises_and_keeps_transaction_usable(monkeypatch):
+    """A failing audit save is rolled back to a savepoint and never escapes."""
+
+    def failing_save(self, *args, **kwargs):
+        raise DatabaseError("audit store unavailable")
+
+    monkeypatch.setattr(AuthEvent, "save", failing_save)
+    event = record_auth_event(event=EVENT_LOGIN_FAILED, identifier="bob")
+    assert event.pk is None
+    # The surrounding transaction is still usable: this query must not fail.
+    assert AuthEvent.objects.count() == 0

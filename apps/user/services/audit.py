@@ -13,6 +13,7 @@ import logging
 from datetime import datetime, timedelta
 
 from django.conf import settings
+from django.db import transaction
 from django.utils import timezone
 
 from apps.user.models import AuthEvent, WikiUser
@@ -64,10 +65,11 @@ def record_auth_event(
     """Create one private audit row, never raising to the caller.
 
     ``identifier`` is hashed before it reaches the database so throttle counting
-    never stores or scans raw usernames or e-mail addresses. When ``username`` is
-    omitted the identifier doubles as the human-readable label. A failed write is
-    logged and returned as an unsaved instance: whether auditing failure should
-    abort the surrounding request is the caller's decision, not this function's.
+    never stores or scans raw usernames or e-mail addresses. The raw value is
+    kept only as the human-readable ``username`` label when ``username`` is
+    omitted. A failed write is rolled back to a savepoint, logged and returned
+    as an unsaved instance: whether auditing failure should abort the
+    surrounding request is the caller's decision, not this function's.
     """
     row = AuthEvent(
         event=event,
@@ -80,7 +82,8 @@ def record_auth_event(
         details=details or {},
     )
     try:
-        row.save()
+        with transaction.atomic():
+            row.save()
     except Exception:  # noqa: BLE001 - auditing must never break the request path
         logger.exception("Failed to record auth event %s", event)
     return row
