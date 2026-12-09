@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import ipaddress
+import uuid
+from datetime import timedelta
 from typing import Any
 from urllib.parse import urljoin
 
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.tokens import default_token_generator
 from django.core.paginator import Paginator
 from django.http import (
@@ -19,7 +20,7 @@ from django.http import (
     HttpResponseNotAllowed,
     HttpResponseRedirect,
 )
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.encoding import force_bytes, force_str
@@ -28,6 +29,7 @@ from apps.interface.services.messages import ui as _
 from django.views.decorators.http import require_GET
 from zoneinfo import ZoneInfo
 
+from apps.core.exceptions import ContentValidationError
 from apps.core.models.revision import Revision
 from apps.core.namespaces import is_known_namespace, namespace_registry, namespaces_info
 from apps.core.permissions import can, can_review_suppressed
@@ -37,7 +39,15 @@ from apps.user.exceptions import (
     InvalidEmailToken,
     InvalidPreferences,
 )
-from apps.user.models import UserPreferences, WikiUser
+from apps.user.middleware import client_ip
+from apps.user.models import (
+    ApiToken,
+    AuthEvent,
+    BotCredential,
+    UserPreferences,
+    UserSession,
+    WikiUser,
+)
 from apps.user.services.email import (
     confirm_email,
     email_available,
@@ -50,7 +60,28 @@ from apps.user.services.preferences import (
     update_preferences,
 )
 from apps.user.services.rights import user_rights_state
+from apps.user.services.sessions import (
+    list_active_sessions,
+    on_password_changed,
+    revoke_all_sessions,
+    revoke_session,
+)
+from apps.user.services.audit import (
+    EVENT_PASSWORD_RESET_REQUESTED,
+    EVENT_PASSWORD_RESET_THROTTLED,
+    is_password_reset_throttled,
+    record_auth_event,
+)
+from apps.user.services.credentials import create_bot_credential, revoke_bot_credential
+from apps.user.services.tokens import (
+    create_api_token,
+    revoke_all_api_tokens,
+    revoke_api_token,
+    rotate_api_token,
+)
 from apps.webui.forms import (
+    ApiTokenCreateForm,
+    BotCredentialCreateForm,
     ChangePasswordForm,
     EmailAddressForm,
     EmailUserForm,
@@ -62,7 +93,15 @@ from apps.webui.forms import (
     SetPasswordForm,
 )
 
-PREFERENCES_SECTIONS = ("profile", "recent-changes", "watchlist", "email", "password")
+PREFERENCES_SECTIONS = (
+    "profile",
+    "recent-changes",
+    "watchlist",
+    "email",
+    "password",
+    "sessions",
+    "tokens",
+)
 
 
 def _login_redirect(request: HttpRequest) -> HttpResponse:
@@ -137,6 +176,77 @@ def _profile_forms(preferences: UserPreferences) -> dict[str, object]:
     }
 
 
+def _sessions_context(request: HttpRequest, user: WikiUser) -> dict[str, object]:
+    """Build the device rows (without session keys) and recent auth events."""
+    current_key = request.session.session_key
+    rows = [
+        {
+            "id": row.pk,
+            "device": row.device,
+            "ip_address": row.ip_address,
+            "created_at": row.created_at,
+            "last_seen_at": row.last_seen_at,
+            "is_current": row.session_key == current_key,
+        }
+        for row in list_active_sessions(user)
+    ]
+    events = AuthEvent.objects.filter(user=user).order_by("-created_at")[:20]
+    return {"active_sessions": rows, "recent_auth_events": list(events)}
+
+
+def _tokens_context(user: WikiUser) -> dict[str, object]:
+    """Build token and bot-credential rows without secrets or hashes."""
+    tokens = [
+        {
+            "id": token.pk,
+            "label": token.label,
+            "created_at": token.created_at,
+            "expires_at": token.expires_at,
+            "last_used_at": token.last_used_at,
+            "is_active": token.is_active,
+        }
+        for token in ApiToken.objects.filter(user=user)
+        .select_related("user")
+        .order_by("-created_at")
+    ]
+    credentials = [
+        {
+            "credential_id": credential.credential_id,
+            "name": credential.name,
+            "created_at": credential.created_at,
+            "expires_at": credential.expires_at,
+            "last_used_at": credential.last_used_at,
+            "is_active": credential.is_active,
+        }
+        for credential in BotCredential.objects.filter(user=user).order_by("-created_at")
+    ]
+    return {
+        "api_tokens": tokens,
+        "bot_credentials": credentials,
+        "api_token_form": ApiTokenCreateForm(),
+        "bot_credential_form": BotCredentialCreateForm(),
+        "issued_token": None,
+        "issued_bot_secret": None,
+    }
+
+
+def _revoke_all_bot_credentials(user: WikiUser) -> None:
+    """Revoke every bot credential when the user chooses a full credential purge."""
+    from apps.user.models import BotCredential
+    from apps.user.services.audit import EVENT_BOT_CREDENTIAL_REVOKED, record_auth_event
+
+    updated = BotCredential.objects.filter(user=user, revoked_at__isnull=True).update(
+        revoked_at=timezone.now()
+    )
+    if updated:
+        record_auth_event(
+            event=EVENT_BOT_CREDENTIAL_REVOKED,
+            user=user,
+            identifier=user.get_username(),
+            details={"count": updated, "reason": "user_requested"},
+        )
+
+
 def preferences_view(request: HttpRequest) -> HttpResponse:
     """Render and save the signed-in user's preferences."""
     if not request.user.is_authenticated:
@@ -160,6 +270,13 @@ def preferences_view(request: HttpRequest) -> HttpResponse:
             "confirmation_pending": bool(user.email and user.email_confirmed_at is None),
         }
     )
+    if section == "sessions":
+        context.update(_sessions_context(request, user))
+    if section == "tokens":
+        context.update(_tokens_context(user))
+
+    if request.method == "POST" and section == "tokens":
+        return _handle_tokens_post(request, user, context)
 
     if request.method == "POST":
         form = _handle_preferences_post(request, section, user, preferences)
@@ -176,6 +293,83 @@ def preferences_view(request: HttpRequest) -> HttpResponse:
     return render(request, "webui/preferences.html", context)
 
 
+def _handle_tokens_post(request: HttpRequest, user: WikiUser, context: dict) -> HttpResponse:
+    """Handle token and bot-password actions, rendering secrets exactly once."""
+    action = request.POST.get("action")
+
+    if action == "create_token":
+        token_form = ApiTokenCreateForm(request.POST)
+        if token_form.is_valid():
+            _token, key = create_api_token(
+                user=user,
+                label=token_form.cleaned_data["label"],
+                days=int(token_form.cleaned_data["days"]),
+                actor=user,
+            )
+            context.update(_tokens_context(user))
+            context["issued_token"] = key
+            messages.success(request, _("Your API token was created."))
+            return render(request, "webui/preferences.html", context)
+        context["api_token_form"] = token_form
+        return render(request, "webui/preferences.html", context)
+
+    if action == "revoke_token":
+        raw_id = request.POST.get("token_id") or ""
+        if raw_id.isdigit():
+            token = get_object_or_404(ApiToken, pk=int(raw_id), user=user)
+            revoke_api_token(token, actor=user, reason="user_requested")
+            messages.success(request, _("That API token was revoked."))
+        return redirect(f"{reverse('wiki-preferences')}?section=tokens")
+
+    if action == "rotate_token":
+        raw_id = request.POST.get("token_id") or ""
+        if raw_id.isdigit():
+            token = get_object_or_404(ApiToken, pk=int(raw_id), user=user)
+            try:
+                _replacement, key = rotate_api_token(token, days=None, actor=user)
+            except ContentValidationError as exc:
+                messages.error(request, exc.message)
+                return redirect(f"{reverse('wiki-preferences')}?section=tokens")
+            context.update(_tokens_context(user))
+            context["issued_token"] = key
+            messages.success(request, _("That API token was rotated."))
+            return render(request, "webui/preferences.html", context)
+        return redirect(f"{reverse('wiki-preferences')}?section=tokens")
+
+    if action == "create_bot":
+        bot_form = BotCredentialCreateForm(request.POST)
+        if bot_form.is_valid():
+            try:
+                _credential, secret = create_bot_credential(
+                    user=user,
+                    actor=user,
+                    name=bot_form.cleaned_data["name"],
+                    expires_at=timezone.now() + timedelta(days=int(bot_form.cleaned_data["days"])),
+                )
+            except ContentValidationError as exc:
+                bot_form.add_error(None, exc.message)
+            else:
+                context.update(_tokens_context(user))
+                context["issued_bot_secret"] = secret
+                messages.success(request, _("Your bot password was created."))
+                return render(request, "webui/preferences.html", context)
+        context["bot_credential_form"] = bot_form
+        return render(request, "webui/preferences.html", context)
+
+    if action == "revoke_bot":
+        raw_id = request.POST.get("credential_id") or ""
+        try:
+            credential_id = uuid.UUID(raw_id)
+        except ValueError:
+            raise Http404 from None
+        get_object_or_404(BotCredential, credential_id=credential_id, user=user)
+        revoke_bot_credential(credential_id=credential_id, actor=user)
+        messages.success(request, _("That bot password was revoked."))
+        return redirect(f"{reverse('wiki-preferences')}?section=tokens")
+
+    return redirect(f"{reverse('wiki-preferences')}?section=tokens")
+
+
 def _handle_preferences_post(request, section, user, preferences) -> Any:
     """Dispatch one preference-section save.
 
@@ -183,6 +377,28 @@ def _handle_preferences_post(request, section, user, preferences) -> Any:
     errors for re-rendering.
     """
     form: Any
+    if section == "sessions":
+        action = request.POST.get("action")
+        if action == "revoke":
+            raw_id = request.POST.get("session_id") or ""
+            if not raw_id.isdigit():
+                raise Http404
+            row = get_object_or_404(UserSession, pk=int(raw_id), user=user)
+            revoke_session(row, actor=user, reason="user_requested", request=request)
+            messages.success(request, _("That device was signed out."))
+        elif action == "revoke_others":
+            revoke_all_sessions(
+                user,
+                except_key=request.session.session_key,
+                actor=user,
+                reason="user_requested",
+            )
+            if request.POST.get("also_tokens"):
+                revoke_all_api_tokens(user, reason="user_requested")
+                _revoke_all_bot_credentials(user)
+            messages.success(request, _("Other devices were signed out."))
+        return redirect(f"{reverse('wiki-preferences')}?section=sessions")
+
     if section == "profile":
         form = PreferencesProfileForm(request.POST)
         if form.is_valid():
@@ -260,7 +476,7 @@ def _handle_preferences_post(request, section, user, preferences) -> Any:
             return form
         user.set_password(form.cleaned_data["new_password"])
         user.save(update_fields=["password"])
-        update_session_auth_hash(request, user)
+        on_password_changed(request, user)
         messages.success(request, _("Your password was changed."))
         return redirect(f"{reverse('wiki-preferences')}?section=password")
     return form
@@ -308,6 +524,24 @@ def password_reset_request_view(request: HttpRequest) -> HttpResponse:
         users = list(WikiUser.objects.filter(username__iexact=identifier, is_deleted=False))
         if not users:
             users = list(WikiUser.objects.filter(email__iexact=identifier, is_deleted=False))
+        ip = client_ip(request)
+        user_agent = request.META.get("HTTP_USER_AGENT", "")
+        if is_password_reset_throttled(identifier):
+            record_auth_event(
+                event=EVENT_PASSWORD_RESET_THROTTLED,
+                user=users[0] if users else None,
+                identifier=identifier,
+                ip_address=ip,
+                user_agent=user_agent,
+            )
+            return render(request, "webui/password_reset_done.html")
+        record_auth_event(
+            event=EVENT_PASSWORD_RESET_REQUESTED,
+            user=users[0] if users else None,
+            identifier=identifier,
+            ip_address=ip,
+            user_agent=user_agent,
+        )
         for user in users:
             if not user.is_active or not user.email:
                 continue
@@ -348,6 +582,8 @@ def password_reset_confirm_view(request: HttpRequest, uidb64: str, token: str) -
         assert user is not None
         user.set_password(form.cleaned_data["new_password"])
         user.save(update_fields=["password"])
+        revoke_all_sessions(user, actor=user, reason="password_reset")
+        revoke_all_api_tokens(user, reason="password_reset")
         messages.success(request, _("Your password was changed. You can sign in now."))
         return redirect(reverse("wiki-login"))
     return render(

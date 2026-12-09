@@ -185,7 +185,9 @@ Object-level checks live in `apps/core/permissions.py` (`can()` / `require()`), 
 ### API
 
 - DRF with `/api/v1/`, `/api/schema/`, `/api/docs/`.
-- Session + token authentication; anonymous reads follow `SiteConfig.anonymous_read`.
+- Session + first-party token authentication (`Authorization: Token`); API tokens have
+  expiry, last-used tracking, rotation and revocation at `/api/v1/tokens/`; anonymous
+  reads follow `SiteConfig.anonymous_read`.
 - Error envelope: `{"error": {"code", "message", "details"}}`.
 - `base_revid` is mandatory for mutations; conflicts return `409`.
 - See `docs/apps/api/index.md` for endpoints.
@@ -214,6 +216,13 @@ The old `Category`/`CategoryLog` raw-ID tables were removed.
 
 ## Current gaps / gotchas
 
+- **Sessions are tracked, not just stored.** `UserSession` projects each device;
+  `SessionSecurityMiddleware` enforces idle/absolute lifetimes, adopts pre-tracking
+  sessions, and `revoke_*` deletes the Django session row. Private `AuthEvent` rows
+  drive throttling and the preferences activity list and are never exposed through
+  `/api/v1/operations/`. API tokens are `user.ApiToken` (not
+  `rest_framework.authtoken`); the legacy table may still exist on upgraded databases
+  and is safe to drop manually after verifying migration. See ADR 0024.
 - **Migration reset already happened.** The old `core` migrations and the user group-seeding migrations were deleted and regenerated. A local pre-refactor `db.sqlite3` is incompatible: delete it and run `migrate` again. Do not use `--fake`.
 - `db.sqlite3` is gitignored; `DJANGO_DB_PATH` points tests/CI at a temporary SQLite file.
 - SQLite `select_for_update()` is a no-op. Unique constraints are the correctness backstop; the PostgreSQL CI job exercises real row locking.

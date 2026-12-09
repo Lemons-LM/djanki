@@ -1,10 +1,21 @@
 """User admin registration."""
 
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin
 
+from apps.core.exceptions import DomainError
+from apps.user.models import (
+    ApiToken,
+    AuthEvent,
+    Block,
+    BotCredential,
+    GroupGrant,
+    UserPreferences,
+    UserSession,
+    WikiUser,
+)
+from apps.user.services.accounts import soft_delete_user
 from common.admin import ReadOnlyAdmin
-from apps.user.models import Block, BotCredential, GroupGrant, UserPreferences, WikiUser
 
 
 @admin.register(WikiUser)
@@ -32,11 +43,26 @@ class WikiUserAdmin(UserAdmin):
         "is_blocked_now",
         "is_deleted",
     )
+    actions = ["soft_delete_selected"]
+    readonly_fields = ("is_deleted",)
 
     @admin.display(boolean=True, description="Blocked now")
     def is_blocked_now(self, obj):
         """Return whether the user has an active block."""
         return obj.is_currently_blocked
+
+    @admin.action(description="Soft-delete selected accounts and revoke credentials")
+    def soft_delete_selected(self, request, queryset):
+        """Run the transactional soft-deletion service for each selected account."""
+        deleted = 0
+        for target in queryset:
+            try:
+                soft_delete_user(user=target, actor=request.user, reason="admin action")
+            except DomainError as exc:
+                self.message_user(request, f"{target}: {exc.message}", level=messages.ERROR)
+            else:
+                deleted += 1
+        self.message_user(request, f"Soft-deleted {deleted} account(s).")
 
 
 @admin.register(Block)
@@ -113,6 +139,36 @@ class GroupGrantAdmin(ReadOnlyAdmin):
         "revoked_by_name",
         "revoke_reason",
     )
+
+
+@admin.register(UserSession)
+class UserSessionAdmin(ReadOnlyAdmin):
+    """Read-only device projection; the session key is never displayed."""
+
+    list_display = ("user", "device", "ip_address", "last_seen_at", "expires_at", "revoked_at")
+    list_filter = ("revoked_at",)
+    search_fields = ("user__username", "device", "ip_address")
+    exclude = ("session_key",)
+
+
+@admin.register(ApiToken)
+class ApiTokenAdmin(ReadOnlyAdmin):
+    """Read-only token metadata; the plaintext key is never displayed."""
+
+    list_display = ("user", "label", "created_at", "expires_at", "last_used_at", "revoked_at")
+    list_filter = ("revoked_at",)
+    search_fields = ("user__username", "label")
+    exclude = ("key",)
+
+
+@admin.register(AuthEvent)
+class AuthEventAdmin(ReadOnlyAdmin):
+    """Read-only private auth audit trail."""
+
+    list_display = ("created_at", "event", "user", "username", "device", "ip_address")
+    list_filter = ("event",)
+    search_fields = ("user__username", "username", "device", "ip_address")
+    exclude = ("identifier_hash",)
 
 
 @admin.register(BotCredential)

@@ -47,6 +47,9 @@ from apps.api.views import (
     RevisionSlotsView,
     TitleBindingsView,
     TitleResolveView,
+    TokenListCreateView,
+    TokenRevokeView,
+    TokenRotateView,
     UserBlockView,
     UserBlocksView,
     UserUnblockView,
@@ -55,6 +58,17 @@ from apps.search.views import SearchView
 from apps.special.views import OperationHistoryView
 
 urlpatterns = [
+    path("tokens/", TokenListCreateView.as_view(), name="api-token-list"),
+    path(
+        "tokens/<int:token_id>/",
+        TokenRevokeView.as_view(),
+        name="api-token-revoke",
+    ),
+    path(
+        "tokens/<int:token_id>/rotate/",
+        TokenRotateView.as_view(),
+        name="api-token-rotate",
+    ),
     path("operations/", OperationHistoryView.as_view(), name="api-operation-history"),
     path("search/", SearchView.as_view(), name="api-search"),
     path("bot-credentials/", BotCredentialCreateView.as_view(), name="api-bot-credential-create"),

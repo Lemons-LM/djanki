@@ -12,7 +12,9 @@ REST API 使用 Django REST Framework，OpenAPI 由 `drf-spectacular` 生成。�
 ## 认证
 
 - 面向浏览器客户端的会话认证。
-- 面向工具的令牌认证（`rest_framework.authtoken`）。
+- 面向工具的第一方 API 令牌（`apps.user.authentication.ApiTokenAuthentication`）：
+  `Authorization: Token <key>`，带过期时间、最后使用记录与吊销；令牌在
+  `/api/v1/tokens/` 创建、轮换和吊销，明文只返回一次。
 - 机器人凭证使用 `Authorization: Bot <credential-uuid>:<secret>`；密钥由 `/api/v1/bot-credentials/` 一次性签发，并且只以密码哈希形式存储。
 - OAuth2 bearer 令牌通过配置的 HTTPS 内省端点校验，并映射到已有的 Djanki 用户名。
 - 匿名读取遵循 `SiteConfig.anonymous_read`；匿名写入会被拒绝。
@@ -22,6 +24,9 @@ REST API 使用 Django REST Framework，OpenAPI 由 `drf-spectacular` 生成。�
 | 方法 | 路径 | 用途 |
 | --- | --- | --- |
 | GET/POST | `/api/v1/pages/` | 列出或创建页面（`content_model` 默认为 `markdown`） |
+| GET/POST | `/api/v1/tokens/` | 列出调用者的 API 令牌或签发一个（明文密钥只返回一次） |
+| DELETE | `/api/v1/tokens/{id}/` | 吊销调用者的一个令牌 |
+| POST | `/api/v1/tokens/{id}/rotate/` | 吊销并重新签发，只返回一次新密钥 |
 
 页面创建接受 `content_model`（默认为 `markdown`，为兼容性可使用 `wikitext`/`text`）。编辑会保留槽位现有的内容模型；MediaWiki `action=edit` 只能编辑 wikitext 页面，并以 wikitext 创建新页面。
 | GET | `/api/v1/operations/` | 按事件、目标和时间过滤的分页操作 |

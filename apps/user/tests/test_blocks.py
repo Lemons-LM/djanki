@@ -5,11 +5,12 @@ from datetime import timedelta
 import pytest
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
+from django.test import Client
 from django.utils import timezone
 
 from apps.core.exceptions import PermissionDenied
 from apps.user.exceptions import InvalidBlock
-from apps.user.models import Block
+from apps.user.models import Block, UserSession
 from apps.user.services.blocks import block_user, unblock_user
 
 pytestmark = pytest.mark.django_db
@@ -90,3 +91,15 @@ def test_block_requires_permission(user, target):
 
     with pytest.raises(PermissionDenied):
         block_user(target=target, blocked_by=editor, reason="nope")
+
+
+def test_block_can_revoke_sessions(user, plain_user):
+    """Blocking with revoke_sessions signs the target out on every device."""
+    client = Client()
+    client.force_login(plain_user)
+    client.get("/preferences/")
+    assert UserSession.objects.filter(user=plain_user, revoked_at__isnull=True).exists()
+
+    block_user(target=plain_user, blocked_by=user, revoke_sessions=True)
+
+    assert not UserSession.objects.filter(user=plain_user, revoked_at__isnull=True).exists()

@@ -35,6 +35,7 @@ from .paragraphs import (
 from .recent_changes import RecentChangesView
 from .revisions import RevisionDetailView, RevisionDiffView, RevisionSlotsView
 from .titles import TitleBindingsView, TitleResolveView
+from .tokens import TokenListCreateView, TokenRevokeView, TokenRotateView
 from .user_rights import (
     GroupsView,
     PreferencesView,
@@ -94,6 +95,9 @@ __all__ = [
     "RevisionSlotsView",
     "TitleBindingsView",
     "TitleResolveView",
+    "TokenListCreateView",
+    "TokenRevokeView",
+    "TokenRotateView",
     "UserBlockView",
     "UserBlocksView",
     "UserContributionsView",

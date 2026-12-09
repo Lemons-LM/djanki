@@ -280,12 +280,16 @@ def test_touch_writes_at_most_once_per_interval(plain_user):
 def test_device_limit_evicts_least_recent_and_keeps_current(plain_user, settings):
     settings.DJANKI_MAX_SESSIONS_PER_USER = 2
     first = _request_for(plain_user)
-    begin_session(first, remember=False)
+    first_row = begin_session(first, remember=False)
+    first_row.last_seen_at = timezone.now() - timedelta(hours=2)
+    first_row.save(update_fields=["last_seen_at"])
     second = _request_for(plain_user)
     begin_session(second, remember=False)
     third = _request_for(plain_user)
     current = begin_session(third, remember=False)
     assert UserSession.objects.filter(user=plain_user, revoked_at__isnull=True).count() == 2
+    first_row.refresh_from_db()
+    assert first_row.revoked_at is not None
     assert UserSession.objects.get(pk=current.pk).revoked_at is None
 
 def test_prune_removes_old_rows(plain_user):
@@ -849,7 +853,7 @@ def test_new_device_sends_one_email(client, user):
     assert len(mailoutbox) == 1
     assert "new sign-in" in mailoutbox[0].subject.lower()
 
-def test_known_device_does_not_notify(user):
+def test_known_device_does_not_notify(user, mailoutbox):
     user.email = "user@example.com"; user.email_confirmed_at = timezone.now(); user.save()
     UserPreferences.objects.update_or_create(user=user, defaults={"email_allow": True})
     first = Client()

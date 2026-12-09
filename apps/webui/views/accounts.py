@@ -13,6 +13,13 @@ from apps.core.models import SiteConfig
 from apps.user.exceptions import InvalidRegistration
 from apps.user.middleware import client_ip
 from apps.user.services.accounts import MIN_PASSWORD_LENGTH, register_user
+from apps.user.services.audit import (
+    EVENT_LOGIN_FAILED,
+    EVENT_LOGIN_THROTTLED,
+    is_login_throttled,
+    record_auth_event,
+)
+from apps.user.services.sessions import begin_session, end_session
 from apps.webui.forms import LoginForm, RegisterForm
 
 
@@ -34,6 +41,12 @@ def _redirect_after_auth(request: HttpRequest) -> HttpResponse:
     return HttpResponseRedirect(target or reverse("wiki-home"))
 
 
+def _sessions_url(request: HttpRequest) -> str:
+    """Return the absolute active-sessions preferences URL for notification links."""
+    path = reverse("wiki-preferences")
+    return f"{request.build_absolute_uri(path)}?section=sessions"
+
+
 def login_view(request: HttpRequest) -> HttpResponse:
     """Render the sign-in form and start a session for valid credentials."""
     if request.user.is_authenticated:
@@ -43,15 +56,44 @@ def login_view(request: HttpRequest) -> HttpResponse:
 
     form = LoginForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
+        username = form.cleaned_data["username"]
+        ip = client_ip(request)
+        user_agent = request.META.get("HTTP_USER_AGENT", "")
+        if is_login_throttled(username):
+            record_auth_event(
+                event=EVENT_LOGIN_THROTTLED,
+                identifier=username,
+                username=username,
+                ip_address=ip,
+                user_agent=user_agent,
+            )
+            form.add_error(None, _("Too many failed sign-in attempts. Try again later."))
+            return render(
+                request,
+                "webui/login.html",
+                {"form": form, "next": _safe_next(request)},
+            )
         user = authenticate(
             request,
-            username=form.cleaned_data["username"],
+            username=username,
             password=form.cleaned_data["password"],
         )
         if user is None:
+            record_auth_event(
+                event=EVENT_LOGIN_FAILED,
+                identifier=username,
+                username=username,
+                ip_address=ip,
+                user_agent=user_agent,
+            )
             form.add_error(None, _("That username and password do not match."))
         else:
             login(request, user)
+            begin_session(
+                request,
+                remember=bool(form.cleaned_data.get("remember")),
+                notifications_url=_sessions_url(request),
+            )
             return _redirect_after_auth(request)
 
     return render(
@@ -65,6 +107,7 @@ def logout_view(request: HttpRequest) -> HttpResponse:
     """End the session. POST only, so a link cannot sign a reader out."""
     if request.method != "POST":
         return HttpResponseNotAllowed(["POST"])
+    end_session(request, reason="logout")
     logout(request)
     return HttpResponseRedirect(reverse("wiki-home"))
 
@@ -97,6 +140,11 @@ def register_view(request: HttpRequest) -> HttpResponse:
             )
             if authenticated is not None:
                 login(request, authenticated)
+                begin_session(
+                    request,
+                    remember=False,
+                    notifications_url=_sessions_url(request),
+                )
             return HttpResponseRedirect(reverse("wiki-home"))
 
     return render(

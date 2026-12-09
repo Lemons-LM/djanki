@@ -16,7 +16,7 @@
 `Block.active_for(user)` 推导。
 
 软删除账号（`is_deleted=True`）在所有位置都被禁用：`apps.user.backends.WikiUserBackend`
-拒绝新的登录并丢弃已有会话，`TrackingTokenAuthentication` 拒绝已存储的 API 令牌，
+拒绝新的登录并丢弃已有会话，`ApiTokenAuthentication` 拒绝已存储的 API 令牌，
 所有权限检查都会拒绝该账号。因此停用账号不需要同时翻转 `is_active`。
 
 ## 封禁
@@ -166,6 +166,36 @@ uv run pytest apps/user/tests -q
 
 注册现在还会拒绝来自带有 `no_create` 生效封禁的 IP 地址的请求（硬封禁和软封禁都
 算）。发送邮件是可选功能；即使没有 SMTP，注册、登录、编辑和权限管理仍然可用。
+
+## 会话与设备
+
+`UserSession` 是设备投影，Django 会话存储仍是权威。`apps.user.services.sessions`
+负责会话生命周期：`begin_session` 写入登录层级、过期时间、`_us_*` 会话键和投影行；
+`enforce_session_lifecycle` 由 `SessionSecurityMiddleware` 调用，负责收养旧会话、
+强制空闲/绝对时限并按间隔触碰 `last_seen_at`；`end_session` 在登出时吊销当前行；
+`revoke_session`/`revoke_all_sessions` 删除 Django 会话行并标记投影；
+`on_password_changed` 在 `cycle_key()` 后重键当前行并吊销其他设备；
+`enforce_device_limit` 在配置上限时淘汰最久未用的会话；`prune_sessions` 与
+`manage.py prune_user_sessions` 清理旧行。
+
+未勾选登录使用浏览器会话 cookie，空闲 12 小时、绝对 24 小时；勾选后空闲 30 天、
+绝对 90 天。部署前的会话没有 `_us_*` 键，会在下次请求时按默认层级收养，因此部署
+不会强制所有人退出。`/preferences/?section=sessions` 展示设备列表、逐设备吊销、
+“退出其他所有会话”（可选同时吊销令牌与 bot 密码）以及最近 20 条私有认证事件。
+
+## API 令牌、bot 密码与节流
+
+`ApiToken` 保存 64 位十六进制密钥、标签、过期时间、最后使用、创建 IP 与吊销状态；
+`apps.user.services.tokens` 提供创建、吊销、轮换与批量吊销。自己的令牌无需额外权限，
+为他人创建需要 `user.change_user_rights`；明文密钥只在创建响应中出现一次。
+`ApiTokenAuthentication` 接受 `Authorization: Token <key>`，拒绝过期、已吊销和
+已删除用户的令牌。持有 `user.bot` 的用户可在偏好页自助创建/吊销 bot 密码。
+
+`user.AuthEvent` 是私有审计表（没有公开 API），`identifier_hash` 是节流键。
+登录失败在 15 分钟内达到 10 次即返回通用错误；重置请求对未知标识也会记录，每小时
+超过 5 次只停止发信并保持同一页面。未见过的设备/IP 组合可发送一次新设备邮件，
+失败不会阻塞登录。`soft_delete_user` 要求 `user.change_user_rights`、拒绝自删、
+幂等，并在一个事务中吊销会话、API 令牌与 bot 密码。
 
 ## 用户偏好
 

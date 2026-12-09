@@ -6,8 +6,13 @@ from django.contrib.auth.models import Group
 from django.db import transaction
 
 from apps.core.models import SiteConfig
-from apps.user.exceptions import InvalidRegistration
-from apps.user.models import Block, WikiUser
+from apps.core.permissions import require
+from apps.user.exceptions import InvalidRegistration, InvalidUserRights
+from apps.user.models import Block, BotCredential, WikiUser
+from apps.user.services import audit
+from apps.user.services.credentials import revoke_bot_credential
+from apps.user.services.sessions import revoke_all_sessions
+from apps.user.services.tokens import revoke_all_api_tokens
 
 DEFAULT_GROUP = "user"
 """Group every self-service account joins so it holds ``core.read`` by default."""
@@ -80,4 +85,32 @@ def register_user(
             granted_by=get_system_user(MAINTENANCE_USERNAME),
             reason="First account bootstrap",
         )
+    return user
+
+
+@transaction.atomic
+def soft_delete_user(*, user: WikiUser, actor, reason: str = "") -> WikiUser:
+    """Disable an account and revoke every credential it holds.
+
+    Requires ``user.change_user_rights``; self-deletion is rejected. Repeated
+    calls are idempotent and return the already-deleted account.
+    """
+    if getattr(actor, "pk", None) == user.pk:
+        raise InvalidUserRights("You cannot delete your own account")
+    require(actor, "change_user_rights")
+    if user.is_deleted:
+        return user
+
+    user.is_deleted = True
+    user.save(update_fields=["is_deleted"])
+    revoke_all_sessions(user, actor=actor, reason="account_deleted")
+    revoke_all_api_tokens(user, reason="account_deleted")
+    for credential in BotCredential.objects.filter(user=user, revoked_at__isnull=True):
+        revoke_bot_credential(credential_id=credential.credential_id, actor=actor)
+    audit.record_auth_event(
+        event=audit.EVENT_ACCOUNT_DELETED,
+        user=user,
+        identifier=user.get_username(),
+        details={"reason": reason, "actor": actor.get_username()},
+    )
     return user

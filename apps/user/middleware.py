@@ -2,60 +2,44 @@
 
 from __future__ import annotations
 
-import ipaddress
 import uuid
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from django.conf import settings
 from django.contrib.auth import logout
 from django.contrib.auth.hashers import check_password
 from django.contrib.auth.models import AnonymousUser
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.utils import timezone
-from rest_framework.authtoken.models import Token
 from rest_framework.exceptions import AuthenticationFailed
 
 from apps.core.exceptions import IpBlocked
 from apps.user.authentication import OAuth2IntrospectionAuthentication
-from apps.user.models import BotCredential
+from apps.user.models import ApiToken, BotCredential
 from apps.user.models.block import Block
+from apps.user.network import client_ip
+from apps.user.services.sessions import enforce_session_lifecycle
+
+__all__ = [
+    "BlockedIpMiddleware",
+    "DeletedUserMiddleware",
+    "SessionSecurityMiddleware",
+    "UserTimezoneMiddleware",
+    "client_ip",
+]
 
 
-def _is_trusted_proxy(ip: str) -> bool:
-    """Return whether ``ip`` matches any configured entry in ``DJANKI_TRUSTED_PROXIES``."""
-    trusted = getattr(settings, "DJANKI_TRUSTED_PROXIES", ())
-    if not trusted:
-        return False
-    try:
-        address = ipaddress.ip_address(ip)
-    except ValueError:
-        return False
-    for entry in trusted:
-        try:
-            network = ipaddress.ip_network(entry, strict=False)
-        except ValueError:
-            continue
-        if address.version == network.version and address in network:
-            return True
-    return False
+class SessionSecurityMiddleware:
+    """Enforce idle/absolute session lifetimes before the view runs."""
 
+    def __init__(self, get_response):
+        """Store the next middleware/view in the chain."""
+        self.get_response = get_response
 
-def client_ip(request: HttpRequest) -> str | None:
-    """Return the client IP, honoring ``X-Forwarded-For`` only from trusted proxies."""
-    remote_addr = request.META.get("REMOTE_ADDR")
-    if not remote_addr:
-        return None
-    if _is_trusted_proxy(remote_addr):
-        forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
-        hops = [part.strip() for part in forwarded.split(",") if part.strip()]
-        for hop in reversed(hops):
-            try:
-                ipaddress.ip_address(hop)
-            except ValueError:
-                continue
-            if not _is_trusted_proxy(hop):
-                return hop
-    return remote_addr
+    def __call__(self, request: HttpRequest) -> HttpResponse:
+        """Expire, adopt or touch the session, then continue the request."""
+        if getattr(getattr(request, "user", None), "is_authenticated", False):
+            enforce_session_lifecycle(request)
+        return self.get_response(request)
 
 
 def _has_valid_bot_credential(token_value: str) -> bool:
@@ -175,8 +159,10 @@ class BlockedIpMiddleware:
         scheme, _, token_key = authorization.partition(" ")
         lowered = scheme.casefold()
         if lowered == "token" and token_key:
-            return Token.objects.filter(
+            return ApiToken.objects.filter(
                 key=token_key,
+                revoked_at__isnull=True,
+                expires_at__gt=timezone.now(),
                 user__is_active=True,
                 user__is_deleted=False,
             ).exists()

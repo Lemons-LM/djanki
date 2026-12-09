@@ -1,0 +1,89 @@
+{% load i18n interface_tags webui_tags %}
+
+<section class="card">
+  <div class="card__header"><h2 class="card__title">{% ui "Active sessions" %}</h2></div>
+  <div class="card__body">
+    <p class="muted">{% ui "Each signed-in browser is listed here. Sign out any device you do not recognise." %}</p>
+    <div class="table-wrap">
+      <table class="table table--responsive">
+        <thead>
+          <tr>
+            <th scope="col">{% ui "Device" %}</th>
+            <th scope="col">{% ui "IP address" %}</th>
+            <th scope="col">{% ui "Signed in" %}</th>
+            <th scope="col">{% ui "Last active" %}</th>
+            <th scope="col"><span class="visually-hidden">{% ui "Actions" %}</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for session in active_sessions %}
+            <tr>
+              <td>
+                {{ session.device }}
+                {% if session.is_current %}<span class="chip chip--success">{% ui "This device" %}</span>{% endif %}
+              </td>
+              <td>{{ session.ip_address|default:"—" }}</td>
+              <td>{{ session.created_at|date:"Y-m-d H:i" }}</td>
+              <td>{{ session.last_seen_at|date:"Y-m-d H:i" }}</td>
+              <td>
+                {% if not session.is_current %}
+                  <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="section" value="sessions">
+                    <input type="hidden" name="action" value="revoke">
+                    <input type="hidden" name="session_id" value="{{ session.id }}">
+                    <button class="button button--quiet" type="submit">{% ui "Sign out" %}</button>
+                  </form>
+                {% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="5">{% ui "No active sessions." %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <form class="form" method="post">
+      {% csrf_token %}
+      <input type="hidden" name="section" value="sessions">
+      <input type="hidden" name="action" value="revoke_others">
+      <div class="field field--checkbox">
+        <input type="checkbox" class="checkbox" id="also-tokens" name="also_tokens">
+        <label for="also-tokens">{% ui "Also revoke API tokens and bot passwords" %}</label>
+      </div>
+      <div class="form-actions">
+        <button class="button button--danger" type="submit">{% ui "Sign out all other sessions" %}</button>
+      </div>
+    </form>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card__header"><h2 class="card__title">{% ui "Recent sign-in activity" %}</h2></div>
+  <div class="card__body">
+    <div class="table-wrap">
+      <table class="table table--responsive">
+        <thead>
+          <tr>
+            <th scope="col">{% ui "Time" %}</th>
+            <th scope="col">{% ui "Event" %}</th>
+            <th scope="col">{% ui "Device" %}</th>
+            <th scope="col">{% ui "IP address" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for event in recent_auth_events %}
+            <tr>
+              <td>{{ event.created_at|date:"Y-m-d H:i" }}</td>
+              <td>{{ event.event }}</td>
+              <td>{{ event.device|default:"—" }}</td>
+              <td>{{ event.ip_address|default:"—" }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="4">{% ui "No sign-in activity recorded yet." %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>

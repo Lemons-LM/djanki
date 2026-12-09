@@ -139,7 +139,7 @@ implementation section of the design.
 | Feature | MediaWiki | Djanki before | After |
 | --- | --- | --- | --- |
 | Account creation | `Special:CreateAccount`, optional email | Implemented `/register/` | Implemented; respects `no-create` blocks |
-| Sign in / sign out | Session, remember me, bot passwords | Implemented; bot passwords via API | Implemented |
+| Sign in / sign out | Session, remember me, bot passwords | Implemented; bot passwords via API | Implemented: two login tiers (browser session or 30-day remembered), device list and revocation in preferences, bot-password self-service. Remembered lifetime is 90 days (MediaWiki commonly 180); configurable |
 | Password change | Current password + new password | **Gap** | Implemented |
 | Password reset | Email token, rate-limited | **Gap** | Implemented |
 | Email confirmation | Token sent to the address | **Gap** | Implemented |
@@ -148,7 +148,7 @@ implementation section of the design.
 | User page / talk page | Standard namespaces | Namespaces exist; no links or profile | Links and a contributions/profile page implemented |
 | Contributions | Per-user list, namespace/month filters, top edits | Listing exists, not linked | Per-user page with namespace filter; month/top-edit filters are gaps |
 | User profile | Not core (SocialProfile extension) | **Gap** | Basic profile page implemented |
-| Bot passwords | `Special:BotPasswords` | API only | API remains; UI is a **Gap** |
+| Bot passwords | `Special:BotPasswords` | API only | API plus preferences self-service for users with `user.bot`; per-credential expiry and revocation |
 | 2FA | Extension | Out of scope | Out of scope |
 | Central/global accounts | CentralAuth | Out of scope | Out of scope |
 | Thanks / Echo notifications | Extensions | Out of scope | Out of scope |

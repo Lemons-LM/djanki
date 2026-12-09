@@ -1,22 +1,24 @@
 """Tests for bot-password and OAuth2 token authentication."""
 
 import json
+from datetime import timedelta
 
 import pytest
 from django.contrib.auth import authenticate
 from django.contrib.auth.models import Permission
 from django.test import override_settings
-from rest_framework.authtoken.models import Token
+from django.utils import timezone
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.request import Request
 from rest_framework.test import APIRequestFactory
 
 from apps.user.authentication import (
+    ApiTokenAuthentication,
     BotPasswordAuthentication,
     OAuth2IntrospectionAuthentication,
-    TrackingTokenAuthentication,
 )
 from apps.user.backends import WikiUserBackend
+from apps.user.models import ApiToken
 from apps.user.services.credentials import create_bot_credential, revoke_bot_credential
 
 pytestmark = pytest.mark.django_db
@@ -141,8 +143,13 @@ def test_soft_deleted_account_cannot_authenticate_or_restore_a_session(plain_use
 
 def test_soft_deleted_user_token_is_rejected(plain_user):
     """An API token stops working as soon as the account is soft-deleted."""
-    token = Token.objects.create(user=plain_user)
-    authentication = TrackingTokenAuthentication()
+    token = ApiToken.objects.create(
+        key="a1" * 32,
+        user=plain_user,
+        label="cli",
+        expires_at=timezone.now() + timedelta(days=1),
+    )
+    authentication = ApiTokenAuthentication()
     header = f"Token {token.key}"
     assert authentication.authenticate(_request_with_authorization(header)) is not None
 

@@ -7,6 +7,9 @@ See [API app](../apps/api/index.md) for request/response details.
 | Method | Path |
 | --- | --- |
 | GET/POST | `/api/v1/pages/` |
+| GET/POST | `/api/v1/tokens/` |
+| DELETE | `/api/v1/tokens/{id}/` |
+| POST | `/api/v1/tokens/{id}/rotate/` |
 | GET | `/api/v1/operations/` |
 | GET | `/api/v1/search/?q=...` |
 | POST | `/api/v1/bot-credentials/` |
@@ -61,7 +64,7 @@ See [API app](../apps/api/index.md) for request/response details.
 | GET/POST | `/login/` |
 | POST | `/logout/` |
 | GET/POST | `/register/` |
-| GET/POST | `/preferences/` |
+| GET/POST | `/preferences/` (`?section=profile|recent-changes|watchlist|email|password|sessions|tokens`) |
 | GET/POST | `/password-reset/` |
 | GET/POST | `/password-reset/{uidb64}/{token}/` |
 | GET | `/confirm-email/{token}` |
