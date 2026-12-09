@@ -72,3 +72,60 @@ def test_category_members_query_budget(listing_client, django_assert_num_queries
     with django_assert_num_queries(CATEGORY_MEMBERS_QUERIES):
         response = listing_client.get("/api/v1/categories/members/?title=Perf")
     assert response.status_code == 200
+
+
+SESSIONS_PAGE_QUERIES = 11
+TOKENS_PAGE_QUERIES = 11
+
+
+def test_sessions_page_query_budget(user, django_assert_num_queries):
+    """The active-sessions page does not scale with devices or audit rows."""
+    from django.test import Client
+
+    client = Client()
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.user.models import UserSession
+    from apps.user.services.audit import EVENT_LOGIN, record_auth_event
+
+    client.force_login(user)
+    client.get("/preferences/")  # warm up session adoption
+    for index in range(3):
+        UserSession.objects.create(
+            session_key=f"perf-session-{index}".ljust(40, "x"),
+            user=user,
+            device=f"Device {index}",
+            last_seen_at=timezone.now(),
+            expires_at=timezone.now() + timedelta(days=1),
+        )
+        record_auth_event(event=EVENT_LOGIN, user=user, device=f"Device {index}")
+    with django_assert_num_queries(SESSIONS_PAGE_QUERIES):
+        response = client.get("/preferences/?section=sessions")
+    assert response.status_code == 200
+
+
+def test_tokens_page_query_budget(user, django_assert_num_queries):
+    """The token page does not scale with the number of credentials."""
+    from django.test import Client
+
+    client = Client()
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.user.models import ApiToken
+
+    client.force_login(user)
+    client.get("/preferences/")
+    for index in range(3):
+        ApiToken.objects.create(
+            key=f"perf-token-{index}".ljust(64, "x"),
+            user=user,
+            label=f"Token {index}",
+            expires_at=timezone.now() + timedelta(days=30),
+        )
+    with django_assert_num_queries(TOKENS_PAGE_QUERIES):
+        response = client.get("/preferences/?section=tokens")
+    assert response.status_code == 200

@@ -205,7 +205,9 @@ def _tokens_context(user: WikiUser) -> dict[str, object]:
             "last_used_at": token.last_used_at,
             "is_active": token.is_active,
         }
-        for token in ApiToken.objects.filter(user=user).order_by("-created_at")
+        for token in ApiToken.objects.filter(user=user)
+        .select_related("user")
+        .order_by("-created_at")
     ]
     credentials = [
         {
