@@ -164,6 +164,7 @@ class LuaModuleRuntime:
             "load",
             "loadstring",
             "collectgarbage",
+            "coroutine",
             "arg",
         ):
             try:

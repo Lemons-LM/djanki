@@ -171,8 +171,7 @@ def page_view(request, title: str) -> HttpResponse:
     properties = state[SlotRole.PROPERTIES].as_json()
     page_category_rows = _visible_category_rows(properties)
     is_hidden_category = (
-        page.namespace == CATEGORY
-        and HIDDEN_CATEGORY_MAGIC_WORD in main_slot.text.casefold()
+        page.namespace == CATEGORY and HIDDEN_CATEGORY_MAGIC_WORD in main_slot.text.casefold()
     )
     subcategory_rows: list[dict[str, str]] = []
     category_rows: list[dict[str, str]] = []

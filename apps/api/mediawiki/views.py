@@ -484,10 +484,11 @@ class MediaWikiActionView(APIView):
             if isinstance(raw, str):
                 raw_title, explicit_key = raw, ""
             elif isinstance(raw, dict):
-                raw_title = raw.get("title")
-                explicit_key = raw.get("sort_key", "")
-                if not isinstance(raw_title, str):
+                candidate = raw.get("title")
+                if not isinstance(candidate, str):
                     continue
+                raw_title = candidate
+                explicit_key = raw.get("sort_key", "")
                 if not isinstance(explicit_key, str):
                     explicit_key = ""
             else:

@@ -212,9 +212,7 @@ def test_changing_a_sort_key_releases_the_old_binding(user):
         title="Sortable",
         main_content="",
         author=user,
-        properties=properties(
-            [{"title": "Category:People", "sort_key": "A"}], title="Sortable"
-        ),
+        properties=properties([{"title": "Category:People", "sort_key": "A"}], title="Sortable"),
     ).value
     revid = page.current_revision_id
     assert revid is not None
@@ -222,9 +220,7 @@ def test_changing_a_sort_key_releases_the_old_binding(user):
         page_id=page.pk,
         author=user,
         base_revid=revid,
-        properties=properties(
-            [{"title": "Category:People", "sort_key": "B"}], title="Sortable"
-        ),
+        properties=properties([{"title": "Category:People", "sort_key": "B"}], title="Sortable"),
     )
 
     assert CategoryBinding.objects.filter(

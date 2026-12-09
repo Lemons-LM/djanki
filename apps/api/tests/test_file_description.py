@@ -53,9 +53,7 @@ def test_mediawiki_imageinfo_merges_categories(user, settings, tmp_path):
     assert response.status_code == 200
     page = next(iter(response.data["query"]["pages"].values()))
     assert page["imageinfo"][0]["size"] == 1
-    assert page["categories"] == [
-        {"ns": 14, "title": "Category:Manuals", "sortkey": "Media.txt"}
-    ]
+    assert page["categories"] == [{"ns": 14, "title": "Category:Manuals", "sortkey": "Media.txt"}]
 
 
 def test_mediawiki_categories_without_description_page_is_missing(user):

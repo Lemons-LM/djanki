@@ -99,12 +99,19 @@
 - 原生 Markdown 内容语言（ADR 0015）：`markdown` 是默认内容模型，`markdown-v1` 契约和 CJK 安全的强调语法，Web UI/action=parse 按内容模型分派，MediaWiki 编辑仅限 wikitext 页面。
 - MediaWiki `meta=siteinfo|userinfo`、`list=allusers|allcategories`，以及两个渲染器中的图片缩略图（`thumb`、`NNpx`、说明文字）。
 - 契约一致性是显式的 CI 步骤（`parser`、`search`、`outbox` 套件），`docs/common/index.md` 现在记录了真实的 `common/` 辅助工具和有意的 `infrastructure/` 占位。
+- 模板模块与分类排序键（2026-12-09）：include 指令
+  （`<noinclude>`/`<includeonly>`/`<onlyinclude>`）、嵌套参数默认值、
+  `#ifexpr`/`#iferror`/`#titleparts`/`#time`、内置 `Module:` 命名空间、沙箱化的
+  Lua `#invoke` 运行时（可选 `lupa` extra）、模块依赖绑定与级联保护、分类排序键/
+  默认排序键，以及隐藏分类（`__HIDDENCAT__`）。参见
+  [ADR 0025](arch/decisions/0025-template-modules-and-category-sort-keys.md)。
 
 ## 未来目标（推迟）
 
 当前发布范围已完成。以下为未来目标，属于推迟项或以待测量为门槛；它们不是对当前发布的承诺：
 
-- **Scribunto/Lua 模板语义**和完整的 MediaWiki 解析器对等。所支持的语法和解析器函数对已签入的契约而言是完整的。
+- **其余 Scribunto 库**（`mw.html`、`mw.language`、完整 `mw.site.stats`）与逐次渲染的 CPU 预算，以及完整的 MediaWiki 解析器对等。已记录的子集与已签入语法是完整的。
+- **跟踪分类**（脚本错误与模板循环）；显式隐藏分类已实现。
 - **超出已记录子集的完整 MediaWiki action-API 对等**。适配器目前实现 [API 文档](apps/api/index.md) 中列出的模块；扩展它是未来目标。
 - **非 class/id 的表格属性**和非数字图片尺寸。
 - **文件分类**（`未分类的文件`）。

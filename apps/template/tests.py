@@ -374,6 +374,27 @@ def test_invoke_module_can_expand_templates(user):
     assert expand_templates("{{#invoke:Boxer|render}}", user=user) == "[inside]]"
 
 
+def test_invoke_result_is_parsed_as_wikitext(user):
+    """Text returned by a module is expanded like ordinary wikitext."""
+    create_page(title="Box", namespace=10, main_content="[{{{1|}}}]]", author=user)
+    create_page(
+        title="Wikitext Returner",
+        namespace=828,
+        main_content=(
+            "local p = {}\n"
+            "function p.render(frame)\n"
+            '  return "Prefix {{Box|via module}} suffix"\n'
+            "end\n"
+            "return p\n"
+        ),
+        author=user,
+    )
+
+    assert expand_templates("{{#invoke:Wikitext Returner|render}}", user=user) == (
+        "Prefix [via module]] suffix"
+    )
+
+
 def test_invoke_frame_exposes_the_parent_template(user):
     """frame:getParent() returns the template frame with its arguments."""
     create_page(
@@ -468,8 +489,7 @@ def test_invoke_exposes_a_documented_mw_subset(user):
 
     assert expand_templates("{{#invoke:Surface|helpers}}", user=user) == "hi:2:Djanki"
     assert (
-        expand_templates("{{#invoke:Surface|lookup}}", user=user)
-        == "Target Page/true/Target body"
+        expand_templates("{{#invoke:Surface|lookup}}", user=user) == "Target Page/true/Target body"
     )
 
 
@@ -481,7 +501,7 @@ def test_invoke_lua_sandbox_removes_io_and_os(user):
         main_content=(
             "local p = {}\n"
             "function p.check(frame)\n"
-            '  if io == nil and os == nil and package == nil and require == nil then\n'
+            "  if io == nil and os == nil and package == nil and require == nil then\n"
             '    return "sandboxed"\n'
             "  end\n"
             '  return "unsafe"\n'

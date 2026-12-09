@@ -92,7 +92,9 @@ def _strip_comments(text: str) -> str:
     return "".join(output)
 
 
-_ONLYINCLUDE_RE = re.compile(r"<onlyinclude\b[^>]*>(.*?)</onlyinclude\s*>", re.IGNORECASE | re.DOTALL)
+_ONLYINCLUDE_RE = re.compile(
+    r"<onlyinclude\b[^>]*>(.*?)</onlyinclude\s*>", re.IGNORECASE | re.DOTALL
+)
 _NOINCLUDE_RE = re.compile(r"<noinclude\b[^>]*>.*?</noinclude\s*>", re.IGNORECASE | re.DOTALL)
 _INCLUDEONLY_TAG_RE = re.compile(r"</?includeonly\b[^>]*>", re.IGNORECASE)
 
@@ -505,7 +507,17 @@ def _invoke_module(
     except Exception:  # noqa: BLE001 - never let a module break a page render
         logger.exception("Unexpected Lua module failure")
         return ""
-    return result[: budget.max_chars]
+    if budget.expansions >= budget.max_expansions:
+        return result[: budget.max_chars]
+    return _expand(
+        result,
+        user=user,
+        stack=stack | {page.pk},
+        depth=depth + 1,
+        max_depth=max_depth,
+        context_title=context_title,
+        budget=budget,
+    )
 
 
 def _find_construct_end(
@@ -708,11 +720,11 @@ def _expand_function(
         value = _evaluate_number(eval_arg(0))
         return eval_arg(1) if value else eval_arg(2)
     if name == "#iferror":
-        value = eval_arg(0)
-        failed = 'class="error"' in value or "class='error'" in value
+        iferror_value = eval_arg(0)
+        failed = 'class="error"' in iferror_value or "class='error'" in iferror_value
         if failed:
             return eval_arg(1) if len(arguments) > 1 else ""
-        return eval_arg(2) if len(arguments) > 2 else value
+        return eval_arg(2) if len(arguments) > 2 else iferror_value
     if name == "#titleparts":
         return _titleparts(eval_arg(0), arguments[1:])
     if name == "#time":

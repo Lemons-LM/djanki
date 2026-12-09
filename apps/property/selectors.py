@@ -41,9 +41,7 @@ def hidden_category_keys(keys: Iterable[str], *, namespace: int = CATEGORY) -> s
     if not page_ids:
         return set()
     contents = RevisionSlot.objects.filter(
-        revision_id__in=Page.objects.filter(pk__in=page_ids.values()).values(
-            "current_revision_id"
-        ),
+        revision_id__in=Page.objects.filter(pk__in=page_ids.values()).values("current_revision_id"),
         role=SlotRole.MAIN,
     ).values_list("revision__page_id", "content__data")
     hidden_pages = {

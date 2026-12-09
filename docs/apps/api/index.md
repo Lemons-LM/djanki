@@ -58,8 +58,8 @@ only edits wikitext pages and creates new pages as wikitext.
 | GET | `/api/v1/titles/?title=...&namespace=0` | Resolve title/alias/redirect |
 | GET | `/api/v1/titles/bindings/?title=...` | Binding history |
 | GET | `/api/v1/categories/` | Categories with active members and their counts |
-| GET | `/api/v1/categories/members/?title=...&namespace=14` | Active members of a category |
-| GET | `/api/v1/categories/bindings/?title=...&namespace=14` | Membership interval history |
+| GET | `/api/v1/categories/members/?title=...&namespace=14` | Active members ordered by effective `sort_key` |
+| GET | `/api/v1/categories/bindings/?title=...&namespace=14` | Membership interval history with `sort_key` |
 | POST | `/api/v1/users/{id}/block` | Create a user block |
 | POST | `/api/v1/users/{id}/unblock` | Lift active user blocks |
 | GET | `/api/v1/users/{id}/blocks/` | Block history |
@@ -287,7 +287,8 @@ email and preference options, or the anonymous marker. Unknown metas are a `400`
 `action=query` supports `prop=info|revisions|categories|links|images|imageinfo|fileusage`.
 `inprop=url|protection` adds `fullurl` and a MediaWiki-style
 `editurl` (`/wiki/{title}?action=edit`), plus active protection rows to `prop=info`; unknown inprops are a `400`. `categories` reads
-the properties slot and emits registered category-namespace titles; `links` uses the
+the properties slot and emits registered category-namespace titles with their effective
+`sortkey`; `links` uses the
 parser's link extraction, strips fragments, deduplicates and resolves namespace
 prefixes; `images` lists unique file links as File-namespace titles; `imageinfo` on a
 File title returns local metadata (`url`, `size`, `sha1`, `mime`, `timestamp`,
