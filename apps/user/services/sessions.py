@@ -7,6 +7,7 @@ device metadata and lets the owner list and revoke sessions.
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timedelta
 from typing import cast
 
@@ -22,6 +23,8 @@ from django.utils import timezone
 from apps.user.models import AuthEvent, UserSession, WikiUser
 from apps.user.network import client_ip
 from apps.user.services import audit
+
+logger = logging.getLogger(__name__)
 
 _TOUCH_SECONDS = 60
 """Fallback touch interval when the setting is missing."""
@@ -146,10 +149,48 @@ def begin_session(
         device=device,
         details={"remember": remember, "session_id": row.pk, "new_device": is_new_device},
     )
-    # ``notifications_url`` is used by the new-device notification task; the
-    # flag is computed here now so a later sign-in cannot mask itself.
-    request.session["_us_new_device"] = is_new_device
+    if is_new_device and notifications_url:
+        _maybe_notify_new_device(user, device, ip, notifications_url)
     return row
+
+
+def _maybe_notify_new_device(
+    user: WikiUser,
+    device: str,
+    ip_address: str | None,
+    sessions_url: str,
+) -> None:
+    """Send at most one new-device notice per user per hour."""
+    if not settings.DJANKI_LOGIN_NOTIFY_NEW_DEVICE:
+        return
+    since = timezone.now() - timedelta(hours=1)
+    if AuthEvent.objects.filter(
+        user=user,
+        event=audit.EVENT_NEW_DEVICE_NOTIFIED,
+        created_at__gte=since,
+    ).exists():
+        return
+    from apps.user.services.email import email_available, send_new_device_email
+
+    if not email_available():
+        return
+    try:
+        send_new_device_email(
+            user=user,
+            device=device,
+            ip_address=ip_address,
+            sessions_url=sessions_url,
+        )
+    except Exception:  # noqa: BLE001 - notification failures must not block login
+        logger.exception("Failed to send new-device notification")
+        return
+    audit.record_auth_event(
+        event=audit.EVENT_NEW_DEVICE_NOTIFIED,
+        user=user,
+        identifier=user.get_username(),
+        ip_address=ip_address,
+        device=device,
+    )
 
 
 def adopt_session(request: HttpRequest) -> UserSession:

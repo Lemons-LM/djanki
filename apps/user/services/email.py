@@ -119,6 +119,43 @@ def send_password_reset(*, user, reset_url: str) -> None:
     )
 
 
+def send_new_device_email(
+    *,
+    user: WikiUser,
+    device: str,
+    ip_address: str | None,
+    sessions_url: str,
+) -> None:
+    """Notify ``user`` about a sign-in from an unseen device.
+
+    Silent when the address is unconfirmed, email is disabled, or the user
+    opted out of email. The caller is responsible for rate limiting.
+    """
+    _require_email()
+    if not user.email or user.email_confirmed_at is None:
+        return
+    preferences = UserPreferences.objects.filter(user=user).first()
+    if preferences is not None and not preferences.email_allow:
+        return
+    when = timezone.now().strftime("%Y-%m-%d %H:%M UTC")
+    send_mail(
+        subject="New sign-in to your wiki account",
+        message=(
+            f"Hello {user.get_username()},\n\n"
+            f"A new sign-in to your account was recorded.\n\n"
+            f"Device: {device}\n"
+            f"IP address: {ip_address or 'unknown'}\n"
+            f"Time: {when}\n\n"
+            f"If this was you, no action is needed. To review or sign out devices:\n\n"
+            f"{sessions_url}\n\n"
+            "If this was not you, change your password and sign out all other sessions."
+        ),
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        recipient_list=[user.email],
+        fail_silently=False,
+    )
+
+
 def send_user_email(*, sender, target, subject: str, body: str) -> None:
     """Send one wiki-mediated email from ``sender`` to ``target``.
 
