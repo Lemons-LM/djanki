@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-import ipaddress
 import uuid
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from django.conf import settings
 from django.contrib.auth import logout
 from django.contrib.auth.hashers import check_password
 from django.contrib.auth.models import AnonymousUser
@@ -19,43 +17,9 @@ from apps.core.exceptions import IpBlocked
 from apps.user.authentication import OAuth2IntrospectionAuthentication
 from apps.user.models import BotCredential
 from apps.user.models.block import Block
+from apps.user.network import client_ip
 
-
-def _is_trusted_proxy(ip: str) -> bool:
-    """Return whether ``ip`` matches any configured entry in ``DJANKI_TRUSTED_PROXIES``."""
-    trusted = getattr(settings, "DJANKI_TRUSTED_PROXIES", ())
-    if not trusted:
-        return False
-    try:
-        address = ipaddress.ip_address(ip)
-    except ValueError:
-        return False
-    for entry in trusted:
-        try:
-            network = ipaddress.ip_network(entry, strict=False)
-        except ValueError:
-            continue
-        if address.version == network.version and address in network:
-            return True
-    return False
-
-
-def client_ip(request: HttpRequest) -> str | None:
-    """Return the client IP, honoring ``X-Forwarded-For`` only from trusted proxies."""
-    remote_addr = request.META.get("REMOTE_ADDR")
-    if not remote_addr:
-        return None
-    if _is_trusted_proxy(remote_addr):
-        forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
-        hops = [part.strip() for part in forwarded.split(",") if part.strip()]
-        for hop in reversed(hops):
-            try:
-                ipaddress.ip_address(hop)
-            except ValueError:
-                continue
-            if not _is_trusted_proxy(hop):
-                return hop
-    return remote_addr
+__all__ = ["BlockedIpMiddleware", "DeletedUserMiddleware", "UserTimezoneMiddleware", "client_ip"]
 
 
 def _has_valid_bot_credential(token_value: str) -> bool:
