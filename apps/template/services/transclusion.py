@@ -111,6 +111,38 @@ def _apply_include_directives(text: str) -> str:
     return _INCLUDEONLY_TAG_RE.sub("", text)
 
 
+def module_targets(wikitext: str) -> list[str]:
+    """Return the distinct module names used by ``{{#invoke:...}}`` in ``wikitext``.
+
+    Used by the template-binding projection so a page depends on the module pages
+    it invokes, including for cascading protection.
+    """
+    targets: list[str] = []
+    seen: set[str] = set()
+    index = 0
+    while index < len(wikitext) - 1:
+        if wikitext.startswith("{{{", index):
+            index += 3
+            continue
+        if not wikitext.startswith("{{", index):
+            index += 1
+            continue
+        end = _find_construct_end(wikitext, index, "template")
+        if end is None:
+            index += 2
+            continue
+        body = wikitext[index + 2 : end - 2]
+        name = _split_top_level(body, "|")[0].strip()
+        if name.casefold().startswith("#invoke"):
+            _, separator, module = name.partition(":")
+            module = module.strip()
+            if separator and module and module not in seen:
+                seen.add(module)
+                targets.append(module)
+        index += 2
+    return targets
+
+
 def _expand(
     wikitext: str,
     *,

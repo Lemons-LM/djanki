@@ -11,15 +11,16 @@ from apps.core.exceptions import InvalidTitle, PageNotFound, RedirectLoop
 from apps.core.models.page import Page
 from apps.core.models.protection import PageProtection
 from apps.core.models.revision import Revision
-from apps.core.namespaces import TEMPLATE
+from apps.core.namespaces import MODULE, TEMPLATE
 from apps.core.services.parser import parse_markdown_facts, parse_wikitext
 from apps.core.services.revisions import get_revision_state
 from apps.core.services.titles import resolve_title
 from apps.template.models import TemplateBinding
+from apps.template.services.transclusion import module_targets
 
 
 def _resolved_templates(revision: Revision) -> dict[int, tuple[str, str]]:
-    """Resolve each distinct template target in a revision to its current page."""
+    """Resolve distinct template and module targets in a revision to their pages."""
     main = get_revision_state(revision)[SlotRole.MAIN]
     if main.content_model == ContentModel.MARKDOWN:
         targets = parse_markdown_facts(main.text).template_targets
@@ -29,6 +30,15 @@ def _resolved_templates(revision: Revision) -> dict[int, tuple[str, str]]:
     for raw_title in targets:
         try:
             resolution = resolve_title(raw_title, TEMPLATE)
+        except (InvalidTitle, PageNotFound, RedirectLoop):
+            continue
+        desired[resolution.page.pk] = (
+            resolution.requested.key,
+            resolution.canonical_binding.display_title,
+        )
+    for module_name in module_targets(main.text):
+        try:
+            resolution = resolve_title(module_name, MODULE)
         except (InvalidTitle, PageNotFound, RedirectLoop):
             continue
         desired[resolution.page.pk] = (

@@ -104,6 +104,69 @@ def test_markdown_pages_use_markdown_template_facts(user):
     assert TemplateBinding.objects.filter(source_page=source, template_page=template).exists()
 
 
+def test_module_invocations_create_dependency_bindings(user):
+    """#invoke records a binding to the Module page and rebuilds cleanly."""
+    module = create_page(
+        title="Bound Module",
+        namespace=828,
+        main_content=MODULE_GREETER,
+        author=user,
+    ).value
+    source = create_page(
+        title="Module Source",
+        main_content="{{#invoke:Bound Module|hello|world}}",
+        author=user,
+    ).value
+
+    binding = TemplateBinding.objects.get(source_page=source, template_page=module)
+    assert binding.source_revision_id == source.current_revision_id
+    assert rebuild_template_bindings(check_only=True) == 0
+
+
+def test_markdown_sources_bind_invoked_modules(user):
+    """Markdown content records module dependencies too."""
+    module = create_page(
+        title="Markdown Module",
+        namespace=828,
+        main_content=MODULE_GREETER,
+        author=user,
+    ).value
+    source = create_page(
+        title="Markdown Module Source",
+        main_content="{{#invoke:Markdown Module|hello|world}}",
+        author=user,
+        content_model="markdown",
+    ).value
+
+    assert TemplateBinding.objects.filter(source_page=source, template_page=module).exists()
+
+
+def test_cascading_protection_traverses_module_bindings(user, plain_user):
+    """A cascading source protects the Module pages it invokes."""
+    module = create_page(
+        title="Protected Module",
+        namespace=828,
+        main_content=MODULE_GREETER,
+        author=user,
+    ).value
+    protected = create_page(
+        title="Invoking Source",
+        main_content="{{#invoke:Protected Module|hello|world}}",
+        author=user,
+    ).value
+    permission = Permission.objects.get(content_type__app_label="core", codename="edit_page")
+    plain_user.user_permissions.add(permission)
+    protect_page(
+        page_id=protected.pk,
+        author=user,
+        base_revid=protected.current_revision_id,
+        protection={"edit": "sysop"},
+        cascade=True,
+    )
+
+    assert not can(plain_user, "edit", module)
+
+
 def test_cascading_protection_applies_through_nested_templates_and_lifts_on_edit(user, plain_user):
     """Cascade enforcement traverses nested template references and updates on edit."""
     leaf = create_page(
