@@ -1360,6 +1360,24 @@ def test_property_editor_round_trips_category_sort_keys(user):
     assert binding.sort_key == "Q"
 
 
+def test_module_pages_render_source_without_transclusion(user):
+    """Module Lua source is shown verbatim and never expanded as wikitext."""
+    create_page(
+        title="Shown",
+        namespace=828,
+        main_content="local p = {}\nfunction p.text() return '{{Missing}}' end\nreturn p\n",
+        author=user,
+    )
+    client = Client()
+    client.force_login(user)
+
+    response = client.get("/wiki/Module:Shown")
+
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert "{{Missing}}" in body
+
+
 def test_hidden_categories_are_omitted_from_the_page_footer(user):
     """__HIDDENCAT__ hides a category from member pages but keeps the page notice."""
     create_page(

@@ -23,7 +23,8 @@ hidden-category notice. Both editors save
 through `edit_page()`, so a property-only change is still an ordinary revision
 (ADR 0022). Moving a page from the browser calls `move_page()` and can leave a
 redirect. Template transclusion and sandboxed `{{#invoke}}` modules are applied before
-rendering; Module-namespace pages are edited as ordinary wikitext pages. Linked uploaded files
+rendering; Module-namespace pages are edited as ordinary wikitext pages and displayed as
+escaped Lua source without transclusion. Linked uploaded files
 render through an image map, including `thumb` figures, `NNpx` widths and captions;
 broader navigation and non-numeric image sizing remain.
 

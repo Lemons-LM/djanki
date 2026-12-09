@@ -12,6 +12,7 @@ from django.http import (
 )
 from django.shortcuts import render
 from django.urls import reverse
+from django.utils.html import escape
 from django.utils.translation import get_language, gettext
 from django.views.decorators.http import require_POST
 
@@ -27,7 +28,7 @@ from apps.core.exceptions import (
     RevisionNotFound,
     TitleConflict,
 )
-from apps.core.namespaces import CATEGORY, FILE, MEDIAWIKI, namespace_name
+from apps.core.namespaces import CATEGORY, FILE, MEDIAWIKI, MODULE, namespace_name
 from apps.core.permissions import can, can_review_suppressed
 from apps.core.services.content import copy_properties
 from apps.core.services.diff import diff_revisions
@@ -149,24 +150,28 @@ def page_view(request, title: str) -> HttpResponse:
         return _file_page_response(request, page, revision, state, canonical_title)
 
     main_slot = state[SlotRole.MAIN]
-    main_text = expand_templates(
-        main_slot.text,
-        user=request.user,
-        context_title=canonical_title,
-    )
-    images = image_url_map(main_text)
-    if main_slot.content_model == ContentModel.MARKDOWN:
-        content = render_markdown_text(main_text, image_map=images)
+    if page.namespace == MODULE:
+        # Module pages hold Lua source: never transclude or render it as wikitext.
+        content = f"<pre><code>{escape(main_slot.text)}</code></pre>"
     else:
-        content = render_wikitext(main_text, image_map=images)
-    content = str(
-        apply_filters(
-            "render.html",
-            content,
-            page=page,
-            content_model=main_slot.content_model,
+        main_text = expand_templates(
+            main_slot.text,
+            user=request.user,
+            context_title=canonical_title,
         )
-    )
+        images = image_url_map(main_text)
+        if main_slot.content_model == ContentModel.MARKDOWN:
+            content = render_markdown_text(main_text, image_map=images)
+        else:
+            content = render_wikitext(main_text, image_map=images)
+        content = str(
+            apply_filters(
+                "render.html",
+                content,
+                page=page,
+                content_model=main_slot.content_model,
+            )
+        )
     watching = is_watching(user=request.user, page=page)
     properties = state[SlotRole.PROPERTIES].as_json()
     page_category_rows = _visible_category_rows(properties)

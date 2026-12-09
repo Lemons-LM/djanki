@@ -4,6 +4,7 @@ import ipaddress
 
 from django.db.models import Q
 from django.urls import reverse
+from django.utils.html import escape
 from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -12,7 +13,7 @@ from apps.api.mediawiki.serializers import MediaWikiActionSerializer
 from apps.core.constants import ContentModel
 from apps.core.models.revision import Revision
 from apps.core.models.title_binding import TitleBinding
-from apps.core.namespaces import NAMESPACE_NAMES, namespace_name
+from apps.core.namespaces import MODULE, NAMESPACE_NAMES, namespace_name
 from apps.core.permissions import (
     MW_RIGHTS,
     can,
@@ -533,24 +534,27 @@ class MediaWikiActionView(APIView):
             raise serializers.ValidationError("The page has no current revision.")
         main_slot = get_revision_state(revision)["main"]
         full_title = _full_title(page.primary_title, page.namespace)
-        expanded = expand_templates(
-            main_slot.text,
-            user=request.user,
-            context_title=full_title,
-        )
-        html = (
-            render_markdown_text(expanded)
-            if main_slot.content_model == ContentModel.MARKDOWN
-            else render_wikitext(expanded)
-        )
-        html = str(
-            apply_filters(
-                "render.html",
-                html,
-                page=page,
-                content_model=main_slot.content_model,
+        if page.namespace == MODULE:
+            html = f"<pre><code>{escape(main_slot.text)}</code></pre>"
+        else:
+            expanded = expand_templates(
+                main_slot.text,
+                user=request.user,
+                context_title=full_title,
             )
-        )
+            html = (
+                render_markdown_text(expanded)
+                if main_slot.content_model == ContentModel.MARKDOWN
+                else render_wikitext(expanded)
+            )
+            html = str(
+                apply_filters(
+                    "render.html",
+                    html,
+                    page=page,
+                    content_model=main_slot.content_model,
+                )
+            )
         return Response(
             {
                 "parse": {
