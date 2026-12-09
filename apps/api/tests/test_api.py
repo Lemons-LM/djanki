@@ -458,8 +458,8 @@ def test_mediawiki_query_categories_and_links(api_client):
     assert response.status_code == 200
     page = response.data["query"]["pages"][str(created.data["id"])]
     assert page["categories"] == [
-        {"ns": 14, "title": "Category:Science"},
-        {"ns": 14, "title": "Category:History"},
+        {"ns": 14, "title": "Category:Science", "sortkey": "Compat Projection"},
+        {"ns": 14, "title": "Category:History", "sortkey": "Compat Projection"},
     ]
     assert page["links"] == [
         {"ns": 0, "title": "Other Page"},

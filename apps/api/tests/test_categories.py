@@ -38,6 +38,51 @@ def test_category_members_listing(api_client):
     assert row["page_title"] in {"Member One", "Member Two"}
 
 
+def test_category_members_expose_sort_keys_in_order(api_client):
+    """Member rows carry effective sort keys and are ordered by them."""
+    api_client.post(
+        "/api/v1/pages/",
+        {
+            "title": "Sorted Second",
+            "main": "B",
+            "properties": {
+                "schema": 1,
+                "titles": {"primary": "Sorted Second", "aliases": []},
+                "categories": [{"title": "Sorted", "sort_key": "2"}],
+            },
+        },
+        format="json",
+    )
+    api_client.post(
+        "/api/v1/pages/",
+        {
+            "title": "Sorted First",
+            "main": "A",
+            "properties": {
+                "schema": 1,
+                "titles": {"primary": "Sorted First", "aliases": []},
+                "categories": [{"title": "Sorted", "sort_key": "1"}],
+            },
+        },
+        format="json",
+    )
+
+    response = api_client.get("/api/v1/categories/members/?title=Sorted")
+
+    assert response.status_code == 200
+    assert [row["sort_key"] for row in response.data["results"]] == ["1", "2"]
+
+
+def test_category_bindings_expose_sort_keys(api_client):
+    """Binding history rows keep the sort key recorded on the binding."""
+    _create_page_with_category(api_client, "History Sort", "Sort History")
+
+    response = api_client.get("/api/v1/categories/bindings/?title=Sort History")
+
+    assert response.status_code == 200
+    assert response.data["results"][0]["sort_key"] == "History Sort"
+
+
 def test_category_members_hide_deleted_pages(api_client):
     """Deleting a member page removes it from the default listing."""
     page_id = _create_page_with_category(api_client, "Doomed Member", "Vanished")

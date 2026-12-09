@@ -462,19 +462,46 @@ class MediaWikiActionView(APIView):
         return rows
 
     def _category_rows(self, properties: object) -> list[dict]:
-        """Return the page's property categories as MediaWiki category links."""
+        """Return the page's property categories as MediaWiki category links.
+
+        Rows include the effective ``sortkey``: the entry's explicit key, else
+        ``default_sort_key``, else the page's primary title.
+        """
         if not isinstance(properties, dict):
             return []
         raw_categories = properties.get("categories")
         if not isinstance(raw_categories, list):
             return []
+        titles = properties.get("titles")
+        titles = titles if isinstance(titles, dict) else {}
+        primary = titles.get("primary")
+        primary_title = primary.strip() if isinstance(primary, str) else ""
+        default_key = properties.get("default_sort_key", "")
+        default_sort_key = default_key if isinstance(default_key, str) else ""
         default_namespace = NAMESPACE_IDS_BY_NAME.get("category", 14)
         rows: list[dict] = []
         for raw in raw_categories:
-            if not isinstance(raw, str) or not raw.strip():
+            if isinstance(raw, str):
+                raw_title, explicit_key = raw, ""
+            elif isinstance(raw, dict):
+                raw_title = raw.get("title")
+                explicit_key = raw.get("sort_key", "")
+                if not isinstance(raw_title, str):
+                    continue
+                if not isinstance(explicit_key, str):
+                    explicit_key = ""
+            else:
                 continue
-            target, namespace = _split_title(raw.strip(), default_namespace)
-            rows.append({"ns": namespace, "title": _full_title(target, namespace)})
+            if not raw_title.strip():
+                continue
+            target, namespace = _split_title(raw_title.strip(), default_namespace)
+            rows.append(
+                {
+                    "ns": namespace,
+                    "title": _full_title(target, namespace),
+                    "sortkey": explicit_key or default_sort_key or primary_title,
+                }
+            )
         return rows
 
     def _link_rows(self, text: str) -> list[dict]:

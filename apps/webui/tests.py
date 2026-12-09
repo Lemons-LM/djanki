@@ -1317,6 +1317,49 @@ def test_properties_form_uses_add_remove_rows(user):
     assert "Add category" in body
 
 
+def test_property_editor_round_trips_category_sort_keys(user):
+    """The editor renders and saves per-category and page-level sort keys."""
+    page = create_page(
+        title="Sorted Properties",
+        main_content="Body",
+        author=user,
+        properties={
+            "schema": 1,
+            "titles": {"primary": "Sorted Properties", "aliases": []},
+            "categories": [{"title": "People", "sort_key": "P"}],
+            "default_sort_key": "Page",
+        },
+    ).value
+    client = Client()
+    client.force_login(user)
+
+    body = client.get("/properties/Sorted_Properties").content.decode()
+    assert 'name="category_sort_key" value="P"' in body
+    assert 'name="default_sort_key" value="Page"' in body
+
+    base_revid = page.current_revision_id
+    assert base_revid is not None
+    response = client.post(
+        "/properties/Sorted_Properties",
+        {
+            "base_revid": base_revid,
+            "category": ["People"],
+            "category_sort_key": ["Q"],
+            "default_sort_key": "Other",
+        },
+    )
+
+    assert response.status_code == 302
+    page.refresh_from_db()
+    revision = page.current_revision
+    assert revision is not None
+    properties = get_revision_state(revision)[SlotRole.PROPERTIES].as_json()
+    assert properties["categories"] == [{"title": "People", "sort_key": "Q"}]
+    assert properties["default_sort_key"] == "Other"
+    binding = page.category_bindings.get(released_at__isnull=True)
+    assert binding.sort_key == "Q"
+
+
 def test_editing_properties_creates_a_normal_revision(user):
     """A properties-only change is still an ordinary edit with a new revision."""
     page = create_page(title="Property Edit", main_content="Body", author=user).value

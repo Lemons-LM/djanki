@@ -385,8 +385,13 @@ def properties_view(request, title: str) -> HttpResponse:
     is_file_page = page.namespace == FILE
 
     if request.method == "GET":
+        default_sort_key = properties.get("default_sort_key", "")
         form = PropertiesForm(
-            initial={"base_revid": revision.pk, **_file_property_initial(properties)}
+            initial={
+                "base_revid": revision.pk,
+                "default_sort_key": default_sort_key if isinstance(default_sort_key, str) else "",
+                **_file_property_initial(properties),
+            }
         )
         return _render_properties_form(
             request,
@@ -473,6 +478,7 @@ def _properties_from_cleaned(properties: dict, cleaned: dict, *, is_file_page: b
         updated["titles"] = titles
     titles["aliases"] = cleaned["aliases"]
     updated["categories"] = cleaned["categories"]
+    updated["default_sort_key"] = cleaned.get("default_sort_key", "")
     updated["infobox"] = cleaned["infobox"]
     if is_file_page:
         updated = build_file_properties(
@@ -527,6 +533,52 @@ def _posted_infobox_rows(post) -> list[dict]:
     return rows
 
 
+def _category_entry_text(entry: object) -> tuple[str, str]:
+    """Return ``(title, explicit_sort_key)`` for a property category entry."""
+    if isinstance(entry, str):
+        return entry, ""
+    if isinstance(entry, dict):
+        title = entry.get("title")
+        sort_key = entry.get("sort_key", "")
+        if isinstance(title, str):
+            return title, sort_key if isinstance(sort_key, str) else ""
+    return "", ""
+
+
+def _category_text_rows(entries: list[object]) -> list[dict]:
+    """Return editable category rows with titles and sort keys."""
+    rows = []
+    for entry in entries:
+        raw, sort_key = _category_entry_text(entry)
+        if raw.strip():
+            rows.append(
+                {
+                    "value": _category_display(raw),
+                    "sort_key": sort_key,
+                    "removed": False,
+                }
+            )
+    rows.extend({"value": "", "sort_key": "", "removed": False} for _ in range(2))
+    return rows
+
+
+def _posted_category_rows(post) -> list[dict]:
+    """Return submitted category rows, preserving removed checkboxes."""
+    titles = post.getlist("category")
+    sort_keys = post.getlist("category_sort_key")
+    removed = set(post.getlist("remove_category"))
+    rows = [
+        {
+            "value": value,
+            "sort_key": sort_keys[index] if index < len(sort_keys) else "",
+            "removed": str(index) in removed,
+        }
+        for index, value in enumerate(titles)
+    ]
+    rows.extend({"value": "", "sort_key": "", "removed": False} for _ in range(2))
+    return rows
+
+
 def _property_rows(properties: dict, *, posted=None) -> dict[str, list[dict]]:
     """Return the alias, category and infobox rows for the property editor."""
     titles = properties.get("titles")
@@ -540,14 +592,12 @@ def _property_rows(properties: dict, *, posted=None) -> dict[str, list[dict]]:
     if posted is not None:
         return {
             "alias_rows": _posted_text_rows(posted, "alias", "remove_alias"),
-            "category_rows": _posted_text_rows(posted, "category", "remove_category"),
+            "category_rows": _posted_category_rows(posted),
             "infobox_rows": _posted_infobox_rows(posted),
         }
     return {
         "alias_rows": _text_rows([item for item in aliases if isinstance(item, str)]),
-        "category_rows": _text_rows(
-            [_category_display(item) for item in categories if _is_text(item)]
-        ),
+        "category_rows": _category_text_rows(categories),
         "infobox_rows": _infobox_rows(infobox),
     }
 
