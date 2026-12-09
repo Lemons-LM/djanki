@@ -39,6 +39,7 @@ from apps.user.exceptions import (
     InvalidEmailToken,
     InvalidPreferences,
 )
+from apps.user.middleware import client_ip
 from apps.user.models import (
     ApiToken,
     AuthEvent,
@@ -64,6 +65,12 @@ from apps.user.services.sessions import (
     on_password_changed,
     revoke_all_sessions,
     revoke_session,
+)
+from apps.user.services.audit import (
+    EVENT_PASSWORD_RESET_REQUESTED,
+    EVENT_PASSWORD_RESET_THROTTLED,
+    is_password_reset_throttled,
+    record_auth_event,
 )
 from apps.user.services.credentials import create_bot_credential, revoke_bot_credential
 from apps.user.services.tokens import (
@@ -511,6 +518,24 @@ def password_reset_request_view(request: HttpRequest) -> HttpResponse:
         users = list(WikiUser.objects.filter(username__iexact=identifier, is_deleted=False))
         if not users:
             users = list(WikiUser.objects.filter(email__iexact=identifier, is_deleted=False))
+        ip = client_ip(request)
+        user_agent = request.META.get("HTTP_USER_AGENT", "")
+        if is_password_reset_throttled(identifier):
+            record_auth_event(
+                event=EVENT_PASSWORD_RESET_THROTTLED,
+                user=users[0] if users else None,
+                identifier=identifier,
+                ip_address=ip,
+                user_agent=user_agent,
+            )
+            return render(request, "webui/password_reset_done.html")
+        record_auth_event(
+            event=EVENT_PASSWORD_RESET_REQUESTED,
+            user=users[0] if users else None,
+            identifier=identifier,
+            ip_address=ip,
+            user_agent=user_agent,
+        )
         for user in users:
             if not user.is_active or not user.email:
                 continue
