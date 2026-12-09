@@ -40,7 +40,11 @@ from apps.core.titles import normalize_title
 from apps.file.exceptions import FileConflict
 from apps.file.services.description import build_file_properties
 from apps.file.services.files import image_url_map, upload_file
-from apps.property.selectors import category_members
+from apps.property.selectors import (
+    HIDDEN_CATEGORY_MAGIC_WORD,
+    category_members,
+    hidden_category_keys,
+)
 from apps.user.services.watchlist import is_watching, unwatch_page, watch_page
 from apps.template.services.transclusion import expand_templates
 
@@ -165,7 +169,11 @@ def page_view(request, title: str) -> HttpResponse:
     )
     watching = is_watching(user=request.user, page=page)
     properties = state[SlotRole.PROPERTIES].as_json()
-    page_category_rows = _category_rows_from_properties(properties)
+    page_category_rows = _visible_category_rows(properties)
+    is_hidden_category = (
+        page.namespace == CATEGORY
+        and HIDDEN_CATEGORY_MAGIC_WORD in main_slot.text.casefold()
+    )
     subcategory_rows: list[dict[str, str]] = []
     category_rows: list[dict[str, str]] = []
     if page.namespace == CATEGORY and page.primary_title:
@@ -196,6 +204,7 @@ def page_view(request, title: str) -> HttpResponse:
             "subcategory_rows": subcategory_rows,
             "page_category_rows": page_category_rows,
             "is_category_page": page.namespace == CATEGORY,
+            "is_hidden_category": is_hidden_category,
             "watching": watching,
             "watch_action": "unwatch" if watching else "watch",
             "watch_label": "Unwatch" if watching else "Watch",
@@ -675,6 +684,7 @@ def _category_rows_from_properties(properties: dict) -> list[dict[str, str]]:
             category.key,
             {
                 "title": category.display,
+                "normalized": category.key,
                 "url": reverse(
                     "wiki-page",
                     kwargs={"title": _full_title(CATEGORY, category.display)},
@@ -682,6 +692,13 @@ def _category_rows_from_properties(properties: dict) -> list[dict[str, str]]:
             },
         )
     return list(rows.values())
+
+
+def _visible_category_rows(properties: dict) -> list[dict[str, str]]:
+    """Return category links for a page, omitting hidden categories."""
+    rows = _category_rows_from_properties(properties)
+    hidden = hidden_category_keys(row["normalized"] for row in rows)
+    return [row for row in rows if row["normalized"] not in hidden]
 
 
 def _category_member_rows(
@@ -747,7 +764,7 @@ def _file_page_response(
     properties = state[SlotRole.PROPERTIES].as_json()
     raw_file_info = properties.get("file")
     file_info = raw_file_info if isinstance(raw_file_info, dict) else {}
-    category_rows = _category_rows_from_properties(properties)
+    category_rows = _visible_category_rows(properties)
 
     watching = is_watching(user=request.user, page=page)
     return render(

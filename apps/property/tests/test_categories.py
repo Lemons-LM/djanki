@@ -6,7 +6,7 @@ from apps.core.services.moves import move_page
 from apps.core.services.pages import create_page, delete_page, edit_page
 from apps.core.services.revisions import get_revision_state
 from apps.property.models import CategoryBinding
-from apps.property.selectors import category_members
+from apps.property.selectors import category_members, hidden_category_keys
 from apps.property.services.categories import rebuild_category_bindings
 
 pytestmark = pytest.mark.django_db
@@ -279,6 +279,19 @@ def test_moving_a_member_updates_its_derived_sort_key(user):
         page=page, normalized_title="people", released_at__isnull=True
     )
     assert binding.sort_key == "Aardvark"
+
+
+def test_hidden_category_detects_the_magic_word(user):
+    """A category page containing __HIDDENCAT__ is reported as hidden."""
+    create_page(
+        title="Hidden",
+        namespace=14,
+        main_content="Maintenance only __HIDDENCAT__",
+        author=user,
+    )
+    create_page(title="Visible", namespace=14, main_content="Ordinary", author=user)
+
+    assert hidden_category_keys({"hidden", "visible", "missing"}) == {"hidden"}
 
 
 def test_moving_category_updates_member_properties_and_history(user):

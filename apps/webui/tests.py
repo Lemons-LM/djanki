@@ -1360,6 +1360,37 @@ def test_property_editor_round_trips_category_sort_keys(user):
     assert binding.sort_key == "Q"
 
 
+def test_hidden_categories_are_omitted_from_the_page_footer(user):
+    """__HIDDENCAT__ hides a category from member pages but keeps the page notice."""
+    create_page(
+        title="Secret",
+        namespace=14,
+        main_content="Do not advertise this membership. __HIDDENCAT__",
+        author=user,
+    )
+    create_page(
+        title="Member Page",
+        main_content="Body",
+        author=user,
+        properties={
+            "schema": 1,
+            "titles": {"primary": "Member Page", "aliases": []},
+            "categories": ["Category:Secret"],
+        },
+    )
+    client = Client()
+    client.force_login(user)
+
+    member = client.get("/wiki/Member_Page").content.decode()
+    assert 'href="/wiki/Category:Secret"' not in member
+
+    category = client.get("/wiki/Category:Secret").content.decode()
+    assert "Hidden category" in category
+
+    editor = client.get("/properties/Member_Page").content.decode()
+    assert 'name="category" value="Secret"' in editor
+
+
 def test_editing_properties_creates_a_normal_revision(user):
     """A properties-only change is still an ordinary edit with a new revision."""
     page = create_page(title="Property Edit", main_content="Body", author=user).value
