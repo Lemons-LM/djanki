@@ -24,6 +24,9 @@ REST API 使用 Django REST Framework，OpenAPI 由 `drf-spectacular` 生成。�
 | 方法 | 路径 | 用途 |
 | --- | --- | --- |
 | GET/POST | `/api/v1/pages/` | 列出或创建页面（`content_model` 默认为 `markdown`） |
+| GET/POST | `/api/v1/tokens/` | 列出调用者的 API 令牌或签发一个（明文密钥只返回一次） |
+| DELETE | `/api/v1/tokens/{id}/` | 吊销调用者的一个令牌 |
+| POST | `/api/v1/tokens/{id}/rotate/` | 吊销并重新签发，只返回一次新密钥 |
 
 页面创建接受 `content_model`（默认为 `markdown`，为兼容性可使用 `wikitext`/`text`）。编辑会保留槽位现有的内容模型；MediaWiki `action=edit` 只能编辑 wikitext 页面，并以 wikitext 创建新页面。
 | GET | `/api/v1/operations/` | 按事件、目标和时间过滤的分页操作 |

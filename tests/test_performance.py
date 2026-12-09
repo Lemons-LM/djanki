@@ -76,6 +76,7 @@ def test_category_members_query_budget(listing_client, django_assert_num_queries
 
 SESSIONS_PAGE_QUERIES = 11
 TOKENS_PAGE_QUERIES = 11
+TOKEN_LIST_API_QUERIES = 4
 
 
 def test_sessions_page_query_budget(user, django_assert_num_queries):
@@ -128,4 +129,34 @@ def test_tokens_page_query_budget(user, django_assert_num_queries):
         )
     with django_assert_num_queries(TOKENS_PAGE_QUERIES):
         response = client.get("/preferences/?section=tokens")
+    assert response.status_code == 200
+
+
+def test_token_list_api_query_budget(user, django_assert_num_queries):
+    """The token API list does not fetch the owner once per row."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+    from rest_framework.test import APIClient
+
+    from apps.user.models import ApiToken
+
+    api = APIClient()
+    api.force_login(user)
+    ApiToken.objects.create(
+        key="a" * 64,
+        user=user,
+        label="One",
+        expires_at=timezone.now() + timedelta(days=30),
+    )
+    api.get("/api/v1/tokens/")
+    for index in range(5):
+        ApiToken.objects.create(
+            key=f"api-token-{index}".ljust(64, "x"),
+            user=user,
+            label=f"Token {index}",
+            expires_at=timezone.now() + timedelta(days=30),
+        )
+    with django_assert_num_queries(TOKEN_LIST_API_QUERIES):
+        response = api.get("/api/v1/tokens/")
     assert response.status_code == 200

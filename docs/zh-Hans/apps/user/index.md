@@ -16,7 +16,7 @@
 `Block.active_for(user)` 推导。
 
 软删除账号（`is_deleted=True`）在所有位置都被禁用：`apps.user.backends.WikiUserBackend`
-拒绝新的登录并丢弃已有会话，`TrackingTokenAuthentication` 拒绝已存储的 API 令牌，
+拒绝新的登录并丢弃已有会话，`ApiTokenAuthentication` 拒绝已存储的 API 令牌，
 所有权限检查都会拒绝该账号。因此停用账号不需要同时翻转 `is_active`。
 
 ## 封禁

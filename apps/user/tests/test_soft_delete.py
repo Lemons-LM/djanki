@@ -67,3 +67,8 @@ def test_admin_action_soft_deletes(plain_user, monkeypatch):
 
     plain_user.refresh_from_db()
     assert plain_user.is_deleted
+
+
+def test_admin_cannot_edit_is_deleted_directly():
+    """The admin must use the soft-delete action, not the raw flag."""
+    assert "is_deleted" in WikiUserAdmin.readonly_fields

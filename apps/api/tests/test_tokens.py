@@ -39,3 +39,26 @@ def test_rotate_endpoint_returns_new_key(plain_user):
     assert "key" in response.json()
     token.refresh_from_db()
     assert token.revoked_at is not None
+
+
+def test_expired_token_is_rejected_with_403(plain_user):
+    """An expired token raises AuthenticationFailed; DRF reports it as 403.
+
+    Session authentication is first in the chain and supplies no challenge, so
+    DRF's 401/403 downgrade keeps MediaWiki-compatible 403 responses.
+    """
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.user.models import ApiToken
+
+    token = ApiToken.objects.create(
+        key="9" * 64,
+        user=plain_user,
+        label="expired",
+        expires_at=timezone.now() - timedelta(seconds=1),
+    )
+    api = APIClient()
+    response = api.get("/api/v1/tokens/", HTTP_AUTHORIZATION=f"Token {token.key}")
+    assert response.status_code == 403

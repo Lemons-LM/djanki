@@ -6,6 +6,7 @@ import secrets
 from datetime import timedelta
 
 from django.conf import settings
+from django.db import transaction
 from django.utils import timezone
 
 from apps.core.exceptions import ContentValidationError
@@ -88,13 +89,15 @@ def rotate_api_token(
     _require_owner_or_rights(token.user, actor)
     if token.revoked_at is not None:
         raise ContentValidationError("Token is already revoked")
-    revoke_api_token(token, actor=actor, reason="rotated")
-    replacement, key = create_api_token(
-        user=token.user,
-        label=token.label,
-        days=days,
-        actor=actor,
-    )
+    _validate_days(days)
+    with transaction.atomic():
+        revoke_api_token(token, actor=actor, reason="rotated")
+        replacement, key = create_api_token(
+            user=token.user,
+            label=token.label,
+            days=days,
+            actor=actor,
+        )
     audit.record_auth_event(
         event=audit.EVENT_TOKEN_ROTATED,
         user=token.user,

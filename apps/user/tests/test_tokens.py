@@ -47,3 +47,13 @@ def test_cross_user_creation_requires_rights(plain_user):
     actor = make_user(username="token-actor")
     with pytest.raises(PermissionDenied):
         create_api_token(user=plain_user, label="cli", days=30, actor=actor)
+
+
+def test_rotation_validation_failure_keeps_old_token_active(plain_user):
+    """An invalid rotation request must not revoke the working token."""
+    token, _ = create_api_token(user=plain_user, label="cli", days=30, actor=plain_user)
+    with pytest.raises(ContentValidationError):
+        rotate_api_token(token, days=999, actor=plain_user)
+    token.refresh_from_db()
+    assert token.revoked_at is None
+    assert token.is_active

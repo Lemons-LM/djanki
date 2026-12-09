@@ -19,7 +19,7 @@ is derived through `Block.active_for(user)`.
 
 A soft-deleted account (`is_deleted=True`) is disabled everywhere.
 `apps.user.backends.WikiUserBackend` rejects new logins and discards existing
-sessions, `TrackingTokenAuthentication` rejects stored API tokens, and every
+sessions, `ApiTokenAuthentication` rejects stored API tokens, and every
 permission check denies the account. Deactivating an account therefore does not
 also require flipping `is_active`.
 
@@ -362,3 +362,12 @@ rejects self-deletion and is idempotent. In one transaction it sets `is_deleted=
 revokes every session, all API tokens and all bot credentials, and records
 `auth.account_deleted`. `WikiUserAdmin.soft_delete_selected` calls the same service; the
 project does not mount the Django admin URLconf by default.
+
+After verifying the legacy token migration, an operator may drop the old table:
+
+```sql
+DROP TABLE authtoken_token;
+```
+
+Do not do this from a migration: the `authtoken` migration records remain in
+`django_migrations` even though the app is no longer installed.

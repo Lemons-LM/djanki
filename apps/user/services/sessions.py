@@ -205,16 +205,19 @@ def adopt_session(request: HttpRequest) -> UserSession:
     request.session["_us_last_seen"] = now.isoformat()
     request.session["_us_remember"] = False
     request.session.modified = True
-    return UserSession.objects.create(
+    row, _ = UserSession.objects.update_or_create(
         session_key=session_key,
-        user=cast(WikiUser, request.user),
-        remember=False,
-        user_agent=user_agent,
-        device=device,
-        ip_address=ip,
-        last_seen_at=now,
-        expires_at=relative,
+        defaults={
+            "user": cast(WikiUser, request.user),
+            "remember": False,
+            "user_agent": user_agent,
+            "device": device,
+            "ip_address": ip,
+            "last_seen_at": now,
+            "expires_at": relative,
+        },
     )
+    return row
 
 
 def enforce_session_lifecycle(request: HttpRequest) -> str | None:
@@ -397,11 +400,12 @@ def enforce_device_limit(user: WikiUser, *, current_key: str) -> int:
     if excess <= 0:
         return 0
     victims = [row for row in rows if row.session_key != current_key][:excess]
-    for row in victims:
-        Session.objects.filter(session_key=row.session_key).delete()
-        row.revoked_at = now
-        row.revoked_reason = "device_limit"
-        row.save(update_fields=["revoked_at", "revoked_reason"])
+    with transaction.atomic():
+        for row in victims:
+            Session.objects.filter(session_key=row.session_key).delete()
+            row.revoked_at = now
+            row.revoked_reason = "device_limit"
+            row.save(update_fields=["revoked_at", "revoked_reason"])
     if victims:
         audit.record_auth_event(
             event=audit.EVENT_SESSION_REVOKED,
@@ -422,23 +426,24 @@ def on_password_changed(request: HttpRequest, user: WikiUser) -> None:
     old_key = request.session.session_key
     update_session_auth_hash(request, user)
     new_key = request.session.session_key
-    if old_key and new_key and old_key != new_key:
-        rekey_session(old_key=old_key, new_key=new_key)
-    revoke_all_sessions(
-        user,
-        except_key=new_key,
-        actor=user,
-        reason="password_changed",
-    )
-    device, ip, user_agent = _request_device(request)
-    audit.record_auth_event(
-        event=audit.EVENT_PASSWORD_CHANGED,
-        user=user,
-        identifier=user.get_username(),
-        ip_address=ip,
-        user_agent=user_agent,
-        device=device,
-    )
+    with transaction.atomic():
+        if old_key and new_key and old_key != new_key:
+            rekey_session(old_key=old_key, new_key=new_key)
+        revoke_all_sessions(
+            user,
+            except_key=new_key,
+            actor=user,
+            reason="password_changed",
+        )
+        device, ip, user_agent = _request_device(request)
+        audit.record_auth_event(
+            event=audit.EVENT_PASSWORD_CHANGED,
+            user=user,
+            identifier=user.get_username(),
+            ip_address=ip,
+            user_agent=user_agent,
+            device=device,
+        )
 
 
 def prune_sessions(cutoff: datetime) -> int:

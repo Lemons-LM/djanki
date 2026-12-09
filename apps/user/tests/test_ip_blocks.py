@@ -172,6 +172,27 @@ def test_valid_token_from_blocked_ip_is_authenticated(user):
     assert user.last_used_ip == "127.0.0.1"
 
 
+def test_expired_token_cannot_bypass_ip_block(user):
+    """An expired token is not a credential, so a hard IP block still applies."""
+    token = ApiToken.objects.create(
+        key="9" * 64,
+        user=user,
+        label="expired",
+        expires_at=timezone.now() - timedelta(seconds=1),
+    )
+    block_ip(blocked_by=user, ip="127.0.0.1")
+    client = Client()
+
+    response = client.get(
+        "/api/v1/pages/",
+        REMOTE_ADDR="127.0.0.1",
+        HTTP_AUTHORIZATION=f"Token {token.key}",
+    )
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "ip_blocked"
+
+
 def test_token_authenticated_request_records_last_used_ip(django_user_model):
     """Successful DRF token authentication records the request's client address."""
     user = django_user_model.objects.create_user(username="token-user", password="x")

@@ -140,6 +140,9 @@ DATABASES = {
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
+        # Session first keeps anonymous permission denials at 403 (MediaWiki
+        # compatibility); a failed token still raises AuthenticationFailed, and
+        # DRF reports it as 403 because the session authenticator has no challenge.
         "rest_framework.authentication.SessionAuthentication",
         "apps.user.authentication.ApiTokenAuthentication",
         "apps.user.authentication.BotPasswordAuthentication",

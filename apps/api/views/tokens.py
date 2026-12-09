@@ -1,5 +1,6 @@
 """REST endpoints for managing the caller's API tokens."""
 
+from django.conf import settings
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
 from rest_framework.pagination import PageNumberPagination
@@ -42,13 +43,21 @@ class CreateApiTokenSerializer(serializers.Serializer):
 
     # DRF's ``Field.label`` shadows this declarative field in the stubs.
     label = serializers.CharField(max_length=80)  # type: ignore[assignment]
-    days = serializers.IntegerField(required=False, min_value=1)
+    days = serializers.IntegerField(
+        required=False,
+        min_value=1,
+        max_value=settings.DJANKI_API_TOKEN_MAX_DAYS,
+    )
 
 
 class RotateApiTokenSerializer(serializers.Serializer):
     """Request body for rotating a token."""
 
-    days = serializers.IntegerField(required=False, min_value=1)
+    days = serializers.IntegerField(
+        required=False,
+        min_value=1,
+        max_value=settings.DJANKI_API_TOKEN_MAX_DAYS,
+    )
 
 
 class TokenListCreateView(APIView):
@@ -59,7 +68,11 @@ class TokenListCreateView(APIView):
 
     def get(self, request):
         """Return paginated token metadata for the caller."""
-        queryset = ApiToken.objects.filter(user=request.user).order_by("-created_at")
+        queryset = (
+            ApiToken.objects.filter(user=request.user)
+            .select_related("user")
+            .order_by("-created_at")
+        )
         paginator = PageNumberPagination()
         page = paginator.paginate_queryset(queryset, request, view=self) or []
         return paginator.get_paginated_response(ApiTokenSerializer(page, many=True).data)
@@ -83,6 +96,7 @@ class TokenRevokeView(APIView):
     """Revoke one of the caller's tokens."""
 
     permission_classes = [IsAuthenticated]
+    serializer_class = ApiTokenSerializer
 
     def delete(self, request, token_id: int):
         """Revoke the token without revealing its key."""
@@ -95,6 +109,7 @@ class TokenRotateView(APIView):
     """Rotate one of the caller's tokens."""
 
     permission_classes = [IsAuthenticated]
+    serializer_class = IssuedApiTokenSerializer
 
     def post(self, request, token_id: int):
         """Revoke the old token and return the replacement key once."""

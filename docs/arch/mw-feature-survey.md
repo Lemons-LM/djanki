@@ -148,7 +148,7 @@ implementation section of the design.
 | User page / talk page | Standard namespaces | Namespaces exist; no links or profile | Links and a contributions/profile page implemented |
 | Contributions | Per-user list, namespace/month filters, top edits | Listing exists, not linked | Per-user page with namespace filter; month/top-edit filters are gaps |
 | User profile | Not core (SocialProfile extension) | **Gap** | Basic profile page implemented |
-| Bot passwords | `Special:BotPasswords` | API only | API remains; UI is a **Gap** |
+| Bot passwords | `Special:BotPasswords` | API only | API plus preferences self-service for users with `user.bot`; per-credential expiry and revocation |
 | 2FA | Extension | Out of scope | Out of scope |
 | Central/global accounts | CentralAuth | Out of scope | Out of scope |
 | Thanks / Echo notifications | Extensions | Out of scope | Out of scope |

@@ -325,7 +325,11 @@ def _handle_tokens_post(request: HttpRequest, user: WikiUser, context: dict) -> 
         raw_id = request.POST.get("token_id") or ""
         if raw_id.isdigit():
             token = get_object_or_404(ApiToken, pk=int(raw_id), user=user)
-            _replacement, key = rotate_api_token(token, days=None, actor=user)
+            try:
+                _replacement, key = rotate_api_token(token, days=None, actor=user)
+            except ContentValidationError as exc:
+                messages.error(request, exc.message)
+                return redirect(f"{reverse('wiki-preferences')}?section=tokens")
             context.update(_tokens_context(user))
             context["issued_token"] = key
             messages.success(request, _("That API token was rotated."))

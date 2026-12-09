@@ -24,13 +24,13 @@ See [ADR 0006](../../arch/decisions/0006-drf-api-and-versioning.md).
 
 ## Endpoints
 
-| Method | Path | Purpose |
-| --- | --- | --- |
-| GET/POST | `/api/v1/pages/` | List or create pages (`content_model` defaults to `markdown`) |
-
 Page creation accepts `content_model` (`markdown` by default, `wikitext`/`text` for
 compatibility). Editing keeps the slot's existing model; MediaWiki `action=edit`
 only edits wikitext pages and creates new pages as wikitext.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET/POST | `/api/v1/pages/` | List or create pages (`content_model` defaults to `markdown`) |
 | GET/POST | `/api/v1/tokens/` | List the caller's API tokens or issue one (plaintext key returned once) |
 | DELETE | `/api/v1/tokens/{id}/` | Revoke one of the caller's tokens |
 | POST | `/api/v1/tokens/{id}/rotate/` | Revoke and reissue, returning the new key once |

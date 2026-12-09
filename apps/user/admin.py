@@ -44,6 +44,7 @@ class WikiUserAdmin(UserAdmin):
         "is_deleted",
     )
     actions = ["soft_delete_selected"]
+    readonly_fields = ("is_deleted",)
 
     @admin.display(boolean=True, description="Blocked now")
     def is_blocked_now(self, obj):

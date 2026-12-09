@@ -54,3 +54,19 @@ def test_revoke_others_removes_all_but_current(client, user):
     rows = UserSession.objects.filter(user=user, revoked_at__isnull=True)
     assert rows.count() == 1
     assert rows.get().session_key == current
+
+
+def test_revoke_current_device_logs_out(client, user):
+    """Revoking the row for the current device ends the session."""
+    client.force_login(user)
+    client.get("/preferences/")
+    row = UserSession.objects.get(
+        user=user, session_key=client.session.session_key, revoked_at__isnull=True
+    )
+    client.post(
+        "/preferences/",
+        {"section": "sessions", "action": "revoke", "session_id": row.pk},
+    )
+    row.refresh_from_db()
+    assert row.revoked_at is not None
+    assert client.get("/preferences/").status_code == 302

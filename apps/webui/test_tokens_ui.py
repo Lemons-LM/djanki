@@ -45,3 +45,19 @@ def test_bot_self_service_allows_bot_user(client, user):
     )
     assert response.status_code == 200
     assert response.context["issued_bot_secret"]
+
+
+def test_rotate_revoked_token_redirects_instead_of_500(client, user):
+    """A stale rotate POST reports an error rather than crashing."""
+    from apps.user.services.tokens import create_api_token, revoke_api_token
+
+    token, _ = create_api_token(user=user, label="cli", days=30, actor=user)
+    revoke_api_token(token, actor=user, reason="test")
+    client.force_login(user)
+    response = client.post(
+        "/preferences/",
+        {"section": "tokens", "action": "rotate_token", "token_id": token.pk},
+    )
+    assert response.status_code == 302
+    token.refresh_from_db()
+    assert token.revoked_at is not None
