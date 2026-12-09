@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ipaddress
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -12,6 +13,7 @@ from apps.core.hooks import emit_operation
 from apps.core.permissions import require
 from apps.user.exceptions import InvalidBlock
 from apps.user.models.block import Block
+from apps.user.services.sessions import revoke_all_sessions
 from common.utils import actor_name
 
 
@@ -29,11 +31,14 @@ def block_user(
     expires_at=None,
     autoblock: bool = False,
     no_create: bool = False,
+    revoke_sessions: bool | None = None,
 ) -> Block:
     """Create a block for user ``target``.
 
     ``expires_at=None`` means an indefinite block. Past expiries and self-blocks are
-    rejected. Requires the ``user.block_user`` permission.
+    rejected. Requires the ``user.block_user`` permission. ``revoke_sessions=None``
+    follows ``DJANKI_REVOKE_SESSIONS_ON_BLOCK``; otherwise the flag decides whether
+    the target's active sessions are revoked with the block.
     """
     require(blocked_by, "block")
     if target.pk == getattr(blocked_by, "pk", None):
@@ -63,6 +68,11 @@ def block_user(
                 soft=True,
                 autoblock_source=block,
             )
+        should_revoke = (
+            settings.DJANKI_REVOKE_SESSIONS_ON_BLOCK if revoke_sessions is None else revoke_sessions
+        )
+        if should_revoke:
+            revoke_all_sessions(target, actor=blocked_by, reason="blocked")
         return block
 
 
