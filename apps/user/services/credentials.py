@@ -11,6 +11,7 @@ from apps.core.exceptions import ContentValidationError
 from apps.core.permissions import require
 from apps.user.models import BotCredential, WikiUser
 from apps.user.exceptions import BotCredentialNotFound
+from apps.user.services import audit
 
 
 def create_bot_credential(
@@ -21,7 +22,8 @@ def create_bot_credential(
     expires_at=None,
 ) -> tuple[BotCredential, str]:
     """Create a bot credential and return its secret once alongside its record."""
-    require(actor, "change_user_rights")
+    if getattr(actor, "pk", None) != user.pk:
+        require(actor, "change_user_rights")
     if not user.has_perm("user.bot"):
         raise ContentValidationError("Bot credentials require the user.bot permission")
     if not user.is_active or user.is_deleted:
@@ -43,18 +45,31 @@ def create_bot_credential(
             credential.save()
     except IntegrityError as exc:
         raise ContentValidationError("A credential with this name already exists") from exc
+    audit.record_auth_event(
+        event=audit.EVENT_BOT_CREDENTIAL_CREATED,
+        user=user,
+        identifier=user.get_username(),
+        details={"credential_id": str(credential.credential_id), "name": credential.name},
+    )
     return credential, secret
 
 
 def revoke_bot_credential(*, credential_id, actor) -> BotCredential:
     """Revoke one active credential without changing its stored password hash."""
-    require(actor, "change_user_rights")
     with transaction.atomic():
         try:
             credential = BotCredential.objects.select_for_update().get(credential_id=credential_id)
         except BotCredential.DoesNotExist as exc:
             raise BotCredentialNotFound(details={"credential_id": str(credential_id)}) from exc
+        if getattr(actor, "pk", None) != credential.user_id:
+            require(actor, "change_user_rights")
         if credential.revoked_at is None:
             credential.revoked_at = timezone.now()
             credential.save(update_fields=["revoked_at"])
+            audit.record_auth_event(
+                event=audit.EVENT_BOT_CREDENTIAL_REVOKED,
+                user=credential.user,
+                identifier=credential.user.get_username(),
+                details={"credential_id": str(credential.credential_id)},
+            )
     return credential

@@ -260,6 +260,37 @@ class LoginForm(forms.Form):
     next = forms.CharField(required=False, widget=forms.HiddenInput)
 
 
+def token_day_choices() -> list[tuple[str, str]]:
+    """Return the token-lifetime choices allowed by the configured maximum."""
+    maximum = settings.DJANKI_API_TOKEN_MAX_DAYS
+    options = [days for days in (30, 90, 180, 365) if days <= maximum]
+    if not options:
+        options = [maximum]
+    return [(str(days), _("%(days)d days") % {"days": days}) for days in options]
+
+
+class ApiTokenCreateForm(forms.Form):
+    """Collect a label and lifetime for a new API token."""
+
+    label = forms.CharField(
+        label=_("Label"),
+        max_length=80,
+        widget=forms.TextInput(attrs={"class": "input"}),
+    )
+    days = forms.ChoiceField(label=_("Expires in"), choices=token_day_choices())
+
+
+class BotCredentialCreateForm(forms.Form):
+    """Collect a name and lifetime for a new bot password."""
+
+    name = forms.CharField(
+        label=_("Name"),
+        max_length=80,
+        widget=forms.TextInput(attrs={"class": "input"}),
+    )
+    days = forms.ChoiceField(label=_("Expires in"), choices=token_day_choices())
+
+
 class RegisterForm(forms.Form):
     """Collect the fields needed to create an account."""
 
